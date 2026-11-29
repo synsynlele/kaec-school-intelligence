@@ -298,11 +298,16 @@ export function StaffAccessManager() {
 
       {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
 
-      <section className="mt-8 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-zinc-950">School staff</h2>
-          <Link href="/setup/teaching-map" className="py-2 text-sm font-semibold text-emerald-900 underline">Manage teaching assignments</Link>
-        </div>
+      <details className="group/panel mt-8 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-left hover:bg-stone-50 sm:px-6 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block break-words text-lg font-bold text-zinc-950">School staff</span>
+            <span className="mt-1 block text-sm text-zinc-500">{context.staff ? `${context.staff.filter(member => member.status !== "removed").length} current staff` : "Staff directory"}</span>
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-xl text-zinc-400 transition-transform group-open/panel:rotate-90">›</span>
+        </summary>
+        <div className="border-t border-zinc-200 p-5 sm:p-6">
+        <Link href="/setup/teaching-map" className="block w-fit py-2 text-sm font-semibold text-emerald-900 underline">Manage teaching assignments</Link>
         {visibleStaff ? <>
           <button type="button" className="mt-3 min-h-11 font-semibold text-emerald-900 underline" onClick={() => setShowFormer(value => !value)}>
             {showFormer ? "Show current staff" : "Show former staff"}
@@ -353,12 +358,18 @@ export function StaffAccessManager() {
             })}
           </ul>
         </> : <p className="mt-3 text-sm text-zinc-600">The staff directory is unavailable until the school database is updated.</p>}
-      </section>
-
-      <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
-        <div className="border-b border-zinc-200 px-6 py-5">
-          <h2 className="text-lg font-bold text-zinc-950">Redeemed staff invitations</h2>
         </div>
+      </details>
+
+      <details className="group/panel mt-8 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-left hover:bg-stone-50 sm:px-6 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block break-words text-lg font-bold text-zinc-950">Redeemed staff invitations</span>
+            <span className="mt-1 block text-sm text-zinc-500">{redeemedInvites.length} redeemed</span>
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-xl text-zinc-400 transition-transform group-open/panel:rotate-90">›</span>
+        </summary>
+        <div className="border-t border-zinc-200">
         <label className="block px-6 py-4 text-sm font-semibold">Search redeemed invitations
           <input type="search" value={inviteSearch} onChange={event => setInviteSearch(event.target.value)}
             placeholder="Staff email or role" className="mt-1 block w-full rounded-lg border border-zinc-300 p-2 font-normal" />
@@ -398,7 +409,8 @@ export function StaffAccessManager() {
             </button>
           </form>
         </details>
-      </section>
+        </div>
+      </details>
       <details className="mt-7 rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7">
         <summary className="cursor-pointer font-semibold text-emerald-900">Invite staff</summary>
         <p className="mt-2 text-sm leading-6 text-zinc-600">Use the staff member&apos;s real sign-in email. The code expires after seven days and a new code for the same email revokes the previous unused code.</p>
