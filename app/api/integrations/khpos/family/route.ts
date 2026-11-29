@@ -32,21 +32,34 @@ export async function POST(request:Request) {
   const {url,publishableKey}=getSupabasePublicEnv();
   const auth={persistSession:false,autoRefreshToken:false};
   const db=createClient(url,key,{auth});
-  if(body.action==="export"){
+  if(body.action==="export" || body.action==="staffExport"){
    if(!trusted(token)) return json({error:"Family connection unavailable."},403);
    await khpos(body.school,body.workspace,"pairCheck");
+   if(body.action==="staffExport"){
+    const {data,error}=await db.rpc("ksi_staff_export_server",{p_workspace:body.workspace,p_school:body.school,p_after:body.after??null});
+    return error?json({error:"Staff sharing is unavailable."},403):json({rows:data});
+   }
    const {data,error}=await db.rpc("ksi_export_family_server",{p_workspace:body.workspace,p_school:body.school,p_after:body.after??null,p_parent:body.parent??null});
    if(error) return json({error:"Family sharing is unavailable."},error.code==="42501"?403:503);
    return json({rows:data});
   }
   if(!token.startsWith("Bearer ")) return json({error:"Sign in to manage families."},401);
-  if(!["settings","preview","import"].includes(body.action)|| (body.enabled!==undefined && typeof body.enabled!=="boolean") || (body.action==="import"&&!valid(body.parent))) return json({error:"Invalid family action."},400);
+  if(!["settings","preview","import","staffSettings","staffPreview"].includes(body.action)|| (body.enabled!==undefined && typeof body.enabled!=="boolean") || (body.action==="import"&&!valid(body.parent))) return json({error:"Invalid family action."},400);
   const staff=createClient(url,publishableKey,{auth,global:{headers:{Authorization:token}}});
   const {data:{user},error:userError}=await staff.auth.getUser(token.slice(7));
   if(userError||!user) return json({error:"Sign in to manage families."},401);
   const allowed=await db.rpc("ksi_family_sync_scope_server",{p_actor:user.id,p_workspace:body.workspace,p_school:body.school,p_enabled:null});
   if(allowed.error) return json({error:allowed.error.message},403);
   await khpos(body.school,body.workspace,"pairCheck");
+  if(body.action==="staffSettings"){
+   const {data,error}=await db.rpc("ksi_staff_share_server",{p_actor:user.id,p_workspace:body.workspace,p_school:body.school,p_enabled:body.enabled??null});
+   return error?json({error:error.message},403):json({enabled:data});
+  }
+  if(body.action==="staffPreview"){
+   const {rows}=await khpos(body.school,body.workspace,"staffExport",body.after??null);
+   if(!Array.isArray(rows)||rows.length>50||rows.some(r=>!valid(r?.id)||typeof r.name!=="string"||typeof r.email!=="string"))return json({error:"Invalid staff response."},502);
+   return json({rows,after:rows.length===50?rows[49].id:null});
+  }
   if(body.action==="settings"){
    const {data,error}=await db.rpc("ksi_family_sync_scope_server",{p_actor:user.id,p_workspace:body.workspace,p_school:body.school,p_enabled:body.enabled??null});
    if(error) return json({error:error.message},400);
