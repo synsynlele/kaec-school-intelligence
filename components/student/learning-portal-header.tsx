@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FiBookOpen, FiClipboard, FiDownload, FiLogOut } from "react-icons/fi";
+import { FiBookOpen, FiClipboard, FiDownload, FiLogOut, FiCreditCard } from "react-icons/fi";
 
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -62,6 +62,9 @@ export function LearningPortalHeader({ viewer, onSignOut }: {
           <a href="#published-results" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-4 text-sm font-semibold text-white hover:bg-white/15">
             <FiDownload aria-hidden="true" /> {parent ? "School reports" : "Published results"}
           </a>
+          {parent && <a href="#school-fees" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-4 text-sm font-semibold text-white hover:bg-white/15">
+            <FiCreditCard aria-hidden="true" className="shrink-0" /> Fee Receipt
+          </a>}
         </nav>
       </div>
     </header>
