@@ -21,7 +21,7 @@ export async function runRegistrySchedules(request:Request){
   attempted++;
   let after=j.after_id, review=after?j.review_count:0,status="Completed";
   try {
-   const endpoint=new URL("/api/khpos/ops/family-sync/"+j.school_id,process.env.KHPOS_ROSTER_ORIGIN||"https://schools.intelps.cloud");
+   const endpoint=new URL("/api/khpos/ops/family-sync/"+j.school_id,process.env.KHPOS_ROSTER_ORIGIN||"https://www.kshc.name.ng");
    if(endpoint.protocol!=="https:")throw new Error("HTTPS required");
    do {
     const response=await fetch(endpoint,{method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(8000),headers:{Authorization:"Bearer "+bridge,"Content-Type":"application/json"},body:JSON.stringify({action:"export",school:j.school_id,workspace:j.workspace_id,after})});
