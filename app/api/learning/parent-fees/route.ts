@@ -15,7 +15,9 @@ export async function GET(request: Request) {
   const { data, error } = await db.rpc("get_my_parent_fee_links");
   if (error) return Response.json(null, { status: 503, headers });
   if (!data) return Response.json(null, { status: 403, headers });
-  const links = data.learners as Link[];
+  const receiptId = new URL(request.url).searchParams.get("receipt");
+  const links = (data.learners as Link[]).filter(link => receiptId===null || link.id===receiptId);
+  if (receiptId!==null && links.length!==1) return Response.json(null, { status:404, headers });
   if (!links.length) return Response.json({ fees: [] }, { headers });
   try {
     const endpoint = new URL("/api/khpos/ops/parent-fees", process.env.KHPOS_ROSTER_ORIGIN || "https://www.kshc.name.ng");
@@ -24,9 +26,15 @@ export async function GET(request: Request) {
     const response = await fetch(endpoint, {
       method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify({ workspace: data.workspace, learners: links.map(({ id, school, learner }) => ({ id, school, learner })) }),
+      body: JSON.stringify({ workspace: data.workspace, ...(receiptId!==null ? {receipt:true} : {}), learners: links.map(({ id, school, learner }) => ({ id, school, learner })) }),
     });
+    if (receiptId!==null && response.status===404) return Response.json(null,{status:404,headers});
     if (!response.ok) throw new Error();
+    if (receiptId!==null) {
+      if (response.headers.get("content-type")!=="application/pdf" || !response.body) throw new Error();
+      return new Response(response.body,{headers:{...headers,"Content-Type":"application/pdf",
+        "Content-Disposition":'attachment; filename="learner-fee-summary.pdf"' }});
+    }
     const { fees } = await response.json() as { fees: Fee[] };
     const linked = new Map(links.map(link => [link.id, link.name]));
     return Response.json({ fees: fees.flatMap(({ id, paid, total, outstanding }) => {
