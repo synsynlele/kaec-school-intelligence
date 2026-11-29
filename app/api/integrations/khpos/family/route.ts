@@ -13,7 +13,7 @@ function trusted(token:string) {
 async function khpos(school:string,workspace:string,action:string,after?:string|null,parent?:string|null) {
  const key=process.env.KSI_ROSTER_BRIDGE_KEY?.trim();
  if(!key || key.length<32) throw new Error("Family connection is unavailable.");
- const endpoint=new URL("/api/khpos/ops/family-sync/"+school,process.env.KHPOS_ROSTER_ORIGIN || "https://schools.intelps.cloud");
+ const endpoint=new URL("/api/khpos/ops/family-sync/"+school,process.env.KHPOS_ROSTER_ORIGIN || "https://www.kshc.name.ng");
  if(endpoint.protocol!=="https:") throw new Error("HTTPS required.");
  const response=await fetch(endpoint,{method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
  headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({action,workspace,after,parent})});
