@@ -1,10 +1,12 @@
 import { fetchRosterPage, rosterServiceClient, runRosterSchedules } from "@/lib/integrations/roster-schedule";
 
+import { runRegistrySchedules } from "@/lib/integrations/registry-schedule";
+
 export const maxDuration=60;
 export const dynamic="force-dynamic";
 
 export async function GET(request:Request) {
-  return runRosterSchedules(request,async job=>{
+  const [roster,registry]=await Promise.all([runRosterSchedules(request,async job=>{
     const response=await fetchRosterPage({workspace:job.workspace_id,classId:job.source_class_id,after:job.after_id
       ,school:job.school_id,campus:job.campus_id,term:job.term_id
     });
@@ -18,5 +20,7 @@ export async function GET(request:Request) {
     });
     if(error || !Array.isArray(data)) throw new Error("Could not import roster.");
     return {results:data,after:rows.learners.length===50?rows.learners[49].id:null};
-  });
+  }),runRegistrySchedules(request)]);
+  if(!roster.ok)return roster;
+  return Response.json({roster:await roster.json(),registry},{headers:{"Cache-Control":"no-store"}});
 }
