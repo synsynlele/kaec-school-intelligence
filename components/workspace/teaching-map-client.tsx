@@ -261,11 +261,16 @@ export function TeachingMapClient({ initialStaffId, initialClassId }: { initialS
         <Link href="/setup/staff-access" className="font-semibold text-emerald-900 underline">Back to Staff</Link>
         <Link href="/setup/teaching-map" className="font-semibold text-emerald-900 underline">View all assignments</Link>
       </div>}
-      <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
-        <div className="border-b border-zinc-200 px-6 py-5">
-          <h2 className="text-lg font-bold text-zinc-950">{assignedStaff ? `Teaching assignments for ${assignedStaff.name}` : "Teaching assignments"}</h2>
-          <p className="mt-1 text-sm text-zinc-500">Every active row is an approved instructional path for lesson delivery.</p>
-        </div>
+      <details className="group/panel mt-8 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-left hover:bg-stone-50 sm:px-6 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block break-words text-lg font-bold text-zinc-950">{assignedStaff ? `Teaching assignments for ${assignedStaff.name}` : "Teaching assignments"}</span>
+            <span className="mt-1 block text-sm text-zinc-500">{visibleAssignments.length} assignments</span>
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-xl text-zinc-400 transition-transform group-open/panel:rotate-90">›</span>
+        </summary>
+        <div className="border-t border-zinc-200">
+        <p className="px-6 pt-4 text-sm text-zinc-500">Every active row is an approved instructional path for lesson delivery.</p>
         {visibleAssignments.length === 0 ? (
           <div className="p-8 text-sm text-zinc-600">{initialStaffId ? "No teaching assignments for this staff member." : "No teaching assignments exist yet."}</div>
         ) : (
@@ -295,7 +300,8 @@ export function TeachingMapClient({ initialStaffId, initialClassId }: { initialS
             ))}
           </div>
         )}
-      </section>
+        </div>
+      </details>
     </main>
   );
 }

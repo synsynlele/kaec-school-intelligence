@@ -333,8 +333,15 @@ export function StudentAccessManager() {
         <div className="px-6 py-4"><LearnerAccessFilters search={search} className={classFilter}
           classes={groups.map(([name]) => name)} onSearch={setSearch} onClass={setClassFilter} /></div>
         {visibleGroups.length === 0 && <p className="px-6 pb-5 text-sm text-zinc-600">No learners match these filters.</p>}
-        {visibleGroups.map(([name, students]) => <section key={name} className="divide-y divide-zinc-100">
-          <h3 className="bg-stone-100 px-6 py-2 font-semibold">{name}</h3>
+        {visibleGroups.map(([name, students]) => <details key={`${showArchived}:${name}`} className="group/class border-t border-zinc-200">
+          <summary className="flex min-h-16 w-full cursor-pointer list-none items-center justify-between gap-3 bg-white px-4 py-3 text-left hover:bg-stone-50 group-open/class:bg-emerald-50/80 sm:px-6 [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0">
+              <span className="block break-words text-sm font-semibold text-zinc-900">{name}</span>
+              <span className="mt-1 block text-xs text-zinc-500">{students.length} {students.length === 1 ? "learner" : "learners"}{query ? " matching search" : ""}</span>
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-lg text-zinc-400 transition-transform group-open/class:rotate-90">›</span>
+          </summary>
+          <div className="divide-y divide-zinc-100 border-t border-emerald-100 bg-emerald-50/20">
           {students.map((student) => {
             const linked = linkedStudentIds.has(student.id);
             return (
@@ -391,7 +398,8 @@ export function StudentAccessManager() {
               </div>
             );
           })}
-        </section>)}
+          </div>
+        </details>)}
       </section>
     </main>
   );

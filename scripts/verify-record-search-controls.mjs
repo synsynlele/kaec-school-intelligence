@@ -35,3 +35,19 @@ for (const token of ["RecordPageSize", "20", "50", "100", "Previous", "Next", "t
 }
 
 console.log("Record search/filter/sort/pagination verification passed.");
+
+const accessPanels = [
+  ["components/workspace/staff-access-manager.tsx", ['group/panel', 'School staff', 'Redeemed staff invitations', 'group-open/panel:rotate-90']],
+  ["components/workspace/teaching-map-client.tsx", ['group/panel', 'Teaching assignments', 'group-open/panel:rotate-90']],
+  ["components/workspace/student-access-manager.tsx", ['visibleGroups.map', '<details key={', 'group/class', 'group-open/class:rotate-90', 'students.length']],
+];
+for (const [file, tokens] of accessPanels) {
+  const source = fs.readFileSync(file, "utf8");
+  for (const token of tokens) {
+    if (!source.includes(token)) throw new Error(`${file} is missing collapsible directory contract: ${token}`);
+  }
+  if (/<details[^>]*className="group\/(?:panel|class)[^"]*"[^>]*\bopen(?:\s|=|>)/.test(source)) {
+    throw new Error(`${file} must start with its directory panels collapsed.`);
+  }
+}
+console.log("Collapsible access directory verification passed.");
