@@ -1,4 +1,5 @@
 "use client";
+import { FamilySync } from "./family-sync";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -68,6 +69,7 @@ export function FamilyDirectory({ schoolId, learners, revision, onIssue, onChang
     {error && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-900">{error}</p>}
     {!parents && !error && <p className="mt-3 text-sm">Loading directory…</p>}
     {parents && <div className="mt-3 space-y-3">
+      <FamilySync workspace={schoolId} parents={parents} onChanged={()=>void request(schoolId,"list").then(setParents).catch(cause=>setError(cause.message))}/>
       <button type="button" className={button} disabled={busy} onClick={() => edit()}>Register parent</button>
       {open && <form onSubmit={save} className="grid gap-3 rounded-xl border border-zinc-200 p-3">
         <h3 className="font-bold">{form.id ? "Edit parent" : "New parent"}</h3>
