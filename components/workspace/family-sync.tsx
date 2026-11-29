@@ -1,4 +1,5 @@
 "use client";
+import { SchoolConnectionIds } from "./school-connection-ids";
 import { useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 type Parent = {id:string;name:string;active:boolean;email?:string|null;phone?:string|null};
@@ -48,6 +49,7 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
  return <details className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-white p-3">
   <summary className="cursor-pointer font-bold">Synchronise with KHP-OS</summary>
   <p className="text-sm text-zinc-600">Pair the same school, sync learners first, and approve family sharing on the source platform. Existing contact details and relationships are not overwritten. Imported family links do not grant portal access.</p>
+  <SchoolConnectionIds key={workspace} workspace={workspace} onSelect={id=>{if(busy)return;setScope(id);setEnabled(null);setSchedule(null);setRows([]);setChecked([]);setAfter(null);setResults({});}} />
   <label className="block text-sm font-semibold">Paired KHP-OS school ID
    <input className={field} value={scope} disabled={busy} onChange={e=>{setScope(e.target.value.trim());setEnabled(null);setSchedule(null);setRows([]);setChecked([]);setAfter(null);setResults({});}} placeholder="School ID from KHP-OS" />
   </label>
