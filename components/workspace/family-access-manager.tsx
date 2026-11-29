@@ -45,6 +45,7 @@ export function FamilyAccessManager() {
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [photoClass, setPhotoClass] = useState("");
   const [learnerId, setLearnerId] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [credentials, setCredentials] = useState<{ username: string; temporaryPassword: string } | null>(null);
@@ -154,6 +155,8 @@ export function FamilyAccessManager() {
   if (!setup) return <p role={error ? "alert" : "status"}>{error || "Loading family access…"}</p>;
 
   const groups = groupAccessLearners(setup.learners, (learner) => learner.class_name || "No class assigned");
+  const photoLearners = groups.find(([name]) => name === photoClass)?.[1] ?? [];
+  const photoLearner = photoLearners.find(({ id }) => id === learnerId);
   const query = search.trim().toLowerCase();
   const visibleGroups = groups.filter(([name]) => !classFilter || classFilter === name)
     .map(([name, learners]) => [name, learners.filter((learner) => learner.name.toLowerCase().includes(query))] as const)
@@ -231,23 +234,37 @@ export function FamilyAccessManager() {
 
       <details className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
         <summary className="cursor-pointer font-semibold text-emerald-900">Learner passport photo</summary>
-        <label className="block">Learner
-          <select value={learnerId} onChange={(e) => { setLearnerId(e.target.value); setPhoto(null); }}
-            className="block w-full rounded border p-2">
-            <option value="">Choose learner</option>
-            {setup.learners.map((learner) => <option key={learner.id} value={learner.id}>
-              {learner.name}{learner.class_name ? ` · ${learner.class_name}` : ""}{learner.has_photo ? " · Photo saved" : ""}
-            </option>)}
-          </select>
-        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block min-w-0">Class
+            <select value={photoClass} disabled={busy} onChange={(e) => {
+              setPhotoClass(e.target.value);
+              setLearnerId("");
+              setPhoto(null);
+            }} className="block w-full min-w-0 rounded border p-2">
+              <option value="">Choose class</option>
+              {groups.map(([name]) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <label className="block min-w-0">Learner
+            <select value={photoLearner?.id ?? ""} disabled={busy || !photoLearners.length}
+              onChange={(e) => { setLearnerId(e.target.value); setPhoto(null); }}
+              className="block w-full min-w-0 rounded border p-2">
+              <option value="">{photoClass ? "Choose learner" : "Choose class first"}</option>
+              {photoLearners.map((learner) => <option key={learner.id} value={learner.id}>
+                {learner.name}{learner.has_photo ? " · Photo saved" : ""}
+              </option>)}
+            </select>
+          </label>
+        </div>
         <label className="block">Photo file
-          <input key={learnerId} type="file" accept="image/jpeg,image/png,image/webp"
+          <input key={photoLearner?.id ?? ""} type="file" accept="image/jpeg,image/png,image/webp"
+            disabled={busy || !photoLearner}
             onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} className="block w-full" />
         </label>
         <div className="flex flex-wrap gap-3">
-          <button type="button" disabled={busy || !learnerId || !photo} onClick={() => updatePhoto(false)}
+          <button type="button" disabled={busy || !photoLearner || !photo} onClick={() => updatePhoto(false)}
             className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-50">Save photo</button>
-          {setup.learners.find(({ id }) => id === learnerId)?.has_photo && (
+          {photoLearner?.has_photo && (
             <button type="button" disabled={busy} onClick={() => updatePhoto(true)} className="font-semibold text-red-800 underline">Remove photo</button>
           )}
         </div>
