@@ -1,4 +1,5 @@
 "use client";
+import { SchoolConnectionIds } from "./school-connection-ids";
 
 import { KhposRosterImport } from "@/components/integrations/khpos-roster-import";
 import { KhposRosterSharing } from "@/components/integrations/khpos-roster-sharing";
@@ -914,6 +915,7 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
           </div>
         </details>
 
+        {canManage && context.workspace.workspace_type === "school" && <SchoolConnectionIds key={context.workspace.id} workspace={context.workspace.id} />}
         {canManage && <KhposRosterImport key={context.workspace.id} workspace={context.workspace.id} classes={context.classes} refresh={refresh} />}
         {canManage && <KhposRosterSharing key={context.workspace.id} workspace={context.workspace.id} />}
 

@@ -1,4 +1,5 @@
 "use client";
+import { SchoolConnectionIds } from "./school-connection-ids";
 import {useState} from "react";
 import {getBrowserSupabaseClient} from "@/lib/supabase/client";
 type Row={id:string;name:string;email:string};
@@ -25,6 +26,7 @@ export function StaffSync({workspace,onSelect}:{workspace:string;onSelect:(row:R
  return <details className="my-4 space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
  <summary className="cursor-pointer font-bold">Synchronise staff from KHP-OS</summary>
  <p className="text-sm text-zinc-600">Choose a verified staff profile from the paired school. Reuse its email without retyping it. The normal school invitation or appointment approval remains required; no roles or passwords are copied.</p>
+ <SchoolConnectionIds key={workspace} workspace={workspace} onSelect={id=>{if(busy)return;setScope(id);setRows([]);setAfter(null);setPageStart(null);setNotice("");setEnabled(null);}} />
  <label className="block text-sm font-semibold">Paired KHP-OS school ID<input value={scope} onChange={e=>{setScope(e.target.value.trim());setRows([]);setEnabled(null);}} disabled={busy} className="mt-1 block w-full min-w-0 rounded-lg border p-2"/></label>
  <div className="flex flex-wrap gap-2">{[["Check sharing",null],["Enable sharing",true],["Disable sharing",false]].map(([label,value])=><button key={String(label)} type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" disabled={busy||!scope} onClick={()=>void run("staffSettings",value===null?{}:{enabled:value})}>{label}</button>)}<button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" disabled={busy||!scope} onClick={()=>void run("staffPreview")}>Find staff</button></div>
  {enabled!==null&&<p className="text-sm">Sharing: {enabled?"Enabled":"Disabled"}</p>}
