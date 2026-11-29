@@ -10,6 +10,7 @@ const money = (kobo: number) => currency.format(kobo / 100);
 export function ParentFeeSummary() {
   const [fees, setFees] = useState<Fee[]>([]);
   const [unavailable, setUnavailable] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [downloading,setDownloading]=useState("");
   const [receiptError,setReceiptError]=useState("");
 
@@ -17,15 +18,17 @@ export function ParentFeeSummary() {
     const controller = new AbortController();
     async function load() {
       const { data: { session } } = await getBrowserSupabaseClient().auth.getSession();
-      if (!session || controller.signal.aborted) return;
+      if (controller.signal.aborted) return;
+      if (!session) throw new Error("Sign in to view fees.");
       const response = await fetch("/api/learning/parent-fees", {
         headers: { Authorization: "Bearer " + session.access_token }, signal: controller.signal,
       });
       if (!response.ok) throw new Error();
       const data = await response.json() as { fees: Fee[] };
-      setFees(data.fees);
+      if (!controller.signal.aborted) setFees(data.fees);
     }
-    void load().catch(() => { if (!controller.signal.aborted) setUnavailable(true); });
+    void load().catch(() => { if (!controller.signal.aborted) setUnavailable(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, []);
 
@@ -49,11 +52,12 @@ export function ParentFeeSummary() {
     finally {setDownloading("");}
   }
 
-  if (!unavailable && !fees.length) return null;
-  return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="parent-fees-heading">
+  return <section id="school-fees" tabIndex={-1} className="scroll-mt-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="parent-fees-heading">
     <h2 id="parent-fees-heading" className="text-lg font-semibold">School fees</h2>
     {receiptError && <p role="alert" className="text-sm text-rose-800">{receiptError}</p>}
+    {loading && <p role="status" className="text-sm text-slate-600">Loading school fees…</p>}
     {unavailable && <p role="status">Fees are temporarily unavailable.</p>}
+    {!loading && !unavailable && fees.length === 0 && <p className="text-sm text-slate-600">No fee records are available yet. Contact your school if you need a receipt.</p>}
     {fees.map(fee => <div key={fee.id} className="space-y-1 border-t border-slate-200 pt-3">
       <h3 className="break-words font-medium">{fee.name}</h3>
       <p>{money(fee.paid)} paid of {money(fee.total)}</p>
