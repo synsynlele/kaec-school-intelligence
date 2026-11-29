@@ -27,7 +27,7 @@ export function SchoolConnectionIds({workspace,onSelect}:{workspace:string;onSel
  <IdRow label="KSI school ID" value={workspace}/>
  <button type="button" className="min-h-11 rounded-lg border border-zinc-300 px-3 text-sm font-semibold" disabled={busy} onClick={()=>void load()}>{busy?"Retrieving…":schools===null?"Retrieve paired KHP-OS school ID":"Refresh paired schools"}</button>
  {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
- {schools?.length===0&&<p className="text-sm">No active KHP-OS pairing found. Connect the school through KHP-OS first, or use the ID from the school's KHP-OS settings.</p>}
+ {schools?.length===0&&<p className="text-sm">No active KHP-OS pairing found. Connect the school through KHP-OS first, or use the ID from the school&apos;s KHP-OS settings.</p>}
  {schools?.map(s=><div key={s.id} className="space-y-2"><IdRow label={s.name+" · Shared KHP-OS school ID"} value={s.id}/>{onSelect&&<button type="button" className="min-h-11 rounded-lg border border-zinc-300 px-3 text-sm font-semibold" onClick={()=>onSelect(s.id)}>Use this school ID</button>}</div>)}
  </details>;
 }
