@@ -9,6 +9,7 @@ import { parentLoginDomain, resolveParentLogin } from "@/lib/learning/school-log
 import { useEffect, useState, type FormEvent } from "react";
 
 import { LearningPortalHeader } from "@/components/student/learning-portal-header";
+import { ParentMessages } from "@/components/student/parent-messages";
 import { ParentAttendanceNotices } from "@/components/student/parent-attendance-notices";
 import { ParentFeeSummary } from "@/components/student/parent-fee-summary";
 import { LearningImprovementPlan } from "@/components/student/learning-improvement-plan";
@@ -84,6 +85,7 @@ export function ParentPortal() {
         setActive(false);
       }} />
       <ParentAttendanceNotices />
+      <ParentMessages />
       <ParentFeeSummary />
       <LearningImprovementPlan viewer="parent" />
       <LearningPublishedResults viewer="parent" />
