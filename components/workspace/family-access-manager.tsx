@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { FamilyDirectory, type DirectoryParent } from "@/components/workspace/family-directory";
 import { groupAccessLearners, LearnerAccessFilters } from "@/components/workspace/learner-access-filters";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import { resolveKsiRuntimeAccess } from "@/lib/supabase/runtime-access";
@@ -42,6 +43,9 @@ export function FamilyAccessManager() {
   const [schoolId, setSchoolId] = useState("");
   const [setup, setSetup] = useState<Setup | null>(null);
   const [editingParent, setEditingParent] = useState<string | null>(null);
+  const [directoryParent, setDirectoryParent] = useState<DirectoryParent | null>(null);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
+  const [issueOpen, setIssueOpen] = useState(false);
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -80,6 +84,7 @@ export function FamilyAccessManager() {
     try {
       await action();
       await load(schoolId);
+      setDirectoryRevision(old => old + 1);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The action could not be completed.");
     } finally {
@@ -106,6 +111,7 @@ export function FamilyAccessManager() {
 
   function resetParentForm() {
     setEditingParent(null);
+    setDirectoryParent(null);
     setName("");
     setHandle("");
     setSelected([]);
@@ -130,7 +136,7 @@ export function FamilyAccessManager() {
       const response = await fetch("/api/learning/parent-account", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ action: "issue", schoolId, parentName: name, handle: handle.trim().toLowerCase(), learnerIds: selected }),
+        body: JSON.stringify({ action: "issue", schoolId, parentName: name, handle: handle.trim().toLowerCase(), learnerIds: selected, directoryId: directoryParent?.id }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
@@ -159,7 +165,7 @@ export function FamilyAccessManager() {
   const photoLearner = photoLearners.find(({ id }) => id === learnerId);
   const query = search.trim().toLowerCase();
   const visibleGroups = groups.filter(([name]) => !classFilter || classFilter === name)
-    .map(([name, learners]) => [name, learners.filter((learner) => learner.name.toLowerCase().includes(query))] as const)
+    .map(([name, learners]) => [name, learners.filter((learner) => learner.name.toLowerCase().includes(query) && (!directoryParent || directoryParent.links.some(link => link.learnerId === learner.id)))] as const)
     .filter(([, learners]) => learners.length);
 
   const parentQuery = parentSearch.trim().toLowerCase();
@@ -178,7 +184,7 @@ export function FamilyAccessManager() {
   const parentForm = (
         <form onSubmit={saveParent} className="space-y-3 p-4">
           <label className="block">Parent or guardian name
-            <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className="block w-full rounded border p-2" />
+            <input required maxLength={120} value={name} readOnly={Boolean(directoryParent)} onChange={(e) => setName(e.target.value)} className="block w-full rounded border p-2" />
           </label>
           {!editingParent && <label className="block">Username
             <input required type="email" maxLength={58} value={handle}
@@ -204,7 +210,7 @@ export function FamilyAccessManager() {
           </fieldset>
           <button type="submit" disabled={busy || selected.length === 0 || selected.length > 30 || (!editingParent && Boolean(credentials))}
             className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-50">{editingParent ? "Save parent details" : "Issue login"}</button>
-          {editingParent && <button type="button" disabled={busy} onClick={resetParentForm} className="ml-3 py-2 font-semibold underline">Cancel</button>}
+          {(editingParent || directoryParent) && <button type="button" disabled={busy} onClick={resetParentForm} className="ml-3 py-2 font-semibold underline">Cancel</button>}
         </form>
   );
 
@@ -227,8 +233,16 @@ export function FamilyAccessManager() {
           <button type="button" onClick={() => setCredentials(null)} className="font-semibold underline">Hide credentials</button>
         </section>
       )}
-      {!editingParent && <details className="rounded-xl border border-stone-200 bg-white">
-        <summary className="cursor-pointer p-4 font-semibold text-emerald-900">Issue a parent login</summary>
+      <FamilyDirectory schoolId={schoolId} learners={setup.learners} revision={directoryRevision} onChanged={() => void load(schoolId).catch(cause => setError(cause instanceof Error ? cause.message : "Could not refresh parent accounts."))}
+        onIssue={parent => {
+          resetParentForm();
+          setDirectoryParent(parent);
+          setName(parent.name);
+          setSelected(parent.links.filter(link => setup.learners.some(l => l.id === link.learnerId)).map(link => link.learnerId));
+          setIssueOpen(true);
+        }} />
+      {!editingParent && <details open={issueOpen} onToggle={event => setIssueOpen(event.currentTarget.open)} className="rounded-xl border border-stone-200 bg-white">
+        <summary className="cursor-pointer p-4 font-semibold text-emerald-900">{directoryParent ? `Issue login for ${directoryParent.name}` : "Issue a new parent login"}</summary>
         {parentForm}
       </details>}
 

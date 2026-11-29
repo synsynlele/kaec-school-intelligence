@@ -1,0 +1,33 @@
+"use client";
+import {useState} from "react";
+import {getBrowserSupabaseClient} from "@/lib/supabase/client";
+type Row={id:string;name:string;email:string};
+export function StaffSync({workspace,onSelect}:{workspace:string;onSelect:(row:Row)=>void}){
+ const [scope,setScope]=useState("");
+ const [rows,setRows]=useState<Row[]>([]);
+ const [after,setAfter]=useState<string|null>(null);
+ const [enabled,setEnabled]=useState<boolean|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ async function run(action:string,input:Record<string,unknown>={}){
+ setBusy(true);setError("");
+ try{
+ const client=getBrowserSupabaseClient();
+ const session=(await client?.auth.getSession())?.data.session;
+ if(!session)throw new Error("Sign in again.");
+ const response=await fetch("/api/integrations/khpos/family",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({action,workspace,school:scope,...input})});
+ const result=await response.json();if(!response.ok)throw new Error(result.error||"Staff sync failed.");
+ if(action==="staffSettings")setEnabled(result.enabled);else{setRows(result.rows);setAfter(result.after);}
+ }catch(cause){setError(cause instanceof Error?cause.message:"Staff sync failed.");}finally{setBusy(false);}
+ }
+ return <details className="my-4 space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
+ <summary className="cursor-pointer font-bold">Synchronise staff from KHP-OS</summary>
+ <p className="text-sm text-zinc-600">Choose a verified staff profile from the paired school. Reuse its email without retyping it. The normal school invitation or appointment approval remains required; no roles or passwords are copied.</p>
+ <label className="block text-sm font-semibold">Paired KHP-OS school ID<input value={scope} onChange={e=>{setScope(e.target.value.trim());setRows([]);setEnabled(null);}} disabled={busy} className="mt-1 block w-full min-w-0 rounded-lg border p-2"/></label>
+ <div className="flex flex-wrap gap-2">{[["Check sharing",null],["Enable sharing",true],["Disable sharing",false]].map(([label,value])=><button key={String(label)} type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" disabled={busy||!scope} onClick={()=>void run("staffSettings",value===null?{}:{enabled:value})}>{label}</button>)}<button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" disabled={busy||!scope} onClick={()=>void run("staffPreview")}>Find staff</button></div>
+ {enabled!==null&&<p className="text-sm">Sharing: {enabled?"Enabled":"Disabled"}</p>}
+ {error&&<p role="alert" className="break-words text-sm text-red-800">{error}</p>}
+ {rows.map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div className="min-w-0"><p className="font-semibold">{row.name}</p><p className="break-all text-sm">{row.email}</p></div><button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={()=>onSelect(row)}>Use staff email</button></div>)}
+ {after&&<button type="button" className="min-h-11 rounded-lg border px-3" disabled={busy} onClick={()=>void run("staffPreview",{after})}>Next page</button>}
+ </details>;
+}
