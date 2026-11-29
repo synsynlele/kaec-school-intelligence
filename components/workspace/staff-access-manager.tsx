@@ -1,4 +1,5 @@
 "use client";
+import { StaffSync } from "./staff-sync";
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
@@ -296,6 +297,7 @@ export function StaffAccessManager() {
         </section>
       ) : null}
 
+      <StaffSync workspace={context.workspaceId} onSelect={row=>{setEmail(row.email);setRole("teacher");setNotice("Staff email selected. Issue the normal teacher access code below.");}} />
       {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
 
       <details className="group/panel mt-8 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
