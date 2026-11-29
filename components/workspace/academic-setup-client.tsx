@@ -915,6 +915,7 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
           </div>
         </details>
 
+        {canManage && context.workspace.workspace_type === "school" && <SchoolConnectionIds key={context.workspace.id} workspace={context.workspace.id} />}
         {canManage && <KhposRosterImport key={context.workspace.id} workspace={context.workspace.id} classes={context.classes} refresh={refresh} />}
         {canManage && <KhposRosterSharing key={context.workspace.id} workspace={context.workspace.id} />}
 
