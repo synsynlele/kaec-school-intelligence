@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -391,7 +392,7 @@ export function InterventionResultClient({
             <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
               Action & Intervention Result
             </p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"><KsiFeatureIcon feature="intervention" size="lg" />
               {state.studentName}
             </h1>
             <p className="mt-2 text-sm text-zinc-600">
