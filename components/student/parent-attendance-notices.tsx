@@ -54,7 +54,7 @@ export function ParentAttendanceNotices(){
   }catch(error){if(!controller.signal.aborted)setLoaded({query,error:error instanceof Error?error.message:"Attendance history is temporarily unavailable."});}})();
   return()=>controller.abort();
  },[query,period,day]);
- return <section aria-label="My child's attendance" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+ return <section id="attendance" aria-label="My child's attendance" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
   <div className="flex flex-wrap items-start justify-between gap-2">
    <div><h2 className="text-lg font-semibold">My Child&apos;s Attendance</h2><p className="mt-1 text-sm text-slate-600">Recorded by your school. Weekends and published school closures are excluded.</p></div>
    <button type="button" onClick={()=>setRevision(v=>v+1)} className="min-h-11 rounded-lg border px-3 text-sm font-semibold">Refresh</button>
