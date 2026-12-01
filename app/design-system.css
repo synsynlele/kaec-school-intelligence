@@ -161,3 +161,25 @@ body.ksi-app-shell {
     transition-duration: .01ms !important;
   }
 }
+
+/* Align legacy workspace surfaces without changing reports, dialogs or status colors. */
+body.ksi-school-nav-active:not(:has(.ksi-desktop-nav)) { padding-left: 0; padding-bottom: 0; }
+.ksi-school-nav-active { background-color: var(--ksi-canvas); }
+.ksi-school-nav-active :where(main, .ksi-workspace-width) > :where(section, article).bg-white.rounded-3xl,
+.ksi-school-nav-active :where(main, .ksi-workspace-width) > :where(section, article).bg-white.rounded-2xl {
+  border-radius: var(--ksi-radius);
+  box-shadow: var(--ksi-shadow);
+}
+.ksi-school-nav-active :where(main, .ksi-workspace-width) > :where(section, article).bg-white.border-zinc-200 {
+  border-color: var(--ksi-line);
+}
+.ksi-school-nav-active :where(h1,h2,h3).text-zinc-950 { color: var(--ksi-ink); }
+.ksi-school-nav-active :where(p, label, span).text-zinc-400 { color: #64748b; }
+.ksi-school-nav-active :where(main, .ksi-workspace-width) :where(button, a, label) { overflow-wrap: anywhere; }
+.ksi-school-nav-active :where(main, .ksi-workspace-width) :where(select,textarea,input:not([type="checkbox"]):not([type="radio"])) { min-width: 0; }
+.ksi-portal-column :where(.overflow-x-auto) { max-width: 100%; }
+.ksi-portal-column :where(.overflow-x-auto table) { max-width: none; }
+@media (min-width: 1024px) {
+  .ksi-portal-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .ksi-portal-grid--learner { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+}
