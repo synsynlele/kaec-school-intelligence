@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { readHqlsAdvice } from "@/lib/hqls/advisory-review";
 import { ContentAdviceSummary, StageContentAdvice } from "./content-advice";
 import { hqlsTimingLabel, hqlsPacingNotes } from "@/lib/hqls/timing";
-import { HQLS_STAGES } from "@/lib/domain/hqls";
+import { hqlsStageDefinition, isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 import { parseHqlsStageContent, type HqlsStageContent } from "@/lib/hqls/engine";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -105,7 +105,7 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
       const firstError =
         workspaceResult.error ?? lessonResult.error ?? stageResult.error ?? fidelityResult.error;
       if (firstError) throw firstError;
-      if (!workspaceResult.data || !lessonResult.data || stageResult.data?.length !== 7) {
+      if (!workspaceResult.data || !lessonResult.data || !stageResult.data || !isCompleteHqlsStageCount(stageResult.data.length)) {
         throw new Error("This HQLS lesson is unavailable or incomplete in the active workspace.");
       }
 
@@ -166,7 +166,7 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
   async function validateLesson() {
     if (!state || validating || state.lesson.status !== "draft") return;
     if (!window.confirm(
-      "Have you personally reviewed all seven HQLS stages, the examples, activities, answers and AI suggestions? Select OK to validate this lesson as the teacher. AI feedback is advisory.",
+      "Have you personally reviewed all HQLS stages, the examples, activities, answers and AI suggestions? Select OK to validate this lesson as the teacher. AI feedback is advisory.",
     )) return;
 
     setValidating(true);
@@ -292,13 +292,13 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
       ) : null}
       <div className="mt-5 grid gap-4">
         {state.stages.map((stage) => {
-          const definition = HQLS_STAGES[stage.stageNumber - 1];
+          const definition = hqlsStageDefinition(stage.stageNumber, stage.stageKey);
           return (
             <article key={stage.stageKey} className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-7">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">Stage {stage.stageNumber}</p>
               <h2 className="mt-1 text-xl font-semibold text-zinc-950 sm:text-2xl">{definition.title}</h2>
               <p className="mt-2 text-sm leading-6 text-zinc-500">{definition.purpose}</p>
-              <p className="mt-2 text-sm font-medium text-emerald-800">{hqlsTimingLabel(state.lesson.duration_minutes, stage.stageNumber)}</p>
+              <p className="mt-2 text-sm font-medium text-emerald-800">{hqlsTimingLabel(state.lesson.duration_minutes, stage.stageNumber, state.stages.length === 6 ? 6 : 7)}</p>
               <StageContentAdvice advice={advice} stageNumber={stage.stageNumber} />
               <ClassroomStage stage={stage} />
             </article>
@@ -307,7 +307,7 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
       </div>
 
       <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
-        <p className="mb-3 text-sm text-zinc-600">Teacher validation is manual. Check all seven stages and any suggestions before approving.</p>
+        <p className="mb-3 text-sm text-zinc-600">Teacher validation is manual. Check all stages and any suggestions before approving.</p>
         {lessonActions("bottom")}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -346,14 +346,15 @@ function ClassroomStage({ stage }: { stage: HqlsStageContent }) {
           <ResultList title="What the teacher must not do" items={stage.guideGuardrails} />
         </> : null}
         {stage.stageNumber === 5 ? <ResultBlock title="Complete teaching note" text={stage.teachingContent} /> : null}
-        {stage.stageNumber === 6 ? <>
+        {stage.stageKey === "trial_second" ? <>
           <ResultBlock title="Second attempt - improve the first work" text={stage.experience} />
           <ResultList title="What learners do differently" items={stage.learnerActions} />
           <ResultList title="Teacher feedback / questions" items={stage.teacherPrompts} />
           <ResultList title="Improvement to notice" items={stage.evidenceToNotice} />
         </> : null}
-        {stage.stageNumber === 7 ? <>
-          <ResultBlock title="Bring the learning together" text={stage.experience} />
+        {stage.stageKey === "integration" ? <>
+          <ResultBlock title={stage.stageNumber === 6 ? "Independent demonstration & identity connection" : "Bring the learning together"} text={stage.experience} />
+          {stage.stageNumber === 6 && <ResultList title="What each learner demonstrates" items={stage.learnerActions} />}
           <ResultList title="Teacher asks" items={stage.teacherPrompts} />
           <ResultBlock title="Reflection questions" text={stage.reflectionPrompt} />
           <ResultBlock title="Real-life assignment / transfer task" text={stage.transferTask} />
