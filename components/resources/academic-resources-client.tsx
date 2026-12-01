@@ -493,7 +493,7 @@ export function AcademicResourcesClient() {
 
   return (
     <main className="min-h-screen bg-stone-50 pb-24 text-zinc-950">
-      <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-10">
+      <div className="mx-auto ksi-workspace-width px-5 py-8 sm:px-8 lg:py-10">
         <div className="ksi-workspace-banner flex flex-wrap items-center justify-between gap-3 p-5 sm:p-7">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">
@@ -631,7 +631,7 @@ export function AcademicResourcesClient() {
                     const objective = entry.learning_objectives.join(" ");
                     const hqlsHref = `/hqls?from=scheme&subject=${encodeURIComponent(entry.subject)}&classLevel=${encodeURIComponent(entry.class_level)}&topic=${encodeURIComponent(entry.topic)}&objective=${encodeURIComponent(objective)}&schemeEntry=${encodeURIComponent(entry.id)}`;
                     return (
-                      <article key={entry.id} className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
+                      <article key={entry.id} className="ksi-surface p-5 sm:p-6">
                         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                           <div className="min-w-0">
                             <div className="flex flex-wrap gap-2">

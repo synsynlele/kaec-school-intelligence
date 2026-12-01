@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { PortalLoading } from "@/components/student/portal-access-shell";
 import { LearningTimetable } from "@/components/student/learning-timetable";
 import { LearningPortalHeader } from "@/components/student/learning-portal-header";
 import { LearningImprovementPlan } from "@/components/student/learning-improvement-plan";
@@ -155,8 +156,10 @@ export function LearningCbtClient() {
   const button = "rounded-xl bg-emerald-900 px-4 py-3 font-semibold text-white disabled:opacity-60";
   const available = list.filter((item) => item.availability === "open" && !item.feedback).length;
   const submitted = list.filter((item) => item.feedback !== null).length;
+  if (busy && !list.length && !current && !needsCode && !error) return <PortalLoading viewer="learner" />;
   return (
-    <main className="mx-auto min-h-screen max-w-5xl space-y-6 bg-slate-50 px-4 py-6 text-slate-950 sm:px-8">
+    <main className="ksi-portal">
+      <div className={current ? "ksi-exam-content space-y-5" : "ksi-portal-inner"}>
       {!current && <LearningPortalHeader viewer="learner" onSignOut={async () => {
         await getBrowserSupabaseClient().auth.signOut({ scope: "local" });
         window.location.replace("/learner-sign-in");
@@ -167,7 +170,8 @@ export function LearningCbtClient() {
       {busy && <p role="status" className="text-sm font-medium text-slate-600">Loading…</p>}
       {!current && !needsCode && (!busy || list.length > 0) && (!error || list.length > 0) && (
         <>
-          <LearningTimetable />
+          <div className="ksi-portal-grid ksi-portal-grid--learner">
+          <div className="ksi-portal-column">
           <dl className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-indigo-100 bg-white p-4 sm:p-5">
               <dt className="text-sm font-semibold text-slate-600">Open to take</dt>
@@ -192,8 +196,13 @@ export function LearningCbtClient() {
             ))}
           </section>
           <LearningClassWork />
-          <LearningImprovementPlan viewer="learner" />
           <LearningPublishedResults />
+          </div>
+          <div className="ksi-portal-column">
+            <LearningTimetable />
+            <LearningImprovementPlan viewer="learner" />
+          </div>
+          </div>
         </>
       )}
       {current && <button type="button" disabled={busy} onClick={() => {
@@ -252,6 +261,7 @@ export function LearningCbtClient() {
           <button type="submit" className={button} disabled={busy}>Submit assessment</button>
         </form>
       )}
+      </div>
     </main>
   );
 }

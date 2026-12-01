@@ -10,7 +10,7 @@ export default function LeadershipKsiPage() {
   return (
     <>
       <header className="border-b border-emerald-900/10 bg-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <div className="mx-auto flex ksi-workspace-width items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <KaecBrand compact />
           <Link
             href="/dashboard"

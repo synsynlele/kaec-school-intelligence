@@ -11,7 +11,7 @@ export default async function ScoreSheetPage({
 
   const cbt = from === "cbt";
   return (
-    <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-8">
+    <main className="mx-auto ksi-workspace-width space-y-5 px-4 py-6 sm:px-8">
       <Link className="font-semibold text-emerald-900 underline" href={cbt ? "/assessment/cbt" : assessment
         ? `/assessment/result?assessment=${encodeURIComponent(assessment)}`
         : "/saved-work"}>

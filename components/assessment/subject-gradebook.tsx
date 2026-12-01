@@ -158,7 +158,7 @@ export function SubjectGradebook() {
     roster.subjects.some(item => enrolled(learner, item)) && roster.subjects.every(item => result(learner, item) !== "Missing"));
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-8">
+    <main className="mx-auto ksi-workspace-width space-y-5 px-4 py-6 sm:px-8">
       <nav className="flex gap-4 text-sm font-semibold text-emerald-900"><Link href="/assessment">Assess</Link><Link href="/assessment/cbt">Manage CBT</Link><Link href="/setup/teaching-map">Class subjects and enrolment</Link></nav>
       <h1 className="text-3xl font-bold">Class scores and results</h1>
       <form onSubmit={loadClass} className="flex flex-wrap items-end gap-3">

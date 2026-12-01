@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { PortalAccessShell, PortalLoading } from "@/components/student/portal-access-shell";
 
 import { PasswordInput } from "@/components/auth/password-input";
 
@@ -22,6 +22,7 @@ export function ParentPortal() {
   const [replacement, setReplacement] = useState("");
   const [temporary, setTemporary] = useState(false);
   const [active, setActive] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -29,11 +30,20 @@ export function ParentPortal() {
   useEffect(() => {
     let cancelled = false;
     const client = getBrowserSupabaseClient();
-    void client.auth.getSession().then(async ({ data }) => {
-      if (!data.session?.user.email?.endsWith("@parents.ksi.name.ng")) return;
-      const { data: status } = await client.rpc("get_my_learning_parent_status");
-      if (!cancelled && status === "active") setActive(true);
-    });
+    void (async () => {
+      try {
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!data.session?.user.email?.endsWith("@parents.ksi.name.ng")) return;
+        const { data: status, error: statusError } = await client.rpc("get_my_learning_parent_status");
+        if (statusError) throw statusError;
+        if (!cancelled && status === "active") setActive(true);
+      } catch {
+        if (!cancelled) setError("We could not confirm your previous session. Please sign in again.");
+      } finally {
+        if (!cancelled) setCheckingSession(false);
+      }
+    })();
     return () => { cancelled = true; };
   }, []);
 
@@ -78,44 +88,55 @@ export function ParentPortal() {
     }
   }
 
+  if (checkingSession) return <PortalLoading viewer="parent" />;
+
   if (active) return (
-    <main className="mx-auto min-h-screen max-w-5xl space-y-6 bg-slate-50 px-4 py-6 sm:px-8">
+    <main className="ksi-portal">
+      <div className="ksi-portal-inner">
       <LearningPortalHeader viewer="parent" onSignOut={async () => {
         await getBrowserSupabaseClient().auth.signOut({ scope: "local" });
         setActive(false);
       }} />
-      <ParentAttendanceNotices />
-      <ParentMessages />
-      <ParentFeeSummary />
-      <LearningImprovementPlan viewer="parent" />
-      <LearningPublishedResults viewer="parent" />
+      <div className="ksi-portal-grid">
+        <div className="ksi-portal-column">
+          <LearningPublishedResults viewer="parent" />
+          <LearningImprovementPlan viewer="parent" />
+        </div>
+        <div className="ksi-portal-column">
+          <ParentAttendanceNotices />
+          <ParentFeeSummary />
+          <ParentMessages />
+        </div>
+      </div>
+      </div>
     </main>
   );
 
   return (
-    <main className="mx-auto max-w-lg space-y-5 px-4 py-8 sm:px-8">
-      <Link href="/sign-in" className="text-sm font-semibold text-emerald-900 underline">Back to KSI sign-in</Link>
-      <h1 className="text-3xl font-bold tracking-tight">Parent sign-in</h1>
-      <form onSubmit={submit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-        <p className="text-sm">Use the username and password issued by your school.</p>
+    <PortalAccessShell viewer="parent">
+      <form onSubmit={submit} className="ksi-surface space-y-5 p-5 sm:p-8">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Parent sign-in</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Use the username and password issued by your school.</p>
+        </div>
         {error && <p role="alert" className="text-red-900">{error}</p>}
         {message && <p role="status">{message}</p>}
         <label className="block font-medium">School-issued username
           <input required type="email" autoComplete="username" value={username} readOnly={temporary}
-            onChange={(e) => setUsername(e.target.value)} className="block w-full rounded border p-2" />
+            onChange={(e) => setUsername(e.target.value)} className="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3" />
         </label>
         {temporary ? (
           <label className="block font-medium">Choose a new password
             <PasswordInput key="new-password" required autoComplete="new-password" minLength={12} maxLength={72}
-              value={replacement} onChange={(e) => setReplacement(e.target.value)} className="block w-full rounded border p-2" />
+              value={replacement} onChange={(e) => setReplacement(e.target.value)} className="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3" />
           </label>
         ) : (
           <label className="block font-medium">Password
             <PasswordInput key="current-password" required autoComplete="current-password" value={password}
-              onChange={(e) => setPassword(e.target.value)} className="block w-full rounded border p-2" />
+              onChange={(e) => setPassword(e.target.value)} className="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3" />
           </label>
         )}
-        <button type="submit" disabled={busy} className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-60">
+        <button type="submit" disabled={busy} className="w-full rounded-xl bg-[#0B3268] px-4 py-3 font-semibold text-white disabled:opacity-60">
           {busy ? "Please wait…" : temporary ? "Set new password" : "Sign in"}
         </button>
         {temporary && <button type="button" disabled={busy} className="ml-3 underline" onClick={() => {
@@ -125,6 +146,6 @@ export function ParentPortal() {
           setError("");
         }}>Use a different login</button>}
       </form>
-    </main>
+    </PortalAccessShell>
   );
 }

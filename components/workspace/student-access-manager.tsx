@@ -251,11 +251,11 @@ export function StudentAccessManager() {
   }
 
   if (loading) {
-    return <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8"><p className="text-sm font-semibold text-zinc-600">Loading Student Access…</p></main>;
+    return <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8"><p className="text-sm font-semibold text-zinc-600">Loading Student Access…</p></main>;
   }
 
   if (error && !context) {
-    return <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8"><div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{error}</div></main>;
+    return <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8"><div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{error}</div></main>;
   }
 
   if (!context) return null;
@@ -269,7 +269,7 @@ export function StudentAccessManager() {
 
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+    <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8">
       <div className="ksi-workspace-banner flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-7">
         <div>
           <Link href="/dashboard" className="text-sm font-semibold text-emerald-900">← Dashboard</Link>

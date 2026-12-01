@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { FiActivity, FiBookOpen, FiClipboard, FiFileText, FiFolder, FiGrid, FiHome, FiLayers, FiSettings, FiShield, FiTrash2, FiUser, FiUsers } from "react-icons/fi";
+import type { IconType } from "react-icons";
 
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -11,6 +13,24 @@ import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 type Role = "owner" | "admin" | "leader" | "teacher" | "student";
 type NavItem = { href: string; label: string };
 type NavGroup = { label: string; items: NavItem[] };
+
+const NAV_ICONS: Record<string, IconType> = {
+  "/dashboard": FiHome,
+  "/teacher/resources": FiBookOpen,
+  "/hqls": FiFileText,
+  "/assessment": FiClipboard,
+  "/diagnosis": FiActivity,
+  "/saved-work": FiFolder,
+  "/leadership": FiGrid,
+  "/interventions": FiLayers,
+  "/setup/learner-access": FiUser,
+  "/setup/family-access": FiUsers,
+  "/setup/staff-access": FiUsers,
+  "/setup": FiSettings,
+  "/admin/schools": FiShield,
+  "/privacy": FiShield,
+  "/delete-account": FiTrash2,
+};
 type LiveWorkspaceAccess = {
   name?: string | null;
   workspace_type?: string | null;
@@ -20,6 +40,8 @@ type LiveWorkspaceAccess = {
 const HIDDEN_PREFIXES = [
   "/sign-in",
   "/parent",
+  "/learner-sign-in",
+  "/learning",
   "/privacy",
   "/delete-account",
   "/auth",
@@ -53,7 +75,8 @@ export function KsiAppNav() {
   const [workspaceName, setWorkspaceName] = useState("School workspace");
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const mobileOpen = mobileMenuPath === pathname;
+  const hiddenRoute = pathname === "/" || HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const mobileOpen = mobileMenuPath === pathname && !hiddenRoute;
 
   useEffect(() => {
     if (HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || pathname === "/") return;
@@ -225,10 +248,10 @@ export function KsiAppNav() {
   }, [groups]);
 
   useEffect(() => {
-    if (items.length) document.body.classList.add("ksi-school-nav-active");
+    if (items.length && !hiddenRoute) document.body.classList.add("ksi-school-nav-active");
     else document.body.classList.remove("ksi-school-nav-active");
     return () => document.body.classList.remove("ksi-school-nav-active");
-  }, [items.length]);
+  }, [items.length, hiddenRoute]);
 
   if (
     pathname === "/" ||
@@ -260,6 +283,7 @@ export function KsiAppNav() {
               <div className="mt-2 grid gap-1">
                 {group.items.map((item) => {
                   const current = isCurrent(pathname, item.href);
+                  const Icon = NAV_ICONS[item.href] ?? FiGrid;
                   return (
                     <Link
                       key={`${group.label}:${item.href}`}
@@ -268,10 +292,11 @@ export function KsiAppNav() {
                       className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                         current
                           ? "bg-emerald-950 text-white shadow-sm"
-                          : "text-zinc-650 hover:bg-white hover:text-zinc-950"
+                          : "text-slate-700 hover:bg-white hover:text-slate-950"
                       }`}
                     >
-                      {item.label}
+                      <Icon aria-hidden="true" size={18} className="shrink-0" />
+                      <span>{item.label}</span>
                     </Link>
                   );
                 })}
@@ -338,19 +363,21 @@ export function KsiAppNav() {
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     {group.items.map((item) => {
                       const current = isCurrent(pathname, item.href);
+                      const Icon = NAV_ICONS[item.href] ?? FiGrid;
                       return (
                         <Link
                           key={`mobile:${group.label}:${item.href}`}
                           href={item.href}
                           onClick={() => setMobileMenuPath(null)}
                           aria-current={current ? "page" : undefined}
-                          className={`min-h-12 rounded-xl px-3 py-3 text-sm font-bold transition ${
+                          className={`flex min-h-12 min-w-0 items-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition ${
                             current
                               ? "bg-emerald-950 text-white shadow-sm"
                               : "bg-zinc-50 text-zinc-700 hover:bg-emerald-50 hover:text-emerald-950"
                           }`}
                         >
-                          {item.label}
+                          <Icon aria-hidden="true" size={18} className="shrink-0" />
+                          <span>{item.label}</span>
                         </Link>
                       );
                     })}

@@ -152,7 +152,7 @@ export function LeadershipHomeClient() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+      <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8">
         <p className="text-sm font-semibold text-zinc-600">
           Building school learning health…
         </p>
@@ -162,7 +162,7 @@ export function LeadershipHomeClient() {
 
   if (error || !state) {
     return (
-      <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+      <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8">
         <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm font-medium text-red-800">
           {error ?? "Leadership data unavailable."}
         </div>
@@ -178,7 +178,7 @@ export function LeadershipHomeClient() {
   ] as const;
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+    <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8">
       <section className="ksi-workspace-banner ksi-workspace-banner-dark p-7 text-white sm:p-9">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">
           Leadership KSI

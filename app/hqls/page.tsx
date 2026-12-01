@@ -17,7 +17,7 @@ export default async function HqlsPage({ searchParams }: { searchParams: Promise
       </Suspense>
       <SchemePrefillBridge />
       <div className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-3 sm:px-8 md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto flex ksi-workspace-width flex-col gap-3 px-5 py-3 sm:px-8 md:flex-row md:items-center md:justify-between">
           <KsiBrand compact />
           <div className="flex flex-wrap gap-2">
             <Link href="/teacher/resources" className="inline-flex w-fit items-center justify-center rounded-xl border border-emerald-800 px-4 py-2 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-50">Academic Resources</Link>

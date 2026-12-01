@@ -828,7 +828,7 @@ const refreshLessons = useCallback(async () => {
   return (
     <main className="min-h-screen bg-stone-50 text-zinc-950">
       <header className="border-b border-zinc-200 bg-white">
-        <div className="ksi-workspace-banner mx-auto flex max-w-7xl flex-col gap-3 px-5 py-5 sm:px-8 md:flex-row md:items-center md:justify-between">
+        <div className="ksi-workspace-banner mx-auto flex ksi-workspace-width flex-col gap-3 px-5 py-5 sm:px-8 md:flex-row md:items-center md:justify-between">
           <div>
             <Link
               href="/dashboard"
@@ -852,7 +852,7 @@ const refreshLessons = useCallback(async () => {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+      <div className="mx-auto ksi-workspace-width px-5 py-8 sm:px-8">
         {error ? <Message tone="error">{error}</Message> : null}
         {notice ? <Message tone="success">{notice}</Message> : null}
 

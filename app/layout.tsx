@@ -7,6 +7,7 @@ import { KsiSchoolShell } from "@/components/navigation/ksi-school-shell";
 import { KsiAppLifecycle } from "@/components/pwa/ksi-app-lifecycle";
 import "./globals.css";
 import "./workspace-shell.css";
+import "./design-system.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });

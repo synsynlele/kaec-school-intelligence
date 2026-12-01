@@ -52,7 +52,7 @@ function WorkspaceCardView({ card }: { card: WorkspaceCard }) {
         ? "border-blue-200 bg-blue-50 text-zinc-950"
         : "border-zinc-200 bg-white text-zinc-950";
   return (
-    <Link href={card.href} className={`group rounded-3xl border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-6 ${tone}`}>
+    <Link href={card.href} className={`group min-w-0 rounded-2xl border p-5 shadow-sm transition hover:border-[#0B3268] hover:shadow-md sm:p-6 ${tone}`}>
       <p className={`text-[11px] font-bold uppercase tracking-[0.16em] ${card.emphasis === "primary" ? "text-emerald-200" : "text-emerald-800"}`}>{card.eyebrow}</p>
       <h3 className="mt-2 text-xl font-semibold tracking-tight">{card.title}</h3>
       <p className={`mt-3 text-sm leading-6 ${card.emphasis === "primary" ? "text-emerald-100" : "text-zinc-500"}`}>{card.description}</p>
@@ -215,8 +215,8 @@ export function SchoolDashboardClient() {
   const cards = canLead && !isTeacher ? leadershipCards : teacherCards;
 
   return (
-    <main className="min-h-screen bg-stone-50 px-4 pb-24 pt-5 sm:px-7 lg:pb-10 lg:pt-7">
-      <div className="mx-auto max-w-7xl">
+    <main className="ksi-workspace-canvas min-h-screen px-4 pb-24 pt-5 sm:px-7 lg:pb-10 lg:pt-7">
+      <div className="ksi-workspace-width mx-auto">
         <header className="ksi-workspace-banner p-5 sm:p-7">
           <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
             <div>
@@ -255,7 +255,7 @@ export function SchoolDashboardClient() {
             { label: "Diagnoses", value: state.metrics.diagnoses, href: "/diagnosis" },
             { label: "Interventions", value: state.metrics.interventions, href: "/interventions" },
           ]).map((item) => (
-            <Link key={item.label} href={item.href} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-emerald-400 sm:p-5">
+            <Link key={item.label} href={item.href} className="ksi-surface p-4 transition hover:border-[#0B3268] sm:p-5">
               <p className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">{item.value}</p>
               <p className="mt-1 text-xs font-semibold text-zinc-500">{item.label} · open →</p>
             </Link>
@@ -285,7 +285,7 @@ export function SchoolDashboardClient() {
             </div>
             <p className="max-w-xl text-sm leading-6 text-zinc-500">KSI keeps curriculum, lesson, assessment, diagnosis and intervention connected so each decision has visible provenance.</p>
           </div>
-          <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">{cards.map((card) => <WorkspaceCardView key={card.href} card={card} />)}</div>
+          <div className="mt-5 grid gap-4 md:grid-cols-2 2xl:grid-cols-4">{cards.map((card) => <WorkspaceCardView key={card.href} card={card} />)}</div>
         </section>
 
         <section className="mt-8 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
@@ -311,7 +311,7 @@ export function SchoolDashboardClient() {
         </section>
 
         <section className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-          <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="ksi-surface p-5 sm:p-6">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">Continue work</p>
             <h2 className="mt-2 text-xl font-semibold text-zinc-950">Saved and downloadable teaching outputs</h2>
             <p className="mt-3 text-sm leading-6 text-zinc-500">Open saved HQLS lessons and assessments, manage their lifecycle, or move directly to teacher-ready PDF exports.</p>
