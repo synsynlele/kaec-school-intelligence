@@ -59,7 +59,7 @@ try{
   if(location.origin!==${JSON.stringify(origin)})return;
   const mode=new URL(location.href).searchParams.get("fixture");
   const parent=location.pathname==="/parent";
-  const active=mode==="active"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo";
+  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo";
   localStorage.removeItem("sb-example-auth-token");
   const id="00000000-0000-4000-8000-000000000001";
   const name="Alex Example Learner With A Long Name";
@@ -75,6 +75,12 @@ try{
   const original=window.fetch.bind(window);
   const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json"}});
   const cbt={id,title:"Mathematics practice assessment",feedback:null,questions:null,opensAt:null,closesAt:null,availability:"open"};
+  const past=new Date(Date.now()-60_000).toISOString();
+  const future=new Date(Date.now()+3_600_000).toISOString();
+  const completed=Array.from({length:12},(_,i)=>({...cbt,id:"done-"+i,title:"Completed practice "+(i+1),availability:"closed",closesAt:past,feedback:{earned:1,possible:1,awaitingMarking:0,review:[{id:"q1",prompt:"Example question",type:"objective",marks:1,correct:"90 degrees",answer:"90 degrees",earned:1}]}}));
+  const expired={...cbt,id:"expired",title:"Expired unsubmitted assessment",availability:"closed",closesAt:past};
+  const upcoming={...cbt,id:"upcoming",title:"Future scheduled assessment",availability:"scheduled",opensAt:future,closesAt:new Date(Date.now()+7_200_000).toISOString()};
+  let deadline=null;
   window.fetch=async(input,init)=>{
    const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.href);
    if(url.hostname.endsWith(".supabase.co")){
@@ -83,7 +89,16 @@ try{
     if(rpc==="get_my_learning_portal_identity")return json({schoolName,learnerNames:[name],schoolLogoUrl:mode==="no-logo"?null:mode==="invalid-logo"?"https://example.invalid/untrusted-logo.png":mode==="broken-logo"?"data:image/png;base64,AAAA":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII="});
     if(rpc==="get_learning_cbts"){
      let params={};try{params=JSON.parse(init?.body??"{}");}catch{}
-     return json([params.target_id?{...cbt,questions:[{id:"q1",prompt:"Which of the following describes a right angle?",type:"objective",marks:1,options:["90 degrees","180 degrees"]}]}:cbt]);
+     if(mode==="cbt-deadline"){
+       if(!deadline)deadline=new Date(Date.now()+5000).toISOString();
+       // Simulate a stale list: the browser must still remove the card at its deadline.
+       return json([{...cbt,title:"Expires while dashboard is open",closesAt:deadline}]);
+     }
+     if(params.target_id){
+       if(params.target_id===cbt.id)return json([{...cbt,questions:[{id:"q1",prompt:"Which of the following describes a right angle?",type:"objective",marks:1,options:["90 degrees","180 degrees"]}]}]);
+       return json([...completed,expired,upcoming].filter(item=>item.id===params.target_id));
+     }
+     return json([cbt,expired,upcoming,...completed]);
     }
     if(rpc==="user")return json(user);
     return json([]);
@@ -141,11 +156,28 @@ try{
  await size(1440);await navigate("/learning?fixture=active");
  await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid--learner')"),"Learner dashboard");
  await checkSchoolLogo(true);
+ await until(()=>evaluate("document.querySelector('#assessments').textContent.includes('Future scheduled assessment')"),"Scheduled assessment visible");
+ assert(await evaluate("!document.querySelector('#assessments').textContent.includes('Expired unsubmitted assessment')"),"Expired assessments must be removed from active list");
+ assert(await evaluate("!document.querySelector('#assessments').textContent.includes('Completed practice')"),"Completed tests must not clutter active list");
+ assert(await evaluate("!document.querySelector('#completed-assessments').open"),"Feedback history starts collapsed");
+ await evaluate("document.querySelector('#completed-assessments summary').click()");
+ assert(await evaluate("document.querySelector('#completed-assessments').open"),"Feedback history can expand");
+ assert(await evaluate("document.querySelectorAll('#completed-assessments > div button').length===10"),"History uses ten-record pages");
+ await evaluate("Array.from(document.querySelectorAll('#completed-assessments button')).find(b=>b.textContent==='Next').click()");
+ assert(await evaluate("document.querySelector('#completed-assessments').textContent.includes('Completed practice 12')"),"Older submissions remain accessible");
+ await evaluate("Array.from(document.querySelectorAll('#completed-assessments button')).find(b=>b.textContent.includes('Completed practice 12')).click()");
+ await until(()=>evaluate("document.body.textContent.includes('Objective score 1 / 1')"),"Historical score remains accessible");
+ assert(await evaluate("document.body.textContent.includes('Correct answer: 90 degrees')"),"Historical feedback remains accessible");
+ await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Back to assessments').click()");
+ await until(()=>evaluate("!!document.querySelector('#assessments')"),"Return to active list");
  for(const width of [320,375,768,1024,1440,1920])await layout(width,"Learner dashboard");
  await evaluate("Array.from(document.querySelectorAll('#assessments button')).find(b=>b.textContent.includes('Mathematics practice')).click()");
  await until(()=>evaluate("!!document.querySelector('fieldset input[type=radio]')"),"Learner CBT");
  await layout(1440,"CBT examination",false);
  await layout(320,"CBT examination",false);
+ await size(1440);await navigate("/learning?fixture=cbt-deadline");
+ await until(()=>evaluate("document.querySelector('#assessments')?.textContent.includes('Expires while dashboard is open')"),"Active assessment before deadline");
+ await until(()=>evaluate("document.querySelector('#assessments')?.textContent.includes('No open or upcoming assessments.')"),"Expired card disappears without reload",15000);
  for(const mode of ["no-logo","invalid-logo","broken-logo"]){
   await size(1440);await navigate("/parent?fixture="+mode);
   await until(()=>evaluate("document.body.textContent.includes(\"Alex Example Learner\")"),"Fallback identity");

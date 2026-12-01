@@ -10,6 +10,7 @@ import { LearningImprovementPlan } from "@/components/student/learning-improveme
 import { LearningClassWork } from "@/components/student/learning-class-work";
 import { LearningPublishedResults } from "@/components/student/learning-published-results";
 import { formatCbtTime } from "@/lib/learning/cbt-time";
+import { nextCbtRefreshDelay, partitionLearnerCbts } from "@/lib/learning/cbt-visibility";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
 type Question = {
@@ -76,6 +77,8 @@ export function LearningCbtClient() {
   }
 
   const [list, setList] = useState<Cbt[]>([]);
+  const [clock, setClock] = useState(0);
+  const [historyPage, setHistoryPage] = useState(0);
   const [current, setCurrent] = useState<Cbt | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -103,6 +106,7 @@ export function LearningCbtClient() {
         }
         if (failure) throw new Error(failure.message);
         setList(data as unknown as Cbt[]);
+        setClock(Date.now());
       } catch (caught) {
         if (active) setError(caught instanceof Error ? caught.message : "Unable to load assessments.");
       } finally {
@@ -113,6 +117,50 @@ export function LearningCbtClient() {
     return () => { active = false; };
   }, []);
 
+  // Refresh the dashboard at schedule boundaries and when returning to the tab.
+  // Never poll or replace an assessment while a learner is answering questions.
+  useEffect(() => {
+    if (current || busy || needsCode || !learnerId.current) return;
+    const controller = new AbortController();
+    let refreshing = false;
+    let timer: ReturnType<typeof setTimeout>;
+    function schedule() {
+      clearTimeout(timer);
+      if (!controller.signal.aborted) timer = setTimeout(() => void refresh(), nextCbtRefreshDelay(list, Date.now()));
+    }
+    async function refresh() {
+      if (controller.signal.aborted || refreshing) return;
+      setClock(Date.now());
+      refreshing = true;
+      try {
+        const { data, error: failure } = await getBrowserSupabaseClient()
+          .rpc("get_learning_cbts")
+          .abortSignal(controller.signal);
+        if (!controller.signal.aborted && !failure && Array.isArray(data)) {
+          setList(data as unknown as Cbt[]);
+          setClock(Date.now());
+        }
+      } catch {
+        // Keep the last known list; local deadlines still hide expired cards.
+      } finally {
+        refreshing = false;
+        schedule();
+      }
+    }
+    function onVisible() { if (document.visibilityState === "visible") void refresh(); }
+    const syncClock = setTimeout(() => setClock(Date.now()), 0);
+    schedule();
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      controller.abort();
+      clearTimeout(syncClock);
+      clearTimeout(timer);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [list, current, busy, needsCode]);
+
   async function open(id: string) {
     setBusy(true);
     setError("");
@@ -121,7 +169,8 @@ export function LearningCbtClient() {
       if (failure) throw new Error(failure.message);
       const [cbt] = data as unknown as Cbt[];
       if (!cbt) throw new Error("This assessment is unavailable.");
-      if (!cbt.questions) saveAnswers(cbt.id, {});
+      setList(previous => previous.map(item => item.id === cbt.id ? { ...cbt, questions: null } : item));
+      if (!cbt.questions && cbt.feedback) saveAnswers(cbt.id, {});
       setAnswers(restoreAnswers(cbt));
       setCurrent(cbt);
     } catch (caught) {
@@ -154,8 +203,12 @@ export function LearningCbtClient() {
   }
 
   const button = "rounded-xl bg-emerald-900 px-4 py-3 font-semibold text-white disabled:opacity-60";
-  const available = list.filter((item) => item.availability === "open" && !item.feedback).length;
-  const submitted = list.filter((item) => item.feedback !== null).length;
+  const { active: activeCbts, completed: completedCbts } = partitionLearnerCbts(list, clock);
+  const available = activeCbts.filter(item => item.availability === "open").length;
+  const submitted = completedCbts.length;
+  const historyPageSize = 10;
+  const lastHistoryPage = Math.max(0, Math.ceil(submitted / historyPageSize) - 1);
+  const visibleHistoryPage = Math.min(historyPage, lastHistoryPage);
   if (busy && !list.length && !current && !needsCode && !error) return <PortalLoading viewer="learner" />;
   return (
     <main className="ksi-portal">
@@ -184,17 +237,39 @@ export function LearningCbtClient() {
           </dl>
           <section id="assessments" className="scroll-mt-5 space-y-3 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
             <h2 className="text-xl font-bold tracking-tight">Assessments</h2>
-            {list.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No assessments assigned yet.</p>}
-            {list.map((item) => (
+            {activeCbts.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No open or upcoming assessments.</p>}
+            {activeCbts.map((item) => (
               <button key={item.id} disabled={busy} onClick={() => void open(item.id)}
                 className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-4 text-left hover:bg-indigo-50 disabled:opacity-60">
-                <span className="min-w-0 break-words font-semibold">{item.title}</span>
+                <span className="min-w-0 break-words font-semibold">{item.title}{item.closesAt && <span className="mt-1 block text-xs font-normal text-slate-600">Closes {formatCbtTime(item.closesAt)} WAT</span>}</span>
                 <span className="rounded-full bg-indigo-50 px-3 py-1 text-sm font-semibold text-indigo-950">
-                  {item.feedback ? "View feedback" : item.availability === "scheduled" ? "Scheduled" : item.availability === "closed" ? "Closed" : "Open assessment"}
+                  {item.availability === "scheduled" ? "Scheduled" : "Open assessment"}
                 </span>
               </button>
             ))}
           </section>
+          {submitted > 0 && (
+            <details id="completed-assessments" className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
+              <summary className="font-semibold text-slate-800">Completed assessments ({submitted})</summary>
+              <p className="mt-2 text-sm text-slate-600">Your submitted work and feedback remain available here.</p>
+              <div className="mt-3 space-y-2">
+                {completedCbts.slice(visibleHistoryPage * historyPageSize, (visibleHistoryPage + 1) * historyPageSize).map(item => (
+                  <button key={item.id} type="button" disabled={busy} onClick={() => void open(item.id)}
+                    className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-left hover:bg-indigo-50 disabled:opacity-60">
+                    <span className="min-w-0 break-words font-semibold">{item.title}</span>
+                    <span className="text-sm font-semibold text-indigo-900">View feedback</span>
+                  </button>
+                ))}
+              </div>
+              {lastHistoryPage > 0 && (
+                <nav aria-label="Completed assessment pages" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <button type="button" disabled={visibleHistoryPage === 0} onClick={() => setHistoryPage(visibleHistoryPage - 1)} className="rounded-lg border px-3 py-2 disabled:opacity-50">Previous</button>
+                  <span>Page {visibleHistoryPage + 1} of {lastHistoryPage + 1}</span>
+                  <button type="button" disabled={visibleHistoryPage === lastHistoryPage} onClick={() => setHistoryPage(visibleHistoryPage + 1)} className="rounded-lg border px-3 py-2 disabled:opacity-50">Next</button>
+                </nav>
+              )}
+            </details>
+          )}
           <LearningClassWork />
           <LearningPublishedResults />
           </div>
