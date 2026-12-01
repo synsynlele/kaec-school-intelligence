@@ -138,6 +138,18 @@ try{
   assert.deepEqual(result,["pointer","pointer","not-allowed","pointer","pointer","not-allowed","text","pointer","pointer","pointer","text","auto","auto","not-allowed","pointer"]);
  }
  await size(1440);
+ await navigate("/?fixture=guest");
+ await until(()=>evaluate("!!document.querySelector('.ksi-landing h1')"),"Public landing page");
+ assert(await evaluate("document.querySelector('h1').textContent.includes('From better teaching to deeper learning')"));
+ assert.equal(await evaluate("document.querySelectorAll('#platform article').length"),3);
+ assert.equal(await evaluate("document.querySelectorAll('#hqls ol li').length"),6);
+ assert.equal(await evaluate("document.querySelectorAll('#learning-management article').length"),8);
+ assert.equal(await evaluate("document.querySelectorAll('#portals article').length"),4);
+ assert(await evaluate("['/sign-in','/learner-sign-in','/parent','/privacy','/delete-account'].every(path=>!!document.querySelector('.ksi-landing a[href='+JSON.stringify(path)+']'))"));
+ assert(await evaluate("Array.from(document.querySelectorAll('.ksi-landing a[href^=\\\"#\\\"]')).every(a=>!!document.querySelector(a.getAttribute('href')))"));
+ assert(await evaluate("document.title.includes('Teaching, Learning & School Intelligence')"));
+ for(const width of [320,375,768,1024,1440,1920])await layout(width,"Public landing page",false);
+ await size(1440);
  await navigate("/parent?fixture=guest");
  await until(()=>evaluate("document.querySelector('h1')?.textContent==='Parent sign-in'"),"Parent sign-in");
  await layout(1440,"Parent sign-in",false);
