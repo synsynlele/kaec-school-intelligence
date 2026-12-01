@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -236,7 +237,7 @@ export function LearningCbtClient() {
             </div>
           </dl>
           <section id="assessments" className="scroll-mt-5 space-y-3 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
-            <h2 className="text-xl font-bold tracking-tight">Assessments</h2>
+            <h2 className="text-xl font-bold tracking-tight"><KsiFeatureIcon feature="cbt" size="md" />Assessments</h2>
             {activeCbts.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No open or upcoming assessments.</p>}
             {activeCbts.map((item) => (
               <button key={item.id} disabled={busy} onClick={() => void open(item.id)}
