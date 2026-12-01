@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { KsiRoleIcon } from "@/components/shared/ksi-feature-icon";
 import { KsiBrand } from "@/components/branding/ksi-brand";
 
 export function PortalAccessShell({ viewer, children }: { viewer: "parent" | "learner"; children: ReactNode }) {
@@ -12,7 +13,8 @@ export function PortalAccessShell({ viewer, children }: { viewer: "parent" | "le
       </div>
       <div className="ksi-auth-grid py-6">
         <section className="ksi-auth-intro">
-          <p className="text-sm font-semibold text-sky-100">{parent ? "KSI Family portal" : "KSI Learner portal"}</p>
+          <KsiRoleIcon role={viewer} />
+          <p className="mt-4 text-sm font-semibold text-sky-100">{parent ? "KSI Family portal" : "KSI Learner portal"}</p>
           <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-tight xl:text-5xl">{parent ? "Stay connected to your child's learning." : "Your learning, all in one place."}</h2>
           <p className="mt-5 max-w-md text-base leading-7 text-slate-100">{parent ? "Access published reports, attendance, school fees and school updates through your secure school-issued account." : "Find your timetable, assessments, assignments, projects and published results in your school workspace."}</p>
           <p className="mt-8 border-t border-white/25 pt-5 text-sm text-sky-100">KAEC School Intelligence</p>
