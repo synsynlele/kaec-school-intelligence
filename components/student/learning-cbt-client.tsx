@@ -77,7 +77,7 @@ export function LearningCbtClient() {
   }
 
   const [list, setList] = useState<Cbt[]>([]);
-  const [clock, setClock] = useState(Date.now);
+  const [clock, setClock] = useState(0);
   const [historyPage, setHistoryPage] = useState(0);
   const [current, setCurrent] = useState<Cbt | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -148,11 +148,13 @@ export function LearningCbtClient() {
       }
     }
     function onVisible() { if (document.visibilityState === "visible") void refresh(); }
+    const syncClock = setTimeout(() => setClock(Date.now()), 0);
     schedule();
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       controller.abort();
+      clearTimeout(syncClock);
       clearTimeout(timer);
       window.removeEventListener("focus", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
@@ -167,7 +169,6 @@ export function LearningCbtClient() {
       if (failure) throw new Error(failure.message);
       const [cbt] = data as unknown as Cbt[];
       if (!cbt) throw new Error("This assessment is unavailable.");
-      setClock(Date.now());
       setList(previous => previous.map(item => item.id === cbt.id ? { ...cbt, questions: null } : item));
       if (!cbt.questions && cbt.feedback) saveAnswers(cbt.id, {});
       setAnswers(restoreAnswers(cbt));
@@ -282,7 +283,6 @@ export function LearningCbtClient() {
       {current && <button type="button" disabled={busy} onClick={() => {
         if (Object.keys(answers).length > 0 && !window.confirm("Leave this assessment? Your unsubmitted answers will be cleared.")) return;
         saveAnswers(current.id, {});
-        setClock(Date.now());
         setCurrent(null);
         setError("");
       }} className="font-semibold text-emerald-900 underline">Back to assessments</button>}
