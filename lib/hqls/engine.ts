@@ -1,4 +1,4 @@
-import { HQLS_STAGES, type HqlsStageKey } from "@/lib/domain/hqls";
+import { HQLS_STAGES, HQLS_CURRENT_STAGES, hqlsStageDefinition, hqlsStageDefinitions, isCompleteHqlsStageCount, type HqlsStageKey } from "@/lib/domain/hqls";
 import { checkPromisedMaterials } from "./materials";
 import { hqlsStageTimings } from "./timing";
 import { learningLevelGuidance } from "@/lib/domain/learning-level";
@@ -6,6 +6,8 @@ import { learningLevelGuidance } from "@/lib/domain/learning-level";
 export const HQLS_ENGINE_VERSION = "HQLS_ENGINE_v1.10";
 export const HQLS_PROMPT_VERSION = "HQLS_PROMPT_v1.37";
 export const HQLS_SINGLE_PASS_PROMPT_VERSION = "HQLS_PROMPT_v1.38_single_pass";
+export const HQLS_INTEGRATION_PROMPT_VERSION = "HQLS_PROMPT_v2.0_integration";
+export const HQLS_INTEGRATION_ENGINE_VERSION = "HQLS_ENGINE_v2.0";
 
 export type HqlsStageAction =
   | "improve"
@@ -133,6 +135,22 @@ export const HQLS_LESSON_JSON_SCHEMA = {
   required: ["title", "lessonIntent", "stages"],
 };
 
+export const HQLS_INTEGRATION_STAGE_JSON_SCHEMA = {
+  ...HQLS_STAGE_JSON_SCHEMA,
+  properties: {
+    ...HQLS_STAGE_JSON_SCHEMA.properties,
+    stageNumber: { type: "integer", minimum: 1, maximum: 6 },
+    stageKey: { type: "string", enum: HQLS_CURRENT_STAGES.map(stage => stage.key) },
+  },
+};
+export const HQLS_INTEGRATION_LESSON_JSON_SCHEMA = {
+  ...HQLS_LESSON_JSON_SCHEMA,
+  properties: {
+    ...HQLS_LESSON_JSON_SCHEMA.properties,
+    stages: { type: "array", minItems: 6, maxItems: 6, items: HQLS_INTEGRATION_STAGE_JSON_SCHEMA },
+  },
+};
+
 const HQLS_CONSTITUTIONAL_RULES = `
 You are operating inside KAEC School Intelligence under the Human Quest Learning System (HQLS).
 The exact lesson sequence is immutable:
@@ -256,6 +274,127 @@ Because the JSON schema is shared across all stages, Stage 5 must still return a
 Do not invent expensive resources. Prefer activities feasible in ordinary Nigerian/African school conditions unless supplied context says otherwise.
 `;
 
+const HQLS_INTEGRATION_CONSTITUTIONAL_RULES = `
+You are operating inside KAEC School Intelligence under the Human Quest Learning System (HQLS).
+The exact lesson sequence is immutable:
+1 Awakening → 2 Exploration → 3 Micro-Illumination → 4 Trial — First Attempt → 5 Full Illumination → 6 Integration.
+
+STAGES 1–4 — SUSPENSE BEFORE FULL ILLUMINATION:
+- Do not start with definitions, notes, formulas, rules, laws, the correct explanation or the formal topic name.
+- Keep the formal lesson topic hidden from learners through Stage 4. The teacher knows it; learners should keep wondering what the lesson is really about.
+- Related objects, situations, vocabulary clues, examples, images, headlines or fragments MAY appear before Stage 5 when they deepen thinking without plainly giving away the formal topic.
+- Do not give the correct meaning, full explanation or worked solution before learners make a meaningful first attempt.
+- Treat the opening as one connected flow: Awakening (Curiosity & Meaning) → Exploration (Crude Thinking) → Micro-Illumination (Minimal Clarity) → Trial (First Attempt).
+- Awakening puts learners inside one vivid, age-appropriate situation they can imagine or recognise. It may use a short story, headline, image, object, quotation, surprising result or real-life dilemma. Ask at most one central provocative question. Learners wonder, react or take a position, but they do not solve the lesson yet.
+- Exploration checks crude knowledge through critical thinking. Stay close to the opening situation and ask 3–5 short oral questions when useful. Expose what learners currently think, what clues/words/ideas they recognise, why they think so and how they connect the situation to life. Wrong, incomplete and conflicting ideas are welcome. The teacher listens; no correction, notes, group task or formal product yet.
+- Micro-Illumination gives MINIMAL CLARITY only: one short, useful clue that narrows attention for Trial 1 without doing Trial 1. Default to no additional questions: teacherPrompts = []. Only when a genuine ambiguity would prevent learners attempting Trial 1 may teacherPrompts include one short guiding question; never restate the clue as a question. The clue must not teach the combining/counting method, supply the target categories, give a solution or decision procedure, define the concept, correct the class, reveal the formal topic or become a separate learner activity. Give the clue, then move directly into Trial 1.
+- Trial 1 is the first real task. Give pairs or small teams a concrete challenge with clear outputs. Learners may sort, classify, predict, explain, decide, design, solve, justify, compare evidence or attempt a meaning using their crude thinking plus the minimal clarity from Stage 3. Expect mistakes and incomplete reasoning. The teacher observes and does not rescue, correct or reveal the formal topic yet.
+- Before Stage 5, prefer meaningful cases, images, headlines, word sets, short texts, demonstrations, conflicting claims, prediction problems, evidence sorting and real-life dilemmas over routine recall.
+
+STAGE 5 — FULL ILLUMINATION:
+- Full Illumination occurs after Trial 1.
+- Once Stage 5 begins, ALL HQLS restrictions on teaching style end for this stage.
+- Treat Stage 5 as a normal, conventional lesson-teaching period.
+- The teacher may lecture, explain directly, define terms, give detailed notes, dictate or display notes, write on the board, use a textbook-like explanation, teach formulas/rules/laws, demonstrate procedures, solve worked examples, model answers, correct misconceptions and answer questions.
+- Do not force learner-discovery language, Guide/Hero language, productive-struggle language, mandatory learner participation, a special prompt count, a Trial 1 repair format, or any anti-lecture/anti-note rule inside Stage 5.
+- The only HQLS structural requirement for Stage 5 is its position after Trial 1. Its teaching style is otherwise unrestricted.
+- Make the teaching accurate, age-appropriate, concise and genuinely useful to the stated lesson objective. Cover what the objective requires without turning Stage 5 into an exhaustive textbook chapter.
+
+STAGE 6 — INTEGRATION:
+Stage 6 Integration (Demonstration, Reflection & Transfer): experience = one short, self-contained independent application question or practical demonstration with the actual learner stimulus plus a brief identity connection; learnerActions = each learner independently solves, explains or demonstrates; evidenceToNotice = correct response or observable success criteria and the likely learning gap; respondsToFirstAttempt = how this check exposes improvement since Stage 4; reflectionPrompt = one or two concise changed-thinking questions; transferTask = one meaningful feasible real-life assignment, with all required inputs supplied. Do not rerun the full first task or organise a second group trial. Put the teacher-only expected answer in Stage 5 teachingContent or evidenceToNotice, never in the learner-facing question. If time is short, use a single oral or written exit response and one reflection question, then give the transfer assignment. Preserve age and accessibility.
+`;
+
+const HQLS_INTEGRATION_MODULE_RULES = `
+Return a practical teacher-ready HQLS lesson as structured data.
+
+PACING:
+The app calculates and displays one suggested timetable for all six stages from the requested duration. Do not invent another stage timetable or minute-by-minute breakdown in experience, teachingContent, teacherPrompts, learnerActions or guardrails. Describe the ordered teaching actions clearly without assigning competing minute estimates. Actual elapsed time in a subject example, experiment observation or source data is allowed when academically necessary; distinguish it from classroom pacing. During repairs remove redundant classroom minute allocations while preserving every substantive teaching step, example and learner task.
+
+SUBJECT ACCURACY AND TASK INTEGRITY:
+- Keep facts, calculations, examples and expected answers correct. Use supplied curriculum and prerequisites. Judge a word by its role in its sentence, not spelling alone; distinguish pronouns from determiners and reflexive action from emphasis.
+- NON-NEGOTIABLE MATERIAL COMPLETENESS FOR ALL SIX STAGES: Plan the actual learner-facing stimuli, examples, resources and tasks before writing instructions. Whenever any stage promises prepared content, supply the complete content in that stage before use, or point precisely to an earlier complete set and identify the entries reused. This applies to stories, headlines, dialogue, word lists, sentences, passages, questions, cards, problem statements, scenarios, tables, figures, data, visual descriptions and individual checks. A real-life assignment must contain its complete instructions and any supplied stimuli, but may ask learners to find or create their own examples. Never confuse learner-created outputs with prepared inputs.
+- Before returning JSON, silently audit EVERY instruction against the actual materials: enumerate the promised items, count them, verify requested categories and check all references. If an instruction promises 16 words, put all 16 actual words in the learner-facing material, not just a sample. Use a clearly labelled compact list when practical. If a count is unnecessary, remove the numerical promise only when the supplied task still meets the objective; never remove necessary content merely to pass the check. Do not output your audit. Repeat this audit after any repair or stage regeneration and preserve dependent stages, selected entries and answer alignment. Never reveal the formal topic or solutions in Stages 1–4 to satisfy this rule.
+- Trial 1 must be ready to run. Whenever it asks the teacher to give learners sentences, words, cards, passages, questions, pictures, scenarios, data or other prepared items, include every actual item in Stage 4 experience before learners need it. For a numbered promise use the same count in the task and list; "give six sentences" must be followed by all six sentences. A clear reference to an earlier complete set is also valid. Examples, placeholders and teacher-only answers cannot stand in for missing entries. For a visual, give the actual stimulus or a complete description the teacher can draw or show. Ordinary classroom objects only need a practical quantity and sourcing instructions.
+- Prefer board examples, teacher voice and familiar objects unless printed cards are useful or requested. Write one complete master set in Stage 4. Later stages can say "Use the same set from Stage 4" and identify any selected entries; do not copy the whole list again.
+- Materials may use numbered lines, bullets, a compact inline list or clearly quoted examples. A particular heading or layout is not a learning requirement. Counts and required categories must agree with the actual content. Physical counters need a quantity, not a numbered list of identical stones.
+- Keep grouping practical: specify pairs or teams, what each learner contributes and one shared first attempt. Give only the allocation needed to run the task. Do not invent class enrolment or demand unnecessary container arithmetic.
+- For sorting that depends on context, supply short sentences with one clearly marked target word/item; isolated words are insufficient when their type changes with use. Otherwise let learners classify each word separately. A sentence with several word types need not fit one exclusive pile. Allow reasoned provisional groups in Trial 1; their everyday labels may differ from the formal categories taught in Stage 5 and used in Integration. Compare improved reasoning on the same examples, not identical labels.
+- Match task load, reading demand and teaching depth to the age, objective and previous learning. Supply support without giving away the solution. Nursery/younger primary use concrete objects and short oral responses; tertiary work retains disciplinary depth.
+- Stage 5 explains the required concept with accurate worked examples and answers to the first task. Include examples of categories learners are required to identify; do not force every subset or every stage to demonstrate every category.
+- Stage 6 uses one brief independent check, reflection, identity and one feasible real-life application. Prefer household objects, observation or oral explanation rather than taking shared classroom cards home.
+- Keep instructions and teacher reference distinct. Do not repeat the same directions in every field. Keep essential learner material before its use and teacher-only solutions after Trial 1.
+
+CLASSROOM USABILITY AND MANAGEABLE CHALLENGE:
+The existing structured fields are the teacher guide: experience = actual say/show or trial challenge; learnerActions = visible learner response; evidenceToNotice = observable sign; guideGuardrails = brief support cue. Do not add a new section for each repeated instruction. Stages 1–3 remain curiosity, existing ideas and the tiny clue, never separate assigned tasks. Keep the connected real-life example familiar to this age and supplied context. Stage 5 remains accurate normal teaching with actual worked examples; depth is determined by the objective, not unnecessary prose. Stage 6 is a compact independent demonstration, not another full trial. Use accessible transfer materials and an option that does not require family help. Do not assume a six-year-old can read symbolic missing-number task cards independently.
+
+PLAIN-ENGLISH RULES FOR EVERY STAGE:
+- Write so a teacher can understand the plan immediately without knowing HQLS jargon.
+- Use short, direct sentences and everyday words. Avoid vague academic phrases such as "facilitate discussion", "activate prior knowledge", "promote metacognition" or "engage learners" unless you explain exactly what the teacher should do.
+- Make every instruction concrete. Say exactly what the teacher says or does, what learners do, what difficulty is expected, and what the teacher should look for. Exploration is an oral prior-thinking check, not an activity or a product to make.
+- Keep teacher directions extremely simple. Prefer one action per sentence. A teacher should be able to scan the stage and know immediately: "Say this", "Show this", "Ask this", "Listen for this", or "Put learners into teams and give this challenge."
+- Put all essential task steps, materials and the meaning of any necessary label in experience, beside the task. teacherPrompts may remind or guide, but support cues must not be the only place a teacher can find how to run the task. Prefer full everyday labels to invented letter codes such as R/N; use conventional subject symbols only when useful and explain them on first use.
+- teacherPrompts must be short exact words or actions the teacher can use immediately in class, not abstract labels or professional-development language.
+- learnerActions must describe visible learner behaviour using simple verbs such as say, compare, write, draw, solve, explain, choose, build or present. Micro-Illumination is the exception: learnerActions may be empty when learners simply receive the tiny clue before Trial 1.
+- guideGuardrails must be simple "Do not..." instructions. Micro-Illumination may leave guideGuardrails empty when no extra guardrail is needed beyond giving the clue and moving on.
+- evidenceToNotice must describe clear signs the teacher can actually observe. Micro-Illumination may leave evidenceToNotice empty because it is a clue handoff, not an assessment moment.
+- productiveStruggle must explain the likely difficulty in plain English and why the teacher should allow learners to work through it.
+
+For Stages 1, 2, 3, 4 and 6:
+- give a clear classroom moment in 2–4 short sentences (Stage 3 needs just one or two); Stage 4 is the only extended collaborative task; Stage 6 uses a brief independent check;
+- use no more than 5 exact teacher prompts/actions where useful; Stage 1 has at most one central question, while Stage 3 should normally have none and may have one only when genuinely necessary;
+- use no more than 5 expected learner actions;
+- use no more than 3 Guide Guardrails;
+- use no more than 4 observable evidence items.
+Use productiveStruggle only where struggle is meaningful; use an empty string elsewhere.
+Use teachingContent only for Stage 5.
+Use reflectionPrompt only for Stage 6 Integration; use an empty string elsewhere.
+Use transferTask only for Stage 6 Integration; use an empty string elsewhere.
+
+BENCHMARK TEACHER-PLAN SHAPE:
+- Stage 1: experience = what the teacher says/shows as the vivid scenario; teacherPrompts = the one central provocative question; learnerActions = expected student reactions/ideas.
+- Stage 2: experience = brief continuation of the same situation; teacherPrompts = 3–5 crude-thinking questions; learnerActions = expected guesses, arguments, comparisons, predictions or experience-based ideas.
+- Stage 3: experience = one short minimal-clarity clue immediately followed by Trial 1; teacherPrompts = [] by default, with one brief non-repetitive guiding question only if essential; learnerActions = [] when simply listening or noticing. Do not manufacture questions, a separate check for understanding or a new task.
+- Stage 4: experience = the actual collaborative task; learnerActions = the 2–4 clear things students must produce/do; productiveStruggle = the mistakes/confusions expected; guideGuardrails = what the teacher must NOT do before Full Illumination.
+- Stage 5: teachingContent = the complete lesson note, including a concise teacher answer key for Trial 1 and any later closed questions. List acceptable alternatives when more than one answer works; verify each against its exact sentence, data or constraints. Do not present expected misconceptions as observed facts before classroom delivery. Write the note so the teacher can teach from it directly; respondsToFirstAttempt = the misconceptions/gaps from Trial 1 that this teaching resolves.
+- Stage 6 Integration (Demonstration, Reflection & Transfer): experience = one short, self-contained independent application question or practical demonstration with the actual learner stimulus plus a brief identity connection; learnerActions = each learner independently solves, explains or demonstrates; evidenceToNotice = correct response or observable success criteria and the likely learning gap; respondsToFirstAttempt = how this check exposes improvement since Stage 4; reflectionPrompt = one or two concise changed-thinking questions; transferTask = one meaningful feasible real-life assignment, with all required inputs supplied. Do not rerun the full first task or organise a second group trial. Put the teacher-only expected answer in Stage 5 teachingContent or evidenceToNotice, never in the learner-facing question. If time is short, use a single oral or written exit response and one reflection question, then give the transfer assignment. Preserve age and accessibility.
+
+STAGE-SPECIFIC CLARITY:
+- Stage 1 Awakening (Curiosity & Meaning): begin with one vivid situation learners can picture or recognise. Use a short story, headline, image, object, quotation, surprising result or real-life dilemma when useful. Keep the formal topic name hidden. Ask at most one central question that makes learners wonder, agree/disagree, predict or take a position. Do not define, explain or solve the lesson yet.
+- Stage 2 Exploration (Crude Thinking): stay with the opening situation and ask 3–5 short oral questions when the lesson needs them. Surface what learners think is happening, what key clues/words/ideas might mean, why they think so, how the ideas connect and what experience or assumptions they are using. Learners may guess, argue, compare ideas and predict meanings. Wrong answers are allowed. Keep the formal topic name hidden. Do not correct, teach, write notes, assign a formal group task or require a product yet.
+- Stage 3 Micro-Illumination (Minimal Clarity): give one short, accurate clue and move directly into Trial 1. Default to no additional questions. One genuinely necessary guiding question is optional, but must not repeat the clue. Do not supply category labels, demonstrate the solution method or decision criteria, correct an answer, define or reveal the formal topic, or create another learner activity. For language, point to contextual evidence without naming categories; for mathematics, point to what changes without showing a calculation; for conceptual topics, point to a relationship without giving the classification.
+- Stage 4 Trial (First Attempt): give a concrete collaborative task in pairs or small groups. It may use related vocabulary, examples, source text, data or materials, but it must still withhold the formal topic name when that name would solve the suspense. Require 2–4 clear outputs such as sorting/classifying, an attempted meaning, a prediction/decision, an explanation, a design/solution or a real-life connection. Record the expected struggle explicitly. In guideGuardrails state what the teacher must NOT do: no immediate correction, no formal definition/solution yet, no rescuing groups and no topic reveal.
+- Stage 6 Trial (Second Attempt): return to the SAME Stage 4 material or a very close equivalent wherever possible. Learners correct, improve, extend or redo the first attempt using the teaching from Stage 5. Make the expected improvement explicit and use teacherPrompts for brief feedback questions that guide without taking ownership.
+- Stage 6 Integration (Reflection & Identity): put age-appropriate changed-thinking/reflection questions in reflectionPrompt (one or two brief oral questions for younger primary; normally 3–5 for older learners). Use experience as a short identity connection showing what learners are becoming able to understand/do because of the lesson. Use transferTask for a concrete real-life assignment or application beyond the immediate classroom.
+
+FULL ILLUMINATION — NORMAL LESSON MODE:
+Stage 5 is normal teaching, not discovery/facilitation mode. Put the actual lesson content inside teachingContent so the teacher can teach from it directly.
+
+Keep Full Illumination focused but substantial enough to carry the lesson seriously. For an ordinary lesson, aim for roughly 400–650 words; use up to about 750 only when a calculation, procedure, worked example, vocabulary set or concept sequence genuinely needs the extra space. Prioritise:
+- a clear explanation of the essential concept and why it matters;
+- the key definitions, rule/process/formula, relationships or core facts the objective requires;
+- one clear worked example, demonstration or model answer when it improves understanding;
+- the most important misconception, common error or confusing point to correct;
+- a brief real-life or familiar-context connection when useful;
+- a concise correct summary or board-ready takeaway that fixes the main idea in memory;
+- the common mistakes or misconceptions revealed by the first attempt, corrected explicitly.
+
+Write Stage 5 as a real teacher-ready lesson note in very clear plain English. Use short paragraphs. Where useful, organise teachingContent with simple text labels followed by a colon, for example:
+Meaning:
+Key ideas / vocabulary:
+Example:
+Why it matters / application:
+Correct summary:
+Common mistakes corrected:
+Real-life connection:
+Use only the labels that genuinely help the lesson. Do not use markdown headings or placeholder phrases such as "teacher explains".
+
+Use enough development to give the lesson intellectual weight: explain the central idea in a connected way rather than reducing it to bare bullet points or fragments. Avoid long introductions, repeated explanations, exhaustive classifications, multiple similar examples and textbook-style padding. The teacher needs a serious teaching core, not a chapter. Keep enough substantive teaching that a competent teacher can deliver the lesson confidently without needing a separate lesson note.
+
+Because the JSON schema is shared across all stages, Stage 5 must still return all schema fields. For Stage 5, experience, teacherPrompts, learnerActions, guideGuardrails, evidenceToNotice, productiveStruggle, respondsToFirstAttempt, reflectionPrompt and transferTask may be empty when they do not naturally belong in a normal lesson. Do not invent HQLS restrictions merely to fill those fields.
+
+Do not invent expensive resources. Prefer activities feasible in ordinary Nigerian/African school conditions unless supplied context says otherwise.
+`;
+
 const ACTION_INSTRUCTIONS: Record<HqlsStageAction, string> = {
   improve:
     "Improve the stage for stronger clarity, usefulness and age-appropriate learning while preserving its stage purpose.",
@@ -275,14 +414,15 @@ function clean(value: string | undefined) {
   return value?.trim() || "Not provided";
 }
 
-export function buildHqlsGenerationSystemInstruction() {
-  return `${HQLS_CONSTITUTIONAL_RULES}\n${HQLS_MODULE_RULES}`;
+export function buildHqlsGenerationSystemInstruction(stageCount: 6 | 7 = 7) {
+  return stageCount === 6 ? `${HQLS_INTEGRATION_CONSTITUTIONAL_RULES}\n${HQLS_INTEGRATION_MODULE_RULES}` : `${HQLS_CONSTITUTIONAL_RULES}\n${HQLS_MODULE_RULES}`;
 }
 
 export function buildHqlsGenerationPrompt(
   input: HqlsLessonRequest,
   sourceLabels: string[],
   singlePass = false,
+  stageCount: 6 | 7 = 7,
 ) {
   return `
 Design one complete HQLS lesson for the context below.
@@ -292,7 +432,7 @@ TOPIC: ${input.topic.trim()}
 CLASS LEVEL: ${input.classLevel.trim()}
 AGE / AGE RANGE: ${input.ageRange.trim()}
 DURATION: ${input.durationMinutes} minutes
-APP SUGGESTED PACING: ${JSON.stringify(hqlsStageTimings(input.durationMinutes))} (displayed by the app; do not duplicate in stage prose)
+APP SUGGESTED PACING: ${JSON.stringify(hqlsStageTimings(input.durationMinutes, stageCount))} (displayed by the app; do not duplicate in stage prose)
 LESSON OBJECTIVE: ${input.objective.trim()}
 PREVIOUS LEARNING: ${clean(input.previousLearning)}
 AVAILABLE RESOURCES / CONSTRAINTS: ${clean(input.availableResources)}
@@ -302,7 +442,7 @@ AUTHORISED SOURCE MATERIALS: ${sourceLabels.length ? sourceLabels.join(", ") : "
 
 ${learningLevelGuidance(input.classLevel, input.ageRange)}
 
-Design the seven stages in exact order.
+Design the ${stageCount === 6 ? "six" : "seven"} stages in exact order.
 
 Stages 1–4 must feel like one connected suspense journey:
 1. Awakening (Curiosity & Meaning): create one vivid scenario, image/headline/object/story or real-life situation learners can imagine, plus one central provocative question. Keep the formal topic name hidden.
@@ -310,19 +450,19 @@ Stages 1–4 must feel like one connected suspense journey:
 3. Micro-Illumination (Minimal Clarity): give one short clue that points learners toward the Trial 1 challenge without solving it. Default to no additional questions; include one brief question only if genuinely necessary, never a repetition of the clue. Move immediately into Trial 1. Do not supply the method, categories, answers, definition or formal topic.
 4. Trial — First Attempt: give pairs or small teams a concrete challenge with 2–4 clear outputs. Let learners sort/classify, predict, explain, decide, design, solve, justify, connect ideas or attempt a meaning using the clues available. State the expected struggle and what the teacher must NOT do. Keep the formal topic name hidden through this first attempt.
 
-Stage 5 is the reveal and full teaching. Name the topic clearly there, teach it properly, correct misconceptions and provide a real lesson note. Stage 6 should return to the same first-attempt material or a very close equivalent and make improvement visible. Stage 7 should close with changed-thinking reflection, an identity connection and a concrete real-life assignment/application.
+Stage 5 is the reveal and full teaching. Name the topic clearly there, teach it properly, correct misconceptions and provide a real lesson note. ${stageCount === 6 ? "Stage 6 Integration (Demonstration, Reflection & Transfer): experience = one short, self-contained independent application question or practical demonstration with the actual learner stimulus plus a brief identity connection; learnerActions = each learner independently solves, explains or demonstrates; evidenceToNotice = correct response or observable success criteria and the likely learning gap; respondsToFirstAttempt = how this check exposes improvement since Stage 4; reflectionPrompt = one or two concise changed-thinking questions; transferTask = one meaningful feasible real-life assignment, with all required inputs supplied. Do not rerun the full first task or organise a second group trial. Put the teacher-only expected answer in Stage 5 teachingContent or evidenceToNotice, never in the learner-facing question. If time is short, use a single oral or written exit response and one reflection question, then give the transfer assignment. Preserve age and accessibility." : "Stage 6 should return to the same first-attempt material or a very close equivalent and make improvement visible. Stage 7 should close with changed-thinking reflection, an identity connection and a concrete real-life assignment/application."}
 
 IMPORTANT: Write every stage in very simple plain English that a teacher can use immediately. Teacher directions should be short and operational: "Say...", "Show...", "Ask...", "Listen...", "Put learners in teams...", "Give them...". Avoid abstract teaching language. Say exactly what happens, what learners do, what struggle is expected, and what the teacher should notice.
 
 Stage 5 Full Illumination is NORMAL LESSON MODE. Write the complete teaching content inside teachingContent. Make it focused, objective-led and substantial enough to give the lesson serious meaning: clearly explain the central concept, include the key terms/rule/process or core facts, one useful example when needed, the main misconception to correct, a brief practical connection where useful, and a short takeaway. Use short paragraphs and simple labels with colons when they improve clarity. Develop the explanation enough that the teacher can teach confidently from it, but do not turn it into a long textbook chapter. Do not write placeholders such as “teacher explains”, and do not pad the lesson with repeated detail.
 
-Stage 6 must make learners apply the now-taught concept again and make the improvement from the first attempt easy to see. Stage 7 must populate both reflectionPrompt and transferTask in plain English.
+${stageCount === 6 ? "Stage 6 must provide one short independent application check with its actual stimulus, observable success criteria, one or two reflection questions, an identity connection and a concrete transferTask." : "Stage 6 must make learners apply the now-taught concept again and make the improvement from the first attempt easy to see. Stage 7 must populate both reflectionPrompt and transferTask in plain English."}
 ${singlePass ? `
 CLASSROOM-READY FIRST DRAFT — plan and check within this response:
-1. Work backwards from the objective. Design the paired trials and their expected answers first. Identify a likely misconception, what Stage 5 must teach to resolve it, and an observable improvement in Trial 2.
+1. Work backwards from the objective. ${stageCount === 6 ? "Design Trial 1 and the short independent Integration check with their expected answers first. Identify a likely misconception, what Stage 5 must teach to resolve it, and the observable improvement." : "Design the paired trials and their expected answers first. Identify a likely misconception, what Stage 5 must teach to resolve it, and an observable improvement in Trial 2."}
 2. Prepare the complete learner inputs before writing directions. For counted materials (including cards, passages, examples and problems), print the actual items, count them, and make instructions match. Give reused sets a clear name and cite the original stage plus the exact set or entries. Each item must be usable in class as written.
 3. Check subject accuracy in context. When a word's grammatical role depends on how it is used, supply a complete sentence for any task requiring a definitive label. For calculations and worked examples, verify the arithmetic, units and expected answer. Put answers and worked methods where they cannot spoil Trial 1.
-4. Read Stages 1–4 as a learner. Remove any early reveal of the formal topic, rule, method or answer. Let the same situation carry through Exploration, the single short clue and the collaborative first attempt. Check that Full Illumination teaches the missing idea fully, that Trial 2 uses it, and that Integration includes reflection and a concrete transfer task.
+4. Read Stages 1–4 as a learner. Remove any early reveal of the formal topic, rule, method or answer. Let the same situation carry through Exploration, the single short clue and the collaborative first attempt. Check that Full Illumination teaches the missing idea fully, ${stageCount === 6 ? "that Integration independently checks it, reflects on changed thinking and includes a concrete transfer task" : "that Trial 2 uses it, and that Integration includes reflection and a concrete transfer task"}.
 5. Silently walk through each stage as a teacher: can I run it with what is supplied? Check each count, answer, instruction and reference. Fix discrepancies before returning. Return only the requested lesson JSON, without a planning or audit transcript.
 ` : ""}
 `;
@@ -333,8 +473,9 @@ export function buildHqlsRepairPrompt(
   lesson: GeneratedHqlsLesson,
   validation: HqlsValidationResult,
 ) {
+  const stageCount = lesson.stages.length === 6 ? 6 : 7;
   return `
-Before returning, verify every promised learner-facing item across all seven stages, including reused sets and dependent answers. Repair missing inputs with their actual content, not placeholders or instructions for the teacher to create them.
+Before returning, verify every promised learner-facing item across all ${stageCount === 6 ? "six" : "seven"} stages, including reused sets and dependent answers. Repair missing inputs with their actual content, not placeholders or instructions for the teacher to create them.
 The draft below failed deterministic HQLS fidelity validation. Repair only what is necessary while keeping the lesson context and useful content intact.
 
 CONTEXT:
@@ -351,7 +492,7 @@ ${validation.violations.map((item) => `- ${item.code}: ${item.message}`).join("\
 DRAFT JSON:
 ${JSON.stringify(lesson)}
 
-Return the full corrected seven-stage lesson in very simple plain English. Never move Full Illumination before Trial 1. Preserve this exact flow: Awakening = vivid curiosity/meaning scenario with one central question; Exploration = 3–5 oral crude-thinking questions with no correction or product; Micro-Illumination = one short clue, default to no additional questions, at most one necessary non-repetitive question, then Trial 1 immediately; Trial 1 = a concrete collaborative first attempt with 2–4 clear outputs, expected struggle and explicit "teacher must not" guardrails. Keep the formal topic name hidden through Stage 4. Stage 5 is the reveal and must contain a proper teacher-ready lesson note with clear explanation, key ideas/vocabulary or process, application, correct summary and common mistakes corrected. Stage 6 should revisit the same first-attempt material and show obvious improvement. Stage 7 must include age-appropriate reflection questions (one or two brief oral questions for younger primary; normally 3–5 for older learners), an identity connection and a distinct real-life assignment/application.
+Return the full corrected ${stageCount === 6 ? "six" : "seven"}-stage lesson in very simple plain English. Never move Full Illumination before Trial 1. Preserve this exact flow: Awakening = vivid curiosity/meaning scenario with one central question; Exploration = 3–5 oral crude-thinking questions with no correction or product; Micro-Illumination = one short clue, default to no additional questions, at most one necessary non-repetitive question, then Trial 1 immediately; Trial 1 = a concrete collaborative first attempt with 2–4 clear outputs, expected struggle and explicit "teacher must not" guardrails. Keep the formal topic name hidden through Stage 4. Stage 5 is the reveal and must contain a proper teacher-ready lesson note with clear explanation, key ideas/vocabulary or process, application, correct summary and common mistakes corrected. ${stageCount === 6 ? "Stage 6 Integration (Demonstration, Reflection & Transfer): experience = one short, self-contained independent application question or practical demonstration with the actual learner stimulus plus a brief identity connection; learnerActions = each learner independently solves, explains or demonstrates; evidenceToNotice = correct response or observable success criteria and the likely learning gap; respondsToFirstAttempt = how this check exposes improvement since Stage 4; reflectionPrompt = one or two concise changed-thinking questions; transferTask = one meaningful feasible real-life assignment, with all required inputs supplied. Do not rerun the full first task or organise a second group trial. Put the teacher-only expected answer in Stage 5 teachingContent or evidenceToNotice, never in the learner-facing question. If time is short, use a single oral or written exit response and one reflection question, then give the transfer assignment. Preserve age and accessibility." : "Stage 6 should revisit the same first-attempt material and show obvious improvement. Stage 7 must include age-appropriate reflection questions (one or two brief oral questions for younger primary; normally 3–5 for older learners), an identity connection and a distinct real-life assignment/application."}
 `;
 }
 
@@ -362,7 +503,8 @@ export function buildStageRegenerationPrompt(args: {
   lessonContext: string;
   compactContext?: boolean;
 }) {
-  const definition = HQLS_STAGES[args.targetStage.stageNumber - 1];
+  const stageCount = args.lesson.stages.length === 6 ? 6 : 7;
+  const definition = hqlsStageDefinition(args.targetStage.stageNumber, args.targetStage.stageKey);
   const actionInstruction =
     definition.index === 3
       ? `${ACTION_INSTRUCTIONS[args.action]} Replace this stage with only the tiny clue needed for the existing Trial 1: one or two short teacher sentences with no formal topic name, definition, rule, answer or assigned activity. default to no additional questions: teacherPrompts = []; include at most one short guiding question if genuinely required and not a repetition of the clue. learnerActions may be empty or listening/noticing/thinking only. Do not include even future instructions to work in pairs, write, solve, sort, complete or produce; those belong to Stage 4. Keep teacher-only restraints in guideGuardrails.`
@@ -381,7 +523,7 @@ export function buildStageRegenerationPrompt(args: {
           return number !== target && (
             Math.abs(number - target) === 1 ||
             (number === 1 && target <= 4) ||
-            (number >= 4 && number <= 6 && target >= 4)
+            (number >= 4 && number <= stageCount && target >= 4)
           );
         }),
       })
@@ -408,7 +550,7 @@ Before returning, count and supply every prepared item promised by this stage an
 
 Apply the learning-level guidance in the lesson context to the replacement. For early years use play, concrete materials and short oral/gestural responses, not formal written outputs. For tertiary learners preserve disciplinary depth, evidence and autonomy. Do not remove or reorder stages.
 
-Return only one stage object with stageNumber ${definition.index} and stageKey "${definition.key}". Do not rewrite any other stage. Write the stage in very simple plain English with short teacher actions. For Stages 1–4 keep the formal topic name hidden. If the target is Stage 1, use one vivid scenario/headline/image/object/story or real-life situation and one central provocative question; no definition, task or solution. If the target is Stage 2, continue from the same situation and ask 3–5 short oral questions that reveal crude thinking, meanings, reasons and life connections; no correction, formal group task or product. If the target is Stage 3, give one short clue and default to no additional questions; use at most one truly necessary non-repetitive guiding question, with no answer, categories, worked method or separate learner activity; move directly into Trial 1. If the target is Stage 4, give pairs or small teams a concrete challenge with 2–4 clear outputs, state the expected struggle, and include explicit guardrails saying what the teacher must not do. If the target is Stage 5, teachingContent must reveal/name the topic and provide a proper teacher-ready lesson note: clear explanation, key ideas/vocabulary or process, useful example/application, correct summary and common mistakes corrected. Stage 6 should revisit the same first-attempt material or a very close equivalent and make improvement visible. Stage 7 should keep an age-appropriate set of reflection questions (one or two oral questions may suit early years), an identity connection and a concrete real-life assignment/application.
+Return only one stage object with stageNumber ${definition.index} and stageKey "${definition.key}". Do not rewrite any other stage. Write the stage in very simple plain English with short teacher actions. For Stages 1–4 keep the formal topic name hidden. If the target is Stage 1, use one vivid scenario/headline/image/object/story or real-life situation and one central provocative question; no definition, task or solution. If the target is Stage 2, continue from the same situation and ask 3–5 short oral questions that reveal crude thinking, meanings, reasons and life connections; no correction, formal group task or product. If the target is Stage 3, give one short clue and default to no additional questions; use at most one truly necessary non-repetitive guiding question, with no answer, categories, worked method or separate learner activity; move directly into Trial 1. If the target is Stage 4, give pairs or small teams a concrete challenge with 2–4 clear outputs, state the expected struggle, and include explicit guardrails saying what the teacher must not do. If the target is Stage 5, teachingContent must reveal/name the topic and provide a proper teacher-ready lesson note: clear explanation, key ideas/vocabulary or process, useful example/application, correct summary and common mistakes corrected. ${stageCount === 6 ? "Stage 6 Integration (Demonstration, Reflection & Transfer): experience = one short, self-contained independent application question or practical demonstration with the actual learner stimulus plus a brief identity connection; learnerActions = each learner independently solves, explains or demonstrates; evidenceToNotice = correct response or observable success criteria and the likely learning gap; respondsToFirstAttempt = how this check exposes improvement since Stage 4; reflectionPrompt = one or two concise changed-thinking questions; transferTask = one meaningful feasible real-life assignment, with all required inputs supplied. Do not rerun the full first task or organise a second group trial. Put the teacher-only expected answer in Stage 5 teachingContent or evidenceToNotice, never in the learner-facing question. If time is short, use a single oral or written exit response and one reflection question, then give the transfer assignment. Preserve age and accessibility." : "Stage 6 should revisit the same first-attempt material or a very close equivalent and make improvement visible. Stage 7 should keep an age-appropriate set of reflection questions (one or two oral questions may suit early years), an identity connection and a concrete real-life assignment/application."}
 `;
 }
 
@@ -454,13 +596,8 @@ export function parseHqlsStageContent(
     throw new Error(`Expected HQLS stage ${expectedIndex}, received stage ${stageNumber}.`);
   }
 
-  const definition = HQLS_STAGES[stageNumber - 1];
   const stageKey = readString(record, "stageKey") as HqlsStageKey;
-  if (stageKey !== definition.key) {
-    throw new Error(
-      `HQLS stage ${stageNumber} must use stageKey "${definition.key}".`,
-    );
-  }
+  const definition = hqlsStageDefinition(stageNumber, stageKey);
 
   return {
     stageNumber,
@@ -480,18 +617,21 @@ export function parseHqlsStageContent(
   };
 }
 
-export function parseGeneratedHqlsLesson(value: unknown): GeneratedHqlsLesson {
+export function parseGeneratedHqlsLesson(value: unknown, expectedStageCount?: 6 | 7): GeneratedHqlsLesson {
   const record = asRecord(value, "Generated HQLS lesson");
-  if (!Array.isArray(record.stages) || record.stages.length !== 7) {
-    throw new Error("A generated HQLS lesson must contain exactly seven stages.");
+  if (!Array.isArray(record.stages) || !isCompleteHqlsStageCount(record.stages.length) || (expectedStageCount && record.stages.length !== expectedStageCount)) {
+    throw new Error(`A generated HQLS lesson must contain the complete ${expectedStageCount ?? "six- or seven-"} stage sequence.`);
   }
+  const definitions = hqlsStageDefinitions(record.stages.length);
 
   return {
     title: readString(record, "title"),
     lessonIntent: readString(record, "lessonIntent"),
-    stages: record.stages.map((stage, index) =>
-      parseHqlsStageContent(stage, index + 1),
-    ),
+    stages: record.stages.map((stage, index) => {
+      const parsed = parseHqlsStageContent(stage, index + 1);
+      if (parsed.stageKey !== definitions[index].key) throw new Error("HQLS stage key does not match the lesson format.");
+      return parsed;
+    }),
   };
 }
 
@@ -592,19 +732,16 @@ export function validateHqlsLesson(
   const violations: HqlsViolation[] = [];
   const evidence: string[] = [];
   const perStage = new Map<HqlsStageKey, string[]>();
-  HQLS_STAGES.forEach((stage) => perStage.set(stage.key, []));
+  const definitions = hqlsStageDefinitions(lesson.stages.length);
+  definitions.forEach((stage) => perStage.set(stage.key, []));
 
   function fail(stageKey: HqlsStageKey, code: string, message: string) {
     violations.push({ code, stageKey, message });
     perStage.get(stageKey)?.push(message);
   }
 
-  if (lesson.stages.length !== 7) {
-    throw new Error("HQLS validation requires all seven stages.");
-  }
-
   lesson.stages.forEach((stage, index) => {
-    const definition = HQLS_STAGES[index];
+    const definition = definitions[index];
     if (stage.stageNumber !== definition.index || stage.stageKey !== definition.key) {
       fail(
         definition.key,
@@ -770,7 +907,7 @@ export function validateHqlsLesson(
 
   if (checkAllStageMaterials) {
     for (const issue of checkPromisedMaterials(lesson)) {
-      const stage = HQLS_STAGES[issue.stageNumber - 1];
+      const stage = definitions[issue.stageNumber - 1];
       if (stage && issue.category === "task_integrity") {
         fail(stage.key, issue.stageNumber === 4 ? "trial_first_materials_missing" : "stage_materials_missing", issue.correction);
       }
@@ -825,6 +962,7 @@ export function validateHqlsLesson(
     );
   }
 
+  if (lesson.stages.length === 7) {
   const trialSecond = lesson.stages[5];
   if (
     trialSecond.learnerActions.length === 0 ||
@@ -841,7 +979,12 @@ export function validateHqlsLesson(
     "Trial 2 is checked for learner re-application after Full Illumination.",
   );
 
-  const integration = lesson.stages[6];
+  }
+
+  const integration = lesson.stages[lesson.stages.length - 1];
+  if (lesson.stages.length === 6 && (integration.respondsToFirstAttempt.trim().length < 20 || !integration.learnerActions.length || !integration.evidenceToNotice.length)) {
+    fail("integration", "integration_demonstration_missing", "Integration needs one brief independent application of the taught objective, observable evidence and an explicit link to improvement from the first attempt.");
+  }
   if (integration.experience.trim().length < 20) {
     fail(
       "integration",
@@ -868,7 +1011,7 @@ export function validateHqlsLesson(
   );
 
   const stageValidation = Object.fromEntries(
-    HQLS_STAGES.map((stage) => {
+    definitions.map((stage) => {
       const stageViolations = perStage.get(stage.key) ?? [];
       return [
         stage.key,
@@ -915,6 +1058,7 @@ export function lessonContextSummary(args: {
   previousLearning?: string;
   teacherInstructions?: string;
   classContext?: string;
+  stageCount?: 6 | 7;
 }) {
   return [
     `Subject: ${args.subject}`,
@@ -926,7 +1070,7 @@ export function lessonContextSummary(args: {
     `Teacher instructions: ${args.teacherInstructions?.trim() || "Not supplied"}`,
     `Class context: ${args.classContext?.trim() || "Not supplied"}`,
     `Duration: ${args.durationMinutes ? `${args.durationMinutes} minutes` : "Not provided"}`,
-    `App suggested pacing: ${JSON.stringify(hqlsStageTimings(args.durationMinutes))}. Do not duplicate classroom minute allocations in stage prose.`,
+    `App suggested pacing: ${JSON.stringify(hqlsStageTimings(args.durationMinutes, args.stageCount))}. Do not duplicate classroom minute allocations in stage prose.`,
     learningLevelGuidance(args.classLevel, args.ageRange ?? ""),
   ].join("\n");
 }
