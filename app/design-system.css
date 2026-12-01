@@ -216,5 +216,5 @@ body.ksi-school-nav-active:not(:has(.ksi-desktop-nav)) { padding-left: 0; paddin
 .ksi-app-shell [aria-disabled="true"],
 .ksi-app-shell label:has(input:disabled),
 .ksi-app-shell :is(button:disabled, [aria-disabled="true"]) * {
-  cursor: not-allowed;
+  cursor: not-allowed !important;
 }
