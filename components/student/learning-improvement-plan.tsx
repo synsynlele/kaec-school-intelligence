@@ -27,7 +27,7 @@ export function LearningImprovementPlan({ viewer }: { viewer: "parent" | "learne
   }, []);
 
   return (
-    <section aria-labelledby="improvement-plan-heading" className="space-y-4 rounded-3xl border border-emerald-200 bg-white p-5 sm:p-6">
+    <section id="improvement-plan" aria-labelledby="improvement-plan-heading" className="space-y-4 rounded-3xl border border-emerald-200 bg-white p-5 sm:p-6">
       <h2 id="improvement-plan-heading" className="text-xl font-bold text-emerald-950">Improvement plan</h2>
       {status === "loading" && <p role="status">Loading improvement plan…</p>}
       {status === "error" && <p role="alert">Could not load the improvement plan. Refresh to try again.</p>}
