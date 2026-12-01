@@ -253,11 +253,11 @@ export function StaffAccessManager() {
   }
 
   if (loading) {
-    return <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8"><p className="text-sm font-semibold text-zinc-600">Loading Staff Access…</p></main>;
+    return <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8"><p className="text-sm font-semibold text-zinc-600">Loading Staff Access…</p></main>;
   }
 
   if (!context) {
-    return <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8"><div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{error ?? "Staff Access could not be loaded."}</div></main>;
+    return <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8"><div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{error ?? "Staff Access could not be loaded."}</div></main>;
   }
 
   const staffQuery = staffSearch.trim().toLowerCase();
@@ -271,7 +271,7 @@ export function StaffAccessManager() {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+    <main className="mx-auto ksi-workspace-width px-5 py-10 sm:px-8">
       <div className="ksi-workspace-banner flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-7">
         <div>
           <Link href="/dashboard" className="text-sm font-semibold text-emerald-900">← Dashboard</Link>
