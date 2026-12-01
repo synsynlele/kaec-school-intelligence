@@ -48,7 +48,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
                 </div>
               ))}
             </div>
-            <p className="mt-6 flex items-start gap-2 border-t border-white/20 pt-4 text-sm leading-6 text-blue-100"><FiShield className="mt-1 shrink-0" aria-hidden="true" /> School Owner access is approved by KAEC; staff join using a school-issued Staff Access Code. Your role is verified by your school.</p>
+            <p className="mt-6 flex items-start gap-2 border-t border-white/20 pt-4 text-sm leading-6 text-blue-100"><FiShield className="mt-1 shrink-0" aria-hidden="true" /> School Owner access is approved by KAEC; Teacher / Staff access uses a school-issued Staff Access Code. Your role is verified by your school.</p>
           </section>
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4 text-xs text-slate-600">
