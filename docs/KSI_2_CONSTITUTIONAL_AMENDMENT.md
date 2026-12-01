@@ -34,7 +34,7 @@ The Version 1 exclusions for a **student portal** and **general-purpose school l
 
 KSI 2.0 must preserve:
 
-- the seven-stage HQLS sequence;
+- the HQLS sequence (six stages for new lessons following the December 2026 Integration amendment; seven stages for historical lessons);
 - teacher responsibility and human review where already constitutionally required;
 - dignity-first student wording;
 - Lesson → Assessment → Evidence → Diagnosis → Intervention traceability;
