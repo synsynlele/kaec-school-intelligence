@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FiActivity, FiArrowRight, FiBookOpen, FiCheckCircle, FiClipboard, FiFileText, FiGrid, FiLayers, FiLink, FiShield, FiTarget, FiTrendingUp, FiUser, FiUsers } from "react-icons/fi";
 
+import { KsiRoleIcon } from "@/components/shared/ksi-feature-icon";
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { LandingDistributionButton } from "@/components/pwa/landing-distribution-button";
 
@@ -35,10 +36,10 @@ const modules = [
 ] as const;
 
 const audiences = [
-  { icon: FiGrid, title: "School owners & leaders", description: "Build a consistent academic system, oversee results and identify learning priorities across your school.", href: "/sign-in", action: "Request school access" },
-  { icon: FiBookOpen, title: "Teachers & staff", description: "Plan lessons, create assessments, mark work and turn evidence into practical classroom decisions.", href: "/sign-in", action: "Teacher & staff sign-in" },
-  { icon: FiUser, title: "Learners", description: "Take assigned CBTs, access classwork, view timetables, feedback and published results.", href: "/learner-sign-in", action: "Learner portal" },
-  { icon: FiUsers, title: "Parents & guardians", description: "Understand your child's progress, school reports and improvement plans in your own portal.", href: "/parent", action: "Parent portal" },
+  { role: "owner", title: "School owners & leaders", description: "Build a consistent academic system, oversee results and identify learning priorities across your school.", href: "/sign-in", action: "Request school access" },
+  { role: "teacher", title: "Teachers & staff", description: "Plan lessons, create assessments, mark work and turn evidence into practical classroom decisions.", href: "/sign-in", action: "Teacher & staff sign-in" },
+  { role: "learner", title: "Learners", description: "Take assigned CBTs, access classwork, view timetables, feedback and published results.", href: "/learner-sign-in", action: "Learner portal" },
+  { role: "parent", title: "Parents & guardians", description: "Understand your child's progress, school reports and improvement plans in your own portal.", href: "/parent", action: "Parent portal" },
 ] as const;
 
 const workflow = [
@@ -156,7 +157,7 @@ export default function HomePage() {
           <h2 id="portals-heading" className={heading}>Everyone has a place in the learning journey.</h2>
           <p className="mt-4 max-w-3xl leading-7 text-slate-600">Choose the workspace or portal that fits your role. School-issued access and leadership permissions keep each experience relevant.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {audiences.map(({ icon: Icon, title, description, href, action }) => <article key={title} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5"><Icon aria-hidden="true" className="size-7 text-[#0B3268]" /><h3 className="mt-4 text-lg font-bold">{title}</h3><p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{description}</p><Link href={href} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-[#0B3268] hover:bg-slate-50">{action}<FiArrowRight aria-hidden="true" className="shrink-0" /></Link></article>)}
+            {audiences.map(({ role, title, description, href, action }) => <article key={title} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5"><KsiRoleIcon role={role} /><h3 className="mt-4 text-lg font-bold">{title}</h3><p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{description}</p><Link href={href} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-[#0B3268] hover:bg-slate-50">{action}<FiArrowRight aria-hidden="true" className="shrink-0" /></Link></article>)}
           </div>
         </div>
       </section>
