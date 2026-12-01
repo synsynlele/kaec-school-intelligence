@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { ClassWorkPublisher } from "@/components/assessment/class-work-publisher";
 import { useEffect, useState } from "react";
@@ -234,7 +235,7 @@ export function AssessmentResultClient({ assessmentId }: { assessmentId: string 
           <div className="min-w-0">
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase text-emerald-900">{state.assessment.status}</span>
             <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">Assessment Result</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">{state.assessment.title}</h1>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"><KsiFeatureIcon feature="report" size="lg" />{state.assessment.title}</h1>
             <p className="mt-3 text-sm capitalize text-zinc-600">{kind} · {difficulty} · {state.items.length} items · {totalMarks} marks</p>
             <p className="mt-1 text-xs text-zinc-500">{state.subjectName} · {state.className} · {state.workspaceName}</p>
           </div>
