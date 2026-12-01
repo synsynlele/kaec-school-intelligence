@@ -243,9 +243,9 @@ export function DashboardClient() {
   ];
 
   return (
-    <main className="min-h-screen bg-stone-50 pb-24 text-zinc-950">
+    <main className="ksi-workspace-canvas min-h-screen pb-24 text-zinc-950">
       <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="ksi-workspace-width mx-auto flex flex-col gap-4 px-5 py-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
             <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2"><KsiBrand compact /></div>
             <div>
@@ -270,7 +270,7 @@ export function DashboardClient() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-10">
+      <div className="ksi-workspace-width mx-auto px-5 py-8 sm:px-8 lg:py-10">
         {error ? <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800">{error}</div> : null}
 
         <section className="ksi-workspace-banner ksi-workspace-banner-dark p-7 text-white sm:p-9">
