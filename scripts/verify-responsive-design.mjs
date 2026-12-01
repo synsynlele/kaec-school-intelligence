@@ -71,7 +71,7 @@ assert(header.includes("<KsiBrand compact />"),"Preserve the KSI masthead");
 assert(header.includes("<PortalSchoolLogo identity={identity} />"),"Show the assigned school logo beside identity");
 assert(header.includes("schoolLogoSource(data.schoolLogoUrl)"),"Use authorized school identity only");
 assert(css.includes(".ksi-portal-school-logo"),"Reserve a stable school-logo slot");
-assert(css.includes('cursor: pointer;') && css.includes('cursor: text;') && css.includes('cursor: not-allowed;'));
+assert(css.includes('cursor: pointer;') && css.includes('cursor: text;') && /cursor:\s*not-allowed(?:\s*!important)?;/.test(css));
 const logoMigration=read("supabase/migrations/20261201100000_learning_portal_school_logo.sql");
 assert.equal((logoMigration.match(/'schoolLogoUrl', w\.logo_url/g)??[]).length,2);
 assert(logoMigration.includes("private.learning_cbt_student()") && logoMigration.includes("session.created_at > p.activated_at") && logoMigration.includes("p.revoked_at is null"));
