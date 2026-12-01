@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { FamilyDirectory, type DirectoryParent } from "@/components/workspace/family-directory";
@@ -220,7 +221,7 @@ export function FamilyAccessManager() {
       {message && <p role="status">{message}</p>}
       {credentials && (
         <section className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-          <h2 className="font-semibold">Share these details privately</h2>
+          <h2 className="font-semibold"><KsiFeatureIcon feature="security" size="md" />Share these details privately</h2>
           <p className="break-all">Username <strong>{credentials.username}</strong></p>
           <p className="break-all">Temporary password <strong>{credentials.temporaryPassword}</strong></p>
           <p className="text-sm">The temporary password expires in seven days and must be changed before viewing results.</p>
@@ -285,7 +286,7 @@ export function FamilyAccessManager() {
       </details>
 
       <section className="space-y-4 rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6">
-        <h2 className="text-lg font-bold text-zinc-950">Parent accounts</h2>
+        <h2 className="text-lg font-bold text-zinc-950"><KsiFeatureIcon feature="family" size="md" />Parent accounts</h2>
         {activeParents.length === 0 && <p>No current parent accounts.</p>}
         <label className="block text-sm font-semibold">Search parents
           <input type="search" value={parentSearch} onChange={(event) => setParentSearch(event.target.value)}
