@@ -31,10 +31,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Resolve patched lockfile for verification
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          git diff -- package-lock.json
       - name: Install dependencies
         run: npm ci
       - name: Lint
