@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useCallback, useEffect, useState } from "react";
 import { FiActivity, FiClipboard, FiFileText } from "react-icons/fi";
 
@@ -213,7 +214,7 @@ export function LearningPublishedResults({ viewer = "learner" }: { viewer?: "lea
 
   return (
     <section id="published-results" aria-labelledby="published-results-heading" className="ksi-readable-report scroll-mt-5 space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
-      <h2 id="published-results-heading" className="text-xl font-bold tracking-tight text-slate-950">
+      <h2 id="published-results-heading" className="text-xl font-bold tracking-tight text-slate-950"><KsiFeatureIcon feature="report" size="md" />
         {viewer === "parent" ? "School reports" : "Published results"}
       </h2>
       {error && <p role="alert" className="text-red-900">{error}</p>}
