@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -68,7 +69,7 @@ export function LearningAssessmentHub() {
     <main className="mx-auto max-w-5xl space-y-6 px-5 py-8">
       <Link href="/assessment" className="text-sm font-semibold text-emerald-900 underline">Back to Assess</Link>
       <header className="ksi-workspace-banner flex flex-wrap items-center justify-between gap-3 p-5 sm:p-7">
-        <h1 className="text-3xl font-bold">Manage CBT</h1>
+        <h1 className="text-3xl font-bold"><KsiFeatureIcon feature="cbt" size="lg" />Manage CBT</h1>
         <Link href="/assessment" className={action}>Generate assessment</Link>
       </header>
       <Link href="/assessment/class-results" className="text-sm font-semibold text-emerald-900 underline">Class scores and results</Link>
