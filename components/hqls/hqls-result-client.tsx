@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -267,7 +268,7 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
               ) : null}
             </div>
             <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">HQLS Lesson Result</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">{state.lesson.title}</h1>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"><KsiFeatureIcon feature="lesson" size="lg" />{state.lesson.title}</h1>
             <p className="mt-3 text-sm leading-6 text-zinc-600">{state.lesson.objective}</p>
             <p className="mt-3 text-xs text-zinc-500">
               {state.subjectName} · {state.className} · {state.lesson.age_range || "Age not recorded"} · {state.lesson.duration_minutes ?? "—"} minutes
