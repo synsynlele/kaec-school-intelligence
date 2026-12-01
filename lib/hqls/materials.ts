@@ -36,7 +36,7 @@ export function checkPromisedMaterials(lesson: GeneratedHqlsLesson) {
         const implicitReuse = /\b(?:same|again|reuse|reusing|revisit|earlier|previous|original)\b/i.test(text);
         const impliedEarlier = !earlier.length && implicitReuse ? lesson.stages.filter((item) => item.stageNumber < stage.stageNumber) : [];
 
-        const materialTexts = [stage.experience, ...(stage.stageNumber === 5 ? [stage.teachingContent] : []), ...(stage.stageNumber === 7 ? [stage.transferTask, stage.reflectionPrompt] : []), ...earlier.flatMap((item) => [item.experience, ...(item.stageNumber === 5 ? [item.teachingContent] : [])]), ...impliedEarlier.map((item) => item.experience)];
+        const materialTexts = [stage.experience, ...(stage.stageNumber === 5 ? [stage.teachingContent] : []), ...(stage.stageKey === "integration" ? [stage.transferTask, stage.reflectionPrompt] : []), ...earlier.flatMap((item) => [item.experience, ...(item.stageNumber === 5 ? [item.teachingContent] : [])]), ...impliedEarlier.map((item) => item.experience)];
         const headingKind = kind === "cards" ? "(?:picture[- ]word cards|picture cards|word cards|sentence cards|scenario cards|word-only cards|cards)"
           : kind === "word cards" ? "(?:word cards|word-only cards|cards)"
           : /picture[- ]word cards/.test(kind) ? "(?:picture[- ]word cards|cards)"
