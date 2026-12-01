@@ -1,4 +1,5 @@
 "use client";
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { SchoolConnectionIds } from "./school-connection-ids";
 
 import { KhposRosterImport } from "@/components/integrations/khpos-roster-import";
@@ -691,7 +692,7 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
             <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800">
               Academic Setup
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight"><KsiFeatureIcon feature="setup" size="lg" />
               {context.workspace.name}
             </h1>
             <p className="mt-2 text-sm text-zinc-500">
