@@ -1,4 +1,5 @@
 "use client";
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { StaffSync } from "./staff-sync";
 
 import Link from "next/link";
@@ -276,7 +277,7 @@ export function StaffAccessManager() {
         <div>
           <Link href="/dashboard" className="text-sm font-semibold text-emerald-900">← Dashboard</Link>
           <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-emerald-800">Staff Access</p>
-          <h1 className="mt-2 text-3xl font-bold text-zinc-950">{context.workspaceName}</h1>
+          <h1 className="mt-2 text-3xl font-bold text-zinc-950"><KsiFeatureIcon feature="staff" size="lg" />{context.workspaceName}</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">Invite teachers and authorised staff with a one-time code bound to their exact email. Choosing a role on the public sign-in page never creates membership by itself.</p>
         </div>
         <div className="flex flex-wrap gap-2">
