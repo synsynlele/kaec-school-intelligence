@@ -1,4 +1,5 @@
 "use client";
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import {useEffect,useState} from "react";
 import {getBrowserSupabaseClient} from "@/lib/supabase/client";
 
@@ -56,7 +57,7 @@ export function ParentAttendanceNotices(){
  },[query,period,day]);
  return <section id="attendance" aria-label="My child's attendance" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
   <div className="flex flex-wrap items-start justify-between gap-2">
-   <div><h2 className="text-lg font-semibold">My Child&apos;s Attendance</h2><p className="mt-1 text-sm text-slate-600">Recorded by your school. Weekends and published school closures are excluded.</p></div>
+   <div><h2 className="text-lg font-semibold"><KsiFeatureIcon feature="attendance" size="md" />My Child&apos;s Attendance</h2><p className="mt-1 text-sm text-slate-600">Recorded by your school. Weekends and published school closures are excluded.</p></div>
    <button type="button" onClick={()=>setRevision(v=>v+1)} className="min-h-11 rounded-lg border px-3 text-sm font-semibold">Refresh</button>
   </div>
   <div className="flex flex-wrap gap-2" aria-label="Attendance period">
