@@ -183,3 +183,38 @@ body.ksi-school-nav-active:not(:has(.ksi-desktop-nav)) { padding-left: 0; paddin
   .ksi-portal-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .ksi-portal-grid--learner { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 }
+
+
+/* School identity uses the existing uploaded mark; the product brand stays in
+   the portal masthead. Fixed responsive dimensions prevent layout shifts. */
+.ksi-portal-school-logo {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: 0 0 auto;
+  overflow: hidden;
+  padding: .25rem;
+  border: 1px solid var(--ksi-line);
+  border-radius: .875rem;
+  background: #fff;
+}
+@media (min-width: 640px) {
+  .ksi-portal-school-logo { width: 5rem; height: 5rem; }
+}
+
+/* Product-wide interaction contract: native and semantic clickable controls,
+   including linked cards, use a hand cursor. Static cards remain ordinary. */
+.ksi-app-shell :is(a[href], button, summary, select, option, input[type="button"], input[type="submit"], input[type="reset"], input[type="checkbox"], input[type="radio"], input[type="file"], input[type="range"], input[type="color"], input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"], [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="checkbox"], [role="radio"], [role="switch"], [data-clickable="true"], label:has(input:is([type="checkbox"], [type="radio"], [type="file"]))) {
+  cursor: pointer;
+}
+.ksi-app-shell input[type="file"]::file-selector-button { cursor: pointer; }
+.ksi-app-shell :is(input:not([type]), input:is([type="text"], [type="password"], [type="email"], [type="search"], [type="tel"], [type="url"], [type="number"]), textarea, [contenteditable="true"]) {
+  cursor: text;
+}
+.ksi-app-shell :is(button, input, select, textarea, option):disabled,
+.ksi-app-shell [aria-disabled="true"],
+.ksi-app-shell label:has(input:disabled),
+.ksi-app-shell :is(button:disabled, [aria-disabled="true"]) * {
+  cursor: not-allowed;
+}
