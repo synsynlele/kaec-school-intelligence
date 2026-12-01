@@ -9,7 +9,7 @@ const assert = (condition, message) => {
 };
 
 for (const required of [
-  'import { HQLS_STAGES } from "@/lib/domain/hqls"',
+  'import { hqlsStageDefinition, isCompleteHqlsStageCount } from "@/lib/domain/hqls"',
   "canonicalStageDefinition",
   "detailSection",
   "teachingNote",
@@ -75,5 +75,5 @@ assert(
 );
 
 console.log(
-  "HQLS PDF teacher-focus verification passed: complete teaching note and the seven-stage classroom map remain intact.",
+  "HQLS PDF teacher-focus verification passed: complete teaching note and six-stage and legacy seven-stage classroom maps remain intact.",
 );
