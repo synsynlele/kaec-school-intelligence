@@ -709,8 +709,8 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
 
         {["owner", "admin"].includes(context.role) && (
           <nav aria-label="Account access" className="mt-5 flex flex-wrap gap-3">
-            <Link href="/setup/learner-access" className="rounded-xl border border-emerald-900 px-4 py-2 font-semibold text-emerald-950">Learner Access</Link>
-            <Link href="/setup/family-access" className="rounded-xl border border-emerald-900 px-4 py-2 font-semibold text-emerald-950">Family Access</Link>
+            <Link href="/setup/learner-access" className="rounded-xl border border-emerald-900 px-4 py-2 font-semibold text-emerald-950"><KsiFeatureIcon feature="learner" size="sm" /> Learner Access</Link>
+            <Link href="/setup/family-access" className="rounded-xl border border-emerald-900 px-4 py-2 font-semibold text-emerald-950"><KsiFeatureIcon feature="family" size="sm" /> Family Access</Link>
           </nav>
         )}
 
@@ -741,7 +741,7 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
                   Edit {recordLabel(editing.kind)}
                 </p>
-                <h2 className="mt-1 text-xl font-semibold tracking-tight">Update academic record</h2>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight"><KsiFeatureIcon feature="score" />Update academic record</h2>
               </div>
               <button
                 type="button"
