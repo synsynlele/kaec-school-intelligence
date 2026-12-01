@@ -1,3 +1,4 @@
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 
 import { LearningScoreSheet } from "@/components/assessment/learning-score-sheet";
@@ -17,7 +18,7 @@ export default async function ScoreSheetPage({
         : "/saved-work"}>
         Back to {cbt ? "Manage CBT" : assessment ? "assessment" : "saved work"}
       </Link>
-      <h1 className="text-3xl font-bold">{cbt ? "CBT learner attempts" : "Assessment score sheet"}</h1>
+      <h1 className="text-3xl font-bold"><KsiFeatureIcon feature="score" size="lg" />{cbt ? "CBT learner attempts" : "Assessment score sheet"}</h1>
       {assessment ? <LearningScoreSheet assessmentId={assessment} cbtManagement={cbt} /> : <p>Choose a saved assessment.</p>}
     </main>
   );
