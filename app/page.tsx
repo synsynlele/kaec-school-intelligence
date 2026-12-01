@@ -7,7 +7,7 @@ const engines = [
   {
     title: "HQLS Lesson Intelligence",
     description:
-      "Design seven-stage lessons that move from meaning and struggle to clarity, application and reflection.",
+      "Design six-stage lessons that move from meaning and struggle to clarity, application and reflection.",
   },
   {
     title: "Assessment Intelligence",
