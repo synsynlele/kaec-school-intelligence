@@ -48,5 +48,7 @@ jobs:
           npm run verify:quality
       - name: Production build
         run: npm run build
+      - name: Responsive portal browser checks
+        run: node scripts/verify-portal-browser.mjs
       - name: Dependency audit
         run: npm audit --audit-level=high
