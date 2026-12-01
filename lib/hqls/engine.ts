@@ -440,7 +440,7 @@ CLASS CONTEXT: ${clean(input.classContext)}
 TEACHER INSTRUCTIONS: ${clean(input.teacherInstructions)}
 AUTHORISED SOURCE MATERIALS: ${sourceLabels.length ? sourceLabels.join(", ") : "None selected"}
 
-${learningLevelGuidance(input.classLevel, input.ageRange)}
+${learningLevelGuidance(input.classLevel, input.ageRange, stageCount)}
 
 Design the ${stageCount === 6 ? "six" : "seven"} stages in exact order.
 
@@ -1071,6 +1071,6 @@ export function lessonContextSummary(args: {
     `Class context: ${args.classContext?.trim() || "Not supplied"}`,
     `Duration: ${args.durationMinutes ? `${args.durationMinutes} minutes` : "Not provided"}`,
     `App suggested pacing: ${JSON.stringify(hqlsStageTimings(args.durationMinutes, args.stageCount))}. Do not duplicate classroom minute allocations in stage prose.`,
-    learningLevelGuidance(args.classLevel, args.ageRange ?? ""),
+    learningLevelGuidance(args.classLevel, args.ageRange ?? "", args.stageCount),
   ].join("\n");
 }
