@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const css=read("app/design-system.css");
+const parent=read("components/student/parent-portal.tsx");
+const learner=read("components/student/learning-cbt-client.tsx");
+const header=read("components/student/learning-portal-header.tsx");
+const shell=read("components/student/portal-access-shell.tsx");
+const nav=read("components/navigation/ksi-app-nav.tsx");
+const parentTargets=[
+ ["published-results","components/student/learning-published-results.tsx"],
+ ["school-fees","components/student/parent-fee-summary.tsx"],
+ ["attendance","components/student/parent-attendance-notices.tsx"],
+ ["school-messages","components/student/parent-messages.tsx"],
+ ["improvement-plan","components/student/learning-improvement-plan.tsx"]
+];
+const learnerTargets=[
+ ["assessments","components/student/learning-cbt-client.tsx"],
+ ["class-work","components/student/learning-class-work.tsx"],
+ ["my-timetable","components/student/learning-timetable.tsx"],
+ ["published-results","components/student/learning-published-results.tsx"],
+ ["improvement-plan","components/student/learning-improvement-plan.tsx"]
+];
+for(const [id,path] of [...parentTargets,...learnerTargets]){
+ assert(header.includes('href: "#'+id+'"'),"Missing shortcut "+id);
+ assert(read(path).includes('id="'+id+'"'),"Missing shortcut destination "+id);
+}
+assert(parent.indexOf("if (checkingSession)")<parent.indexOf("if (active) return"));
+assert.match(parent,/checkingSession, setCheckingSession\] = useState\(true\)/);
+assert.match(parent,/finally \{\s*if \(!cancelled\) setCheckingSession\(false\)/);
+assert.match(parent,/get_my_learning_parent_status/);
+assert.match(parent,/status\.data === "active" && !status\.error/);
+for(const source of [parent,learner]){
+ assert(source.includes('className="ksi-portal"'));
+ assert(source.includes("ksi-portal-grid"));
+ assert(!source.includes("max-w-5xl"));
+}
+assert(shell.includes('className="ksi-portal-auth"'));
+assert(shell.includes('aria-busy="true"'));
+assert(nav.includes('"/learner-sign-in"'));
+assert(nav.includes('"/learning"'));
+assert(nav.includes("items.length && !hiddenRoute"));
+assert(css.includes("width: 100%;"));
+assert(css.includes("grid-template-columns: minmax(0, 1fr)"));
+assert(css.includes("@media (min-width: 1024px)"));
+assert(css.includes("minmax(0, 1.4fr) minmax(0, 1fr)"));
+assert(css.includes("prefers-reduced-motion"));
+assert(css.includes(":focus-visible"));
+assert(css.includes("@media print"));
+assert(!read("components/student/parent-messages.tsx").includes("return null"));
+assert(read("app/layout.tsx").includes('./design-system.css'));
+for(const path of [
+ "components/dashboard/school-dashboard-client.tsx",
+ "components/hqls/hqls-client.tsx",
+ "components/assessment/world-class-assessment-client.tsx",
+ "components/diagnosis/diagnosis-builder-client.tsx",
+ "components/leadership/leadership-home-client.tsx",
+ "components/interventions/intervention-workspace-client.tsx",
+ "components/saved-work/saved-work-client.tsx",
+ "components/resources/academic-resources-client.tsx",
+ "components/workspace/academic-setup-client.tsx",
+ "components/workspace/student-access-manager.tsx",
+ "components/workspace/staff-access-manager.tsx",
+ "components/assessment/subject-gradebook.tsx",
+ "app/assessment/score-sheet/page.tsx",
+ "app/setup/family-access/page.tsx"
+]) assert(read(path).includes("ksi-workspace-width"),"Shared desktop width missing in "+path);
+console.log("Responsive design regression checks passed: role shortcuts, initial session loader, desktop widths, focus, motion and print contracts.");
