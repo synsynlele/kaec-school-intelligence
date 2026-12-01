@@ -153,7 +153,7 @@ try{
  await navigate("/sign-in?fixture=guest");
  await until(()=>evaluate("!!document.querySelector('#ksi-role-choices')"),"Sign-in role chooser");
  for(const width of [320,375,768,1024,1440,1920])await layout(width,"School sign-in",false);
- await size(375);
+ await size(375,667);
  assert(await evaluate("getComputedStyle(document.querySelector('.ksi-sign-in-intro')).display==='none'"),"Mobile sign-in must prioritize access over marketing");
  assert.equal(await evaluate("document.querySelectorAll('#ksi-role-choices .ksi-role-card').length"),4);
  assert(await evaluate("document.querySelector('#ksi-role-choices').getBoundingClientRect().bottom<innerHeight"),"All role choices must fit a typical phone viewport");
