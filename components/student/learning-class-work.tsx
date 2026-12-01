@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useState } from "react";
 import { FiArrowLeft, FiArrowRight, FiCalendar, FiClipboard, FiLayers } from "react-icons/fi";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -63,7 +64,7 @@ export function LearningClassWork() {
 
   return (
     <section id="class-work" aria-labelledby="class-work-heading" className="scroll-mt-5 space-y-4 rounded-3xl border border-indigo-100 bg-white p-5 sm:p-6">
-      <h2 id="class-work-heading" tabIndex={-1} className="text-xl font-bold tracking-tight">Assignments and projects</h2>
+      <h2 id="class-work-heading" tabIndex={-1} className="text-xl font-bold tracking-tight"><KsiFeatureIcon feature="assessment" size="md" />Assignments and projects</h2>
       {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
       {opening && <p role="status" className="text-sm text-slate-600">Opening class work…</p>}
       {selected ? (

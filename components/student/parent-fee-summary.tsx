@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -53,7 +54,7 @@ export function ParentFeeSummary() {
   }
 
   return <section id="school-fees" tabIndex={-1} className="scroll-mt-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="parent-fees-heading">
-    <h2 id="parent-fees-heading" className="text-lg font-semibold">School fees</h2>
+    <h2 id="parent-fees-heading" className="text-lg font-semibold"><KsiFeatureIcon feature="fees" size="md" />School fees</h2>
     {receiptError && <p role="alert" className="text-sm text-rose-800">{receiptError}</p>}
     {loading && <p role="status" className="text-sm text-slate-600">Loading school fees…</p>}
     {unavailable && <p role="status">Fees are temporarily unavailable.</p>}

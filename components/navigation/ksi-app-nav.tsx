@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { FiActivity, FiBookOpen, FiClipboard, FiFileText, FiFolder, FiGrid, FiHome, FiLayers, FiSettings, FiShield, FiTrash2, FiUser, FiUsers } from "react-icons/fi";
-import type { IconType } from "react-icons";
 
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -14,23 +13,6 @@ type Role = "owner" | "admin" | "leader" | "teacher" | "student";
 type NavItem = { href: string; label: string };
 type NavGroup = { label: string; items: NavItem[] };
 
-const NAV_ICONS: Record<string, IconType> = {
-  "/dashboard": FiHome,
-  "/teacher/resources": FiBookOpen,
-  "/hqls": FiFileText,
-  "/assessment": FiClipboard,
-  "/diagnosis": FiActivity,
-  "/saved-work": FiFolder,
-  "/leadership": FiGrid,
-  "/interventions": FiLayers,
-  "/setup/learner-access": FiUser,
-  "/setup/family-access": FiUsers,
-  "/setup/staff-access": FiUsers,
-  "/setup": FiSettings,
-  "/admin/schools": FiShield,
-  "/privacy": FiShield,
-  "/delete-account": FiTrash2,
-};
 type LiveWorkspaceAccess = {
   name?: string | null;
   workspace_type?: string | null;
@@ -283,7 +265,6 @@ export function KsiAppNav() {
               <div className="mt-2 grid gap-1">
                 {group.items.map((item) => {
                   const current = isCurrent(pathname, item.href);
-                  const Icon = NAV_ICONS[item.href] ?? FiGrid;
                   return (
                     <Link
                       key={`${group.label}:${item.href}`}
@@ -295,7 +276,7 @@ export function KsiAppNav() {
                           : "text-slate-700 hover:bg-white hover:text-slate-950"
                       }`}
                     >
-                      <Icon aria-hidden="true" size={18} className="shrink-0" />
+                      <KsiFeatureIcon href={item.href} size="sm" />
                       <span>{item.label}</span>
                     </Link>
                   );
@@ -363,8 +344,7 @@ export function KsiAppNav() {
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     {group.items.map((item) => {
                       const current = isCurrent(pathname, item.href);
-                      const Icon = NAV_ICONS[item.href] ?? FiGrid;
-                      return (
+                          return (
                         <Link
                           key={`mobile:${group.label}:${item.href}`}
                           href={item.href}
@@ -376,7 +356,7 @@ export function KsiAppNav() {
                               : "bg-zinc-50 text-zinc-700 hover:bg-emerald-50 hover:text-emerald-950"
                           }`}
                         >
-                          <Icon aria-hidden="true" size={18} className="shrink-0" />
+                          <KsiFeatureIcon href={item.href} size="sm" />
                           <span>{item.label}</span>
                         </Link>
                       );

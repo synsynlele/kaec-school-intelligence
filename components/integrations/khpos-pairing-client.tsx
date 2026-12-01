@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -197,7 +198,7 @@ export function KhposPairingClient() {
         <p className="mt-6 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
           Secure connection approved
         </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950">
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950"><KsiFeatureIcon feature="connection" size="lg" />
           {success.workspaceName} is now connected to KHP-OS.
         </h1>
         <p className="mt-4 text-sm leading-7 text-zinc-600">

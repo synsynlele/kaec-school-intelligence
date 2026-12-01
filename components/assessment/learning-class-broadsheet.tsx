@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useState, type FormEvent } from "react";
 import { resultScores, type TermReportAssessment } from "@/lib/learning/result-report";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -244,7 +245,7 @@ export function LearningClassBroadsheet({ schoolId, classes }: { schoolId: strin
       )}
       {batch && (
         <section className="mt-4 space-y-3 border-t pt-4">
-          <h3 className="font-semibold">Class release batch</h3>
+          <h3 className="font-semibold"><KsiFeatureIcon feature="report" size="md" />Class release batch</h3>
           <p className="text-sm">{batch.period.school_session} · {batch.period.school_term} · {batch.period.report_kind === "midterm" ? "Mid-Term" : "Terminal"} · Progressing from {masteryCutoff}%</p>
           <ul className="space-y-1 text-sm">
             {Object.keys(batch.classes).map((id) => <li key={id}>{classes.find((item) => item.id === id)?.name ?? id}</li>)}

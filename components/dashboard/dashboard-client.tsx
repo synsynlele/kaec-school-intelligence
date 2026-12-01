@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
@@ -119,8 +120,9 @@ function ActionCard({ action }: { action: Action }) {
           : "border-zinc-200 bg-white text-zinc-950 hover:border-emerald-300"
       }`}
     >
+      <KsiFeatureIcon href={action.href} size="lg" inverse={action.primary} />
       {action.step ? (
-        <p className={`text-[11px] font-bold uppercase tracking-[0.14em] ${action.primary ? "text-emerald-200" : "text-emerald-800"}`}>
+        <p className={`mt-3 text-[11px] font-bold uppercase tracking-[0.14em] ${action.primary ? "text-emerald-200" : "text-emerald-800"}`}>
           {action.step}
         </p>
       ) : null}

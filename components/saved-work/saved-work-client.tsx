@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -208,7 +209,7 @@ export function SavedWorkClient() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
             Saved Work
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950">
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950"><KsiFeatureIcon feature="saved" size="lg" />
             Keep your teaching workspace clean without breaking the intelligence chain
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-500">

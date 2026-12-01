@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FiArrowLeft, FiArrowRight, FiBookOpen, FiBriefcase, FiGrid, FiShield, FiUsers } from "react-icons/fi";
+import { KsiRoleIcon } from "@/components/shared/ksi-feature-icon";
+import { FiArrowLeft, FiArrowRight, FiShield } from "react-icons/fi";
 
 import { PasswordInput } from "@/components/auth/password-input";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -47,7 +48,6 @@ const ROLE_CONFIG: Record<
     signUpHelp: string;
     signInHelp: string;
     destination: string;
-    icon: string;
   }
 > = {
   owner: {
@@ -59,7 +59,6 @@ const ROLE_CONFIG: Record<
     signInHelp:
       "Sign in to your school leadership workspace or continue a school-access request already under review.",
     destination: "/auth/resolve?entry=owner",
-    icon: "🏫",
   },
   teacher: {
     label: "Teacher / Staff",
@@ -70,7 +69,6 @@ const ROLE_CONFIG: Record<
     signInHelp:
       "Sign in to your existing Teacher or Leadership workspace, or connect your account with a Staff Access Code.",
     destination: "/auth/resolve?entry=teacher",
-    icon: "🧑🏾‍🏫",
   },
   learner: {
     label: "Learner",
@@ -79,7 +77,6 @@ const ROLE_CONFIG: Record<
     signUpHelp: "Create your learner account, then enter your school-issued access code.",
     signInHelp: "Use the username and password issued by your school. Existing learners can still use their linked account.",
     destination: "/learning",
-    icon: "📘",
   },
 };
 
@@ -334,7 +331,6 @@ export function AuthForm({ learnerOnly = false }: { learnerOnly?: boolean }) {
       {!learnerOnly && !roleConfig && <div id="ksi-role-choices" className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
         {(["owner", "teacher"] as const).map((entryRole) => {
           const config = ROLE_CONFIG[entryRole];
-          const Icon = entryRole === "owner" ? FiGrid : FiBriefcase;
           return (
             <button
               key={entryRole}
@@ -342,7 +338,7 @@ export function AuthForm({ learnerOnly = false }: { learnerOnly?: boolean }) {
               onClick={() => chooseRole(entryRole)}
               className="ksi-role-card flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#0B3268] hover:bg-slate-50 sm:p-4"
             >
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-[#0B3268]"><Icon aria-hidden="true" className="size-5" /></span>
+              <KsiRoleIcon role={entryRole} />
               <span className="text-sm font-bold leading-5 text-slate-950 sm:text-base">{config.label}</span>
               <span className="flex-1 text-xs leading-5 text-slate-600">{config.description}</span>
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B3268]">Continue <FiArrowRight aria-hidden="true" /></span>
@@ -350,11 +346,11 @@ export function AuthForm({ learnerOnly = false }: { learnerOnly?: boolean }) {
           );
         })}
         {[
-          { href: "/learner-sign-in", icon: FiBookOpen, label: ROLE_CONFIG.learner.label, description: ROLE_CONFIG.learner.description },
-          { href: "/parent", icon: FiUsers, label: "Parent", description: "Reports, progress and school updates." },
-        ].map(({ href, icon: Icon, label, description }) => (
+          { href: "/learner-sign-in", role: "learner" as const, label: ROLE_CONFIG.learner.label, description: ROLE_CONFIG.learner.description },
+          { href: "/parent", role: "parent" as const, label: "Parent", description: "Reports, progress and school updates." },
+        ].map(({ href, role: portalRole, label, description }) => (
           <Link key={href} href={href} className="ksi-role-card flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#0B3268] hover:bg-slate-50 sm:p-4">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-800"><Icon aria-hidden="true" className="size-5" /></span>
+            <KsiRoleIcon role={portalRole} />
             <span className="text-sm font-bold leading-5 text-slate-950 sm:text-base">{label}</span>
             <span className="flex-1 text-xs leading-5 text-slate-600">{description}</span>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B3268]">Continue <FiArrowRight aria-hidden="true" /></span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -301,7 +302,7 @@ export function DiagnosisResultClient({ diagnosisId }: { diagnosisId: string }) 
           <div>
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase text-emerald-900">{entry.row.status}</span>
             <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">Student Diagnosis Result</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">{studentName}</h1>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"><KsiFeatureIcon feature="diagnosis" size="lg" />{studentName}</h1>
             <p className="mt-2 text-sm text-zinc-600">{className} · {entry.row.academic_session || "Session not set"} · {entry.row.term || "Term not set"}</p>
             <p className="mt-1 text-xs text-zinc-500">{payload.workspace.name} · {entry.row.diagnosis_mode.replaceAll("_", " ")}</p>
             {revisionSource ? <p className="mt-3 text-sm text-amber-900">Correction based on <Link href={`/diagnosis/result?diagnosis=${encodeURIComponent(revisionSource.id)}`} className="font-semibold underline">previously approved diagnosis</Link> (approved {dateLabel(revisionSource.approvedAt)}). Reason: {revisionSource.reason}. This copy requires its own review and approval.</p> : null}

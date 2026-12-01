@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -499,7 +500,7 @@ export function AcademicResourcesClient() {
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">
               Teacher KSI · {context.workspaceName}
             </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl"><KsiFeatureIcon feature="resources" size="lg" />
               Academic Resources
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">

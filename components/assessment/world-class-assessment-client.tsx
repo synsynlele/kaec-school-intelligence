@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -1074,7 +1075,7 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
             <p className="mt-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800">
               Assessment Intelligence v1.1
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight"><KsiFeatureIcon feature="assessment" size="lg" />
               {editorOnly ? "Edit assessment" : "Build assessments that measure what matters"}
             </h1>
           </div>

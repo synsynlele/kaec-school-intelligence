@@ -218,3 +218,56 @@ body.ksi-school-nav-active:not(:has(.ksi-desktop-nav)) { padding-left: 0; paddin
 .ksi-app-shell :is(button:disabled, [aria-disabled="true"]) * {
   cursor: not-allowed !important;
 }
+
+
+/* Shared visual vocabulary: decorative, role-independent and reusable.
+   Semantic tones are deliberately limited so they never imply a status. */
+.ksi-feature-icon {
+  --ksi-icon-bg: #e9f1fc;
+  --ksi-icon-ink: #174b83;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: .65rem;
+  background: var(--ksi-icon-bg);
+  color: var(--ksi-icon-ink);
+  line-height: 1;
+}
+.ksi-feature-icon svg { width: 1.2rem; height: 1.2rem; flex-shrink: 0; }
+.ksi-feature-icon--sm { width: 1.75rem; height: 1.75rem; border-radius: .5rem; }
+.ksi-feature-icon--sm svg { width: 1rem; height: 1rem; }
+.ksi-feature-icon--lg { width: 2.75rem; height: 2.75rem; border-radius: .8rem; }
+.ksi-feature-icon--lg svg { width: 1.5rem; height: 1.5rem; }
+.ksi-feature-icon--teal { --ksi-icon-bg: #e2f6f1; --ksi-icon-ink: #08685e; }
+.ksi-feature-icon--green { --ksi-icon-bg: #e6f5e9; --ksi-icon-ink: #21613a; }
+.ksi-feature-icon--violet { --ksi-icon-bg: #f1eafa; --ksi-icon-ink: #6941a5; }
+.ksi-feature-icon--indigo { --ksi-icon-bg: #e9edff; --ksi-icon-ink: #3d4c99; }
+.ksi-feature-icon--amber { --ksi-icon-bg: #fff1d8; --ksi-icon-ink: #8a510d; }
+.ksi-feature-icon--slate { --ksi-icon-bg: #edf1f5; --ksi-icon-ink: #475569; }
+.ksi-feature-icon--inverse { background: rgb(255 255 255 / 18%); color: #fff; }
+:is(h1,h2,h3) > .ksi-feature-icon { margin-inline-end: .5rem; }
+.ksi-role-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  flex: 0 0 auto;
+  border-radius: .8rem;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 1.8rem;
+  line-height: 1;
+  background: #edf4ff;
+}
+.ksi-role-icon--teacher { background: #fff1df; }
+.ksi-role-icon--learner { background: #e8f4ff; }
+.ksi-role-icon--parent { background: #e2f6f1; }
+@media (max-width: 359px) {
+  .ksi-role-icon { width: 2.5rem; height: 2.5rem; font-size: 1.55rem; }
+}
+/* Keep print reports and score-sheet exports clean. */
+@media print { .ksi-feature-icon, .ksi-role-icon { display: none !important; } }

@@ -76,3 +76,41 @@ const logoMigration=read("supabase/migrations/20261201100000_learning_portal_sch
 assert.equal((logoMigration.match(/'schoolLogoUrl', w\.logo_url/g)??[]).length,2);
 assert(logoMigration.includes("private.learning_cbt_student()") && logoMigration.includes("session.created_at > p.activated_at") && logoMigration.includes("p.revoked_at is null"));
 console.log("School branding and interaction contracts passed.");
+
+const sharedIcons=read("components/shared/ksi-feature-icon.tsx");
+assert(sharedIcons.includes('aria-hidden="true"') && sharedIcons.includes('focusable="false"'),"Decorative feature icons must not interfere with accessible labels");
+for(const role of ["owner","teacher","learner","parent"])assert(sharedIcons.includes(role+":"));
+assert(sharedIcons.includes("🏫") && sharedIcons.includes("🧑🏾‍🏫") && sharedIcons.includes("🧑🏾‍🎓") && sharedIcons.includes("👪"),"Restore expressive role pictograms");
+assert(read("components/auth/auth-form.tsx").includes("<KsiRoleIcon role={entryRole} />"));
+assert(read("app/page.tsx").includes("<KsiRoleIcon role={role} />"));
+for(const path of [
+ "components/navigation/ksi-app-nav.tsx",
+ "components/dashboard/school-dashboard-client.tsx",
+ "components/dashboard/dashboard-client.tsx",
+ "components/hqls/hqls-client.tsx",
+ "components/assessment/world-class-assessment-client.tsx",
+ "components/assessment/learning-assessment-hub.tsx",
+ "components/assessment/learning-score-sheet.tsx",
+ "components/assessment/learning-class-broadsheet.tsx",
+ "components/diagnosis/diagnosis-builder-client.tsx",
+ "components/interventions/intervention-workspace-client.tsx",
+ "components/leadership/leadership-home-client.tsx",
+ "components/resources/academic-resources-client.tsx",
+ "components/saved-work/saved-work-client.tsx",
+ "components/workspace/academic-setup-client.tsx",
+ "components/workspace/student-access-manager.tsx",
+ "components/workspace/staff-access-manager.tsx",
+ "components/workspace/family-access-manager.tsx",
+ "components/student/learning-portal-header.tsx",
+ "components/student/learning-cbt-client.tsx",
+ "components/student/learning-class-work.tsx",
+ "components/student/learning-published-results.tsx",
+ "components/student/learning-timetable.tsx",
+ "components/student/learning-improvement-plan.tsx",
+ "components/student/parent-attendance-notices.tsx",
+ "components/student/parent-fee-summary.tsx",
+ "components/student/parent-messages.tsx",
+ "components/integrations/khpos-pairing-client.tsx"
+])assert(read(path).includes("<KsiFeatureIcon"),"Missing shared semantic icon in "+path);
+assert(css.includes("@media print { .ksi-feature-icon, .ksi-role-icon { display: none !important; } }"));
+console.log("Shared icon vocabulary, role pictograms and print behavior passed.");

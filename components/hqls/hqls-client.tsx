@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -839,7 +840,7 @@ const refreshLessons = useCallback(async () => {
             <p className="mt-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800">
               HQLS Lesson Intelligence
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight"><KsiFeatureIcon feature="lesson" size="lg" />
               {editorOnly ? "Edit HQLS lesson" : "Design the learning"}
             </h1>
           </div>

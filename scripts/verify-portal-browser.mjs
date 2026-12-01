@@ -145,6 +145,7 @@ try{
  assert.equal(await evaluate("document.querySelectorAll('#hqls ol li').length"),6);
  assert.equal(await evaluate("document.querySelectorAll('#learning-management article').length"),8);
  assert.equal(await evaluate("document.querySelectorAll('#portals article').length"),4);
+ assert.equal(await evaluate("document.querySelectorAll('#portals [data-ksi-role-icon]').length"),4);
  assert(await evaluate("['/sign-in','/learner-sign-in','/parent','/privacy','/delete-account'].every(path=>!!document.querySelector('.ksi-landing a[href='+JSON.stringify(path)+']'))"));
  assert(await evaluate("Array.from(document.querySelectorAll('.ksi-landing a[href^=\\\"#\\\"]')).every(a=>!!document.querySelector(a.getAttribute('href')))"));
  assert(await evaluate("document.title.includes('Teaching, Learning & School Intelligence')"));
@@ -156,6 +157,8 @@ try{
  await size(375,667);
  assert(await evaluate("getComputedStyle(document.querySelector('.ksi-sign-in-intro')).display==='none'"),"Mobile sign-in must prioritize access over marketing");
  assert.equal(await evaluate("document.querySelectorAll('#ksi-role-choices .ksi-role-card').length"),4);
+ assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#ksi-role-choices [data-ksi-role-icon]')).map(el=>el.dataset.ksiRoleIcon)"),["owner","teacher","learner","parent"]);
+ assert(await evaluate("Array.from(document.querySelectorAll('#ksi-role-choices [data-ksi-role-icon]')).every(el=>el.getAttribute('aria-hidden')==='true'&&el.getBoundingClientRect().width>=40)"));
  assert(await evaluate("document.querySelector('#ksi-role-choices').getBoundingClientRect().bottom<innerHeight"),"All role choices must fit a typical phone viewport");
  assert(await evaluate("!!document.querySelector('#ksi-role-choices a[href=\\\"/parent\\\"]')&&!!document.querySelector('#ksi-role-choices a[href=\\\"/learner-sign-in\\\"]')"));
  await evaluate("Array.from(document.querySelectorAll('#ksi-role-choices button')).find(b=>b.textContent.includes('School Owner')).click()");
@@ -184,6 +187,8 @@ try{
  await size(1440);await navigate("/parent?fixture=active");
  await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid') && document.body.textContent.includes('Alex Example Learner')"),"Parent dashboard");
  await checkSchoolLogo(true);
+ assert.equal(await evaluate("document.querySelectorAll('.ksi-portal-shortcut [data-ksi-feature]').length"),5);
+ assert(await evaluate("!!document.querySelector('#school-fees [data-ksi-feature=fees]')&&!!document.querySelector('#attendance [data-ksi-feature=attendance]')"));
  await checkGlobalCursors();
  assert.equal(await evaluate("window.__ksiSawParentLogin"),false,"Active parent must not render sign-in while session checks");
  await until(()=>evaluate("document.body.textContent.includes('Download fee summary receipt')"),"Fee data");
@@ -195,6 +200,8 @@ try{
  await size(1440);await navigate("/learning?fixture=active");
  await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid--learner')"),"Learner dashboard");
  await checkSchoolLogo(true);
+ assert.equal(await evaluate("document.querySelectorAll('.ksi-portal-shortcut [data-ksi-feature]').length"),5);
+ assert(await evaluate("!!document.querySelector('#assessments [data-ksi-feature=cbt]')&&!!document.querySelector('#class-work [data-ksi-feature=assessment]')"));
  await until(()=>evaluate("document.querySelector('#assessments').textContent.includes('Future scheduled assessment')"),"Scheduled assessment visible");
  assert(await evaluate("!document.querySelector('#assessments').textContent.includes('Expired unsubmitted assessment')"),"Expired assessments must be removed from active list");
  assert(await evaluate("!document.querySelector('#assessments').textContent.includes('Completed practice')"),"Completed tests must not clutter active list");

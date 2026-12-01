@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -185,7 +186,7 @@ export function LeadershipHomeClient() {
         </p>
         <div className="mt-2 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h1 className="text-3xl font-bold">
+            <h1 className="text-3xl font-bold"><KsiFeatureIcon feature="leadership" size="lg" />
               {state.school.name} Learning Health
             </h1>
             <p className="mt-2 text-sm text-emerald-50/90">

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -53,7 +54,8 @@ function WorkspaceCardView({ card }: { card: WorkspaceCard }) {
         : "border-zinc-200 bg-white text-zinc-950";
   return (
     <Link href={card.href} className={`group min-w-0 rounded-2xl border p-5 shadow-sm transition hover:border-[#0B3268] hover:shadow-md sm:p-6 ${tone}`}>
-      <p className={`text-[11px] font-bold uppercase tracking-[0.16em] ${card.emphasis === "primary" ? "text-emerald-200" : "text-emerald-800"}`}>{card.eyebrow}</p>
+      <KsiFeatureIcon href={card.href} size="lg" inverse={card.emphasis === "primary"} />
+      <p className={`mt-3 text-[11px] font-bold uppercase tracking-[0.16em] ${card.emphasis === "primary" ? "text-emerald-200" : "text-emerald-800"}`}>{card.eyebrow}</p>
       <h3 className="mt-2 text-xl font-semibold tracking-tight">{card.title}</h3>
       <p className={`mt-3 text-sm leading-6 ${card.emphasis === "primary" ? "text-emerald-100" : "text-zinc-500"}`}>{card.description}</p>
       <p className={`mt-5 text-sm font-bold ${card.emphasis === "primary" ? "text-white" : "text-emerald-900"}`}>Open workspace →</p>
@@ -250,13 +252,13 @@ export function SchoolDashboardClient() {
 
         <section className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {([
-            { label: "HQLS lessons", value: state.metrics.lessons, href: "/saved-work" },
-            { label: "Assessments", value: state.metrics.assessments, href: "/saved-work" },
-            { label: "Diagnoses", value: state.metrics.diagnoses, href: "/diagnosis" },
-            { label: "Interventions", value: state.metrics.interventions, href: "/interventions" },
+            { feature: "lesson" as const, label: "HQLS lessons", value: state.metrics.lessons, href: "/saved-work" },
+            { feature: "assessment" as const, label: "Assessments", value: state.metrics.assessments, href: "/saved-work" },
+            { feature: "diagnosis" as const, label: "Diagnoses", value: state.metrics.diagnoses, href: "/diagnosis" },
+            { feature: "intervention" as const, label: "Interventions", value: state.metrics.interventions, href: "/interventions" },
           ]).map((item) => (
             <Link key={item.label} href={item.href} className="ksi-surface p-4 transition hover:border-[#0B3268] sm:p-5">
-              <p className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">{item.value}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">{item.value}</p><KsiFeatureIcon feature={item.feature} /></div>
               <p className="mt-1 text-xs font-semibold text-zinc-500">{item.label} · open →</p>
             </Link>
           ))}
@@ -292,7 +294,7 @@ export function SchoolDashboardClient() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">From this school’s records</p>
-              <h2 className="mt-2 text-xl font-semibold text-zinc-950">Recently updated work</h2>
+              <h2 className="mt-2 text-xl font-semibold text-zinc-950"><KsiFeatureIcon feature="saved" />Recently updated work</h2>
             </div>
             <Link href="/saved-work" className="text-sm font-bold text-emerald-900">View saved work →</Link>
           </div>
@@ -324,7 +326,7 @@ export function SchoolDashboardClient() {
           {canManage ? (
             <div className="rounded-3xl border border-emerald-900/15 bg-[#f5f8f4] p-5 sm:p-6">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">Administration</p>
-              <h2 className="mt-2 text-xl font-semibold text-zinc-950">School setup & people</h2>
+              <h2 className="mt-2 text-xl font-semibold text-zinc-950"><KsiFeatureIcon feature="school" />School setup & people</h2>
               <p className="mt-3 text-sm leading-6 text-zinc-600">Manage academic structure and staff access only inside this school workspace.</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <Link href="/setup" className="rounded-xl bg-emerald-950 px-4 py-2.5 text-sm font-bold text-white">Academic Setup</Link>

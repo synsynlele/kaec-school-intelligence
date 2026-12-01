@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -46,7 +47,7 @@ export function LearningTimetable() {
       body:has(#my-timetable) main:has(> #my-timetable) > :not(#my-timetable) { display: none; }
     }`}</style>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-xl font-bold">My Timetable</h2>
+      <h2 className="text-xl font-bold"><KsiFeatureIcon feature="timetable" size="md" />My Timetable</h2>
       <div className="flex flex-wrap gap-3 print:hidden">
         <button type="button" disabled={busy} onClick={() => void load()} className="font-semibold text-emerald-900 underline disabled:opacity-50">
           {busy ? "Loading timetable…" : entries ? "Refresh timetable" : "Show timetable"}

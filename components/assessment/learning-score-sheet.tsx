@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useState } from "react";
 
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -311,7 +312,7 @@ export function LearningScoreSheet({ assessmentId, cbtManagement = false }: { as
   if (cbtManagement && needsOpening) return <p>Schedule this CBT from the assessment preview first.</p>;
   if (cbtManagement && sheet && !error) return (
     <section className="space-y-3">
-      <h2 className="text-xl font-semibold">{sheet.title}</h2>
+      <h2 className="text-xl font-semibold"><KsiFeatureIcon feature="score" size="md" />{sheet.title}</h2>
       <p className="text-sm">Restart an individual submission while the CBT window is open and the assessment is available for correction.</p>
       {reviewError && <p role="alert" className="text-red-800">{reviewError}</p>}
       <ul className="divide-y rounded-xl border">
@@ -353,7 +354,7 @@ export function LearningScoreSheet({ assessmentId, cbtManagement = false }: { as
 
   return (
     <>
-      <h2 className="text-xl font-semibold">{sheet.title}</h2>
+      <h2 className="text-xl font-semibold"><KsiFeatureIcon feature="score" size="md" />{sheet.title}</h2>
       <p className="text-sm text-zinc-700">Save Subjective, Critical Thinking, and Project marks as they are ready. CBT scores fill in after learners submit. School approval publishes the saved marks to results.</p>
       {maxima.objective > 0 && sheet.cbt_enabled === false && <p className="text-sm font-semibold">CBT has not been scheduled. You can save paper marks now.</p>}
       <section aria-label="Assessment insights" className="space-y-3">
