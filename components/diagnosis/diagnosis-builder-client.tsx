@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -312,7 +313,7 @@ export function DiagnosisBuilderClient() {
       <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
         <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-7">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">Student Diagnosis Intelligence</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">Create evidence-based diagnosis</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"><KsiFeatureIcon feature="diagnosis" size="lg" />Create evidence-based diagnosis</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">Enter only observed school evidence. KSI generates a draft; review and approval happen on the dedicated result page.</p>
 
           {error ? <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div> : null}
