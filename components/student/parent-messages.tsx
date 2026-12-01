@@ -1,4 +1,5 @@
 "use client";
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import {useEffect,useState} from "react";
 import {getBrowserSupabaseClient} from "@/lib/supabase/client";
 type Message={id:string;kind:string;title:string;body:string;meetingAt:string|null;createdAt:string};
@@ -19,7 +20,7 @@ export function ParentMessages(){
   return()=>ctrl.abort();
  },[]);
  return <section id="school-messages" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="school-messages-heading">
-  <h2 id="school-messages-heading" className="text-lg font-semibold">School communications &amp; meetings</h2>
+  <h2 id="school-messages-heading" className="text-lg font-semibold"><KsiFeatureIcon feature="messages" size="md" />School communications &amp; meetings</h2>
   {status==="loading"&&<p role="status" className="text-sm text-slate-600">Loading school updates…</p>}
   {status==="error"&&<p role="status" className="text-sm text-slate-600">Communications temporarily unavailable.</p>}
   {status==="ready"&&!messages.length&&<p className="text-sm text-slate-600">No announcements or meetings are available yet.</p>}
