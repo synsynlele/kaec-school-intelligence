@@ -1,5 +1,6 @@
 "use client";
 
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -261,7 +262,7 @@ export function InterventionWorkspaceClient() {
       <div className="grid gap-6 lg:grid-cols-[1fr_0.9fr]">
         <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-7">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">Governed improvement handoff</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">Create intervention from a final diagnosis</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"><KsiFeatureIcon feature="intervention" size="lg" />Create intervention from a final diagnosis</h1>
           <p className="mt-2 text-sm leading-6 text-zinc-600">Choose an approved diagnosis. KSI creates one deterministic intervention draft, then opens it on its own result page for human review and confirmation.</p>
           <div className="mt-5">
             <RecordListToolbar
