@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import Image from "next/image";
-import { FiActivity, FiBookOpen, FiCalendar, FiCheckSquare, FiClipboard, FiCreditCard, FiFileText, FiLogOut, FiMessageSquare, FiTrendingUp } from "react-icons/fi";
+import { FiLogOut } from "react-icons/fi";
 
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -30,18 +31,18 @@ function PortalSchoolLogo({ identity }: { identity: PortalIdentity | null }) {
 }
 
 const parentLinks = [
-  { href: "#published-results", label: "School reports", icon: FiFileText },
-  { href: "#school-fees", label: "Fee Receipt", icon: FiCreditCard },
-  { href: "#attendance", label: "Attendance", icon: FiActivity },
-  { href: "#improvement-plan", label: "Improvement plan", icon: FiTrendingUp },
-  { href: "#school-messages", label: "School updates", icon: FiMessageSquare },
+  { href: "#published-results", label: "School reports" },
+  { href: "#school-fees", label: "Fee Receipt" },
+  { href: "#attendance", label: "Attendance" },
+  { href: "#improvement-plan", label: "Improvement plan" },
+  { href: "#school-messages", label: "School updates" },
 ];
 const learnerLinks = [
-  { href: "#assessments", label: "Assessments", icon: FiCheckSquare },
-  { href: "#class-work", label: "Assignments & projects", icon: FiClipboard },
-  { href: "#my-timetable", label: "Timetable", icon: FiCalendar },
-  { href: "#published-results", label: "Published results", icon: FiFileText },
-  { href: "#improvement-plan", label: "Improvement plan", icon: FiBookOpen },
+  { href: "#assessments", label: "Assessments" },
+  { href: "#class-work", label: "Assignments & projects" },
+  { href: "#my-timetable", label: "Timetable" },
+  { href: "#published-results", label: "Published results" },
+  { href: "#improvement-plan", label: "Improvement plan" },
 ];
 
 export function LearningPortalHeader({ viewer, onSignOut }: {
@@ -92,8 +93,8 @@ export function LearningPortalHeader({ viewer, onSignOut }: {
           </div>
         </div>
         <nav aria-label={parent ? "Family dashboard shortcuts" : "Learning dashboard shortcuts"} className="ksi-portal-shortcuts mt-5">
-          {(parent ? parentLinks : learnerLinks).map(({href,label,icon:Icon}) => (
-            <a className="ksi-portal-shortcut" key={href} href={href}><Icon aria-hidden="true" size={19} /><span>{label}</span></a>
+          {(parent ? parentLinks : learnerLinks).map(({href,label}) => (
+            <a className="ksi-portal-shortcut" key={href} href={href}><KsiFeatureIcon href={href} size="sm" /><span>{label}</span></a>
           ))}
         </nav>
       </div>
