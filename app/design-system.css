@@ -1,0 +1,163 @@
+/* KSI interface system: responsive workspaces, accessible controls and consistent surfaces.
+   Reading documents and print exports retain their own document widths. */
+:root {
+  --ksi-ink: #142334;
+  --ksi-muted: #475569;
+  --ksi-line: #dce4eb;
+  --ksi-canvas: #f3f6fa;
+  --ksi-card: #fff;
+  --ksi-accent: #0b3268;
+  --ksi-radius: 1rem;
+  --ksi-shadow: 0 2px 8px rgb(15 23 42 / 5%);
+}
+body.ksi-app-shell {
+  font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.ksi-app-shell :where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+.ksi-app-shell :where(button, a, input, select, textarea, summary) {
+  touch-action: manipulation;
+}
+.ksi-app-shell :where(main, section, article, aside, fieldset) { min-width: 0; }
+.ksi-app-shell :where(h1,h2,h3,h4) { text-wrap: pretty; }
+.ksi-app-shell :where(input, textarea, select) { max-width: 100%; }
+.ksi-app-shell :where(input, textarea)::placeholder {
+  color: #64748b;
+  -webkit-text-fill-color: #64748b;
+}
+.ksi-surface {
+  min-width: 0;
+  background-color: var(--ksi-card);
+  border: 1px solid var(--ksi-line);
+  border-radius: var(--ksi-radius);
+  box-shadow: var(--ksi-shadow);
+}
+.ksi-workspace-banner { border-radius: var(--ksi-radius); }
+.ksi-desktop-nav { background: #fff; border-color: var(--ksi-line); box-shadow: none; }
+.ksi-desktop-nav nav :where(a) { min-height: 44px; display: flex; align-items: center; gap: .625rem; }
+.ksi-desktop-nav nav :where(a[aria-current="page"]) { background: #eaf1fb; color: #0b3268; box-shadow: inset 3px 0 #0b3268; }
+.ksi-desktop-nav nav :where(a:not([aria-current="page"]):hover) { background: #f3f6fa; color: #0b3268; }
+.ksi-desktop-nav nav section > p { color: #475569; font-size: .6875rem; letter-spacing: .09em; }
+.ksi-desktop-nav nav section > div { gap: .15rem; }
+.ksi-workspace-canvas { width: 100%; min-width: 0; background-color: var(--ksi-canvas); }
+.ksi-workspace-width { width: 100%; max-width: 100%; min-width: 0; }
+.ksi-portal {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--ksi-canvas);
+  color: var(--ksi-ink);
+  padding: clamp(.75rem, 2.5vw, 2.5rem);
+}
+.ksi-portal-inner {
+  width: 100%;
+  max-width: 112rem;
+  margin-inline: auto;
+  min-width: 0;
+  display: grid;
+  gap: 1.25rem;
+}
+.ksi-portal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+.ksi-portal-column { display: grid; gap: 1.25rem; min-width: 0; align-content: start; }
+.ksi-portal-column > section, .ksi-portal-column > article {
+  min-width: 0;
+  border-color: var(--ksi-line);
+  border-radius: var(--ksi-radius);
+  box-shadow: var(--ksi-shadow);
+}
+.ksi-portal :where(h1,h2,h3,p,span,li,dd,dt,a,button,label,legend) { overflow-wrap: anywhere; }
+.ksi-portal :where(h2) { color: var(--ksi-ink); font-size: 1.125rem; font-weight: 650; line-height: 1.35; }
+.ksi-portal :where(h3) { line-height: 1.4; }
+.ksi-portal :where(button, a, select, input[type="date"]) { min-width: 0; }
+.ksi-portal :where(button, select, input[type="date"]) { min-height: 44px; }
+.ksi-portal :where(input[type="checkbox"],input[type="radio"]) { flex-shrink: 0; }
+.ksi-portal :where(table) { max-width: 100%; }
+.ksi-portal :where([id]) { scroll-margin-top: 1rem; }
+.ksi-portal-hero {
+  border: 1px solid #dbe5ee;
+  border-radius: var(--ksi-radius);
+  background: #fff;
+  color: var(--ksi-ink);
+  padding: clamp(1rem, 2.3vw, 2rem);
+  box-shadow: var(--ksi-shadow);
+}
+.ksi-portal-shortcuts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+.ksi-portal-shortcut {
+  display: flex;
+  min-width: 0;
+  min-height: 56px;
+  align-items: center;
+  gap: .625rem;
+  padding: .65rem .75rem;
+  border-radius: .75rem;
+  border: 1px solid var(--ksi-line);
+  background: #fff;
+  color: var(--ksi-accent);
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ksi-portal-shortcut:hover { background: #eef4fb; border-color: #a9bed6; }
+.ksi-portal-shortcut svg { flex-shrink: 0; }
+.ksi-portal-auth {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--ksi-canvas);
+  color: var(--ksi-ink);
+  padding: clamp(1rem,3vw,3rem);
+}
+.ksi-auth-grid {
+  width: 100%;
+  min-height: calc(100vh - 9rem);
+  max-width: 88rem;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-items: center;
+  gap: 1.5rem;
+}
+.ksi-auth-intro { display: none; }
+.ksi-auth-content { width: 100%; min-width: 0; max-width: 40rem; margin-inline: auto; }
+.ksi-auth-content > div, .ksi-auth-content > form { width: 100%; max-width: none; }
+.ksi-auth-content :where(input:not([type="checkbox"]):not([type="radio"]), button) { min-height: 44px; }
+.ksi-portal-status { min-height: 65vh; display: grid; place-items: center; text-align: center; padding: 1.5rem; }
+.ksi-exam-content { width: 100%; max-width: 80rem; margin-inline: auto; min-width: 0; }
+@media (min-width: 640px) {
+  .ksi-portal-shortcuts { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
+}
+@media (min-width: 1024px) {
+  .ksi-portal-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.5rem; }
+  .ksi-portal-grid--learner { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .ksi-portal-shortcuts { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .ksi-portal-inner, .ksi-portal-column { gap: 1.5rem; }
+  .ksi-auth-grid { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); gap: clamp(2rem,5vw,5rem); }
+  .ksi-auth-intro { display: block; border-radius: 1.25rem; background: linear-gradient(135deg,#0b3268,#075b66); color: #fff; padding: clamp(2rem,5vw,4rem); }
+}
+@media (max-width: 359px) {
+  .ksi-portal-shortcut { font-size: .8125rem; padding: .5rem; gap: .375rem; }
+}
+@media print {
+  .ksi-portal, .ksi-portal-inner, .ksi-portal-grid, .ksi-portal-column { display: block; padding: 0; background: white; max-width: none; }
+  body:has(#my-timetable) .ksi-portal-header,
+  body:has(#my-timetable) .ksi-portal-column:not(:has(#my-timetable)),
+  body:has(#my-timetable) .ksi-portal-column:has(#my-timetable) > :not(#my-timetable) { display: none !important; }
+  body:has(#my-timetable) #my-timetable { box-shadow: none; border: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ksi-app-shell *, .ksi-app-shell *::before, .ksi-app-shell *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
