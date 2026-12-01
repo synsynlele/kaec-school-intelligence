@@ -7,7 +7,7 @@ export default function InterventionsPage() {
   return (
     <>
       <div className="sticky top-0 z-50 border-b border-emerald-900/10 bg-emerald-950 text-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mx-auto flex ksi-workspace-width flex-col gap-4 px-5 py-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="rounded-2xl bg-white px-4 py-3"><KaecBrand compact /></div>
           <div className="flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200">Action & Intervention</p>
