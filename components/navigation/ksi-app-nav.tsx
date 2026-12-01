@@ -20,6 +20,8 @@ type LiveWorkspaceAccess = {
 const HIDDEN_PREFIXES = [
   "/sign-in",
   "/parent",
+  "/learner-sign-in",
+  "/learning",
   "/privacy",
   "/delete-account",
   "/auth",
@@ -53,7 +55,8 @@ export function KsiAppNav() {
   const [workspaceName, setWorkspaceName] = useState("School workspace");
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const mobileOpen = mobileMenuPath === pathname;
+  const hiddenRoute = pathname === "/" || HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const mobileOpen = mobileMenuPath === pathname && !hiddenRoute;
 
   useEffect(() => {
     if (HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || pathname === "/") return;
@@ -225,10 +228,10 @@ export function KsiAppNav() {
   }, [groups]);
 
   useEffect(() => {
-    if (items.length) document.body.classList.add("ksi-school-nav-active");
+    if (items.length && !hiddenRoute) document.body.classList.add("ksi-school-nav-active");
     else document.body.classList.remove("ksi-school-nav-active");
     return () => document.body.classList.remove("ksi-school-nav-active");
-  }, [items.length]);
+  }, [items.length, hiddenRoute]);
 
   if (
     pathname === "/" ||
