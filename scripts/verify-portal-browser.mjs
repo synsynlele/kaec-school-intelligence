@@ -104,10 +104,10 @@ try{
  }
  async function layout(width,label,grid=true){
   await size(width);await delay(100);
-  const m=await evaluate(`(()=>{const main=document.querySelector("main");const grid=document.querySelector(".ksi-portal-grid");return {viewport:innerWidth,scroll:document.documentElement.scrollWidth,main:main?.getBoundingClientRect().width,columns:grid?getComputedStyle(grid).gridTemplateColumns.split(" ").length:0,padding:parseFloat(getComputedStyle(document.body).paddingLeft)}})()`);
+  const m=await evaluate(`(()=>{const main=document.querySelector("main");const grid=document.querySelector(".ksi-portal-grid");return {viewport:innerWidth,usable:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,main:main?.getBoundingClientRect().width,columns:grid?getComputedStyle(grid).gridTemplateColumns.split(" ").length:0,padding:parseFloat(getComputedStyle(document.body).paddingLeft)}})()`);
   assert.equal(m.viewport,width,label+" viewport");
-  assert(m.scroll<=width+1,label+" horizontal overflow at "+width+": "+JSON.stringify(m));
-  assert(m.main>=width-2,label+" narrow main at "+width+": "+JSON.stringify(m));
+  assert(m.scroll<=m.usable+1,label+" horizontal overflow at "+width+": "+JSON.stringify(m));
+  assert(m.main>=m.usable-2,label+" narrow main at "+width+": "+JSON.stringify(m));
   assert.equal(m.padding,0,label+" inherited staff sidebar padding");
   if(grid)assert.equal(m.columns,width>=1024?2:1,label+" column count at "+width);
  }
@@ -122,7 +122,7 @@ try{
  await until(()=>evaluate("document.body.textContent.includes('Download fee summary receipt')"),"Fee data");
  for(const width of [320,375,768,1024,1440,1920])await layout(width,"Parent dashboard");
  await evaluate("document.querySelector('a[href=\"#school-fees\"]').click()");
- assert.equal(await evaluate("location.hash"),"#school-fees");
+ await until(()=>evaluate("location.hash === '#school-fees'"),"Fee shortcut navigation");
  assert(await evaluate("!!document.querySelector('#school-fees')"));
  assert(await evaluate("!!document.querySelector('#school-messages')"));
  await size(1440);await navigate("/learning?fixture=active");
