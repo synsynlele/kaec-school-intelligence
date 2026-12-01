@@ -1,7 +1,7 @@
 import type { HqlsAdvice } from "@/lib/hqls/advisory-review";
 import { hqlsTimingLabel } from "@/lib/hqls/timing";
 import { normalizePdfText, escapePdfText, embedUnicodePdfFonts, wrapPdfText } from "@/lib/pdf/unicode-fonts";
-import { HQLS_STAGES } from "@/lib/domain/hqls";
+import { hqlsStageDefinition, isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 import type { HqlsStageContent } from "@/lib/hqls/engine";
 import { KSI_PDF_ATTRIBUTION } from "@/lib/pdf/pdf-branding";
 
@@ -54,8 +54,8 @@ function wrapText(text: string, maxWidth: number, fontSize: number, bold = false
   return wrapPdfText(text, maxWidth, fontSize, bold);
 }
 
-function canonicalStageDefinition(stageNumber: number) {
-  return HQLS_STAGES[stageNumber - 1] ?? HQLS_STAGES[0];
+function canonicalStageDefinition(stage: HqlsStageContent) {
+  return hqlsStageDefinition(stage.stageNumber, stage.stageKey);
 }
 
 function stageHeading(stageNumber: number, title: string) {
@@ -68,8 +68,8 @@ function stageHeading(stageNumber: number, title: string) {
           ? " (Minimal Clarity)"
           : stageNumber === 5
             ? " (Teaching After Struggle)"
-            : stageNumber === 7
-              ? " (Reflection & Identity)"
+            : title === "Integration"
+              ? stageNumber === 6 ? " (Demonstration, Reflection & Transfer)" : " (Reflection & Identity)"
               : "";
   return `STAGE ${stageNumber} - ${title}${suffix}`;
 }
@@ -396,7 +396,7 @@ class PdfComposer {
   }
 
   private addStage(stage: HqlsStageContent) {
-      const definition = canonicalStageDefinition(stage.stageNumber);
+      const definition = canonicalStageDefinition(stage);
       this.ensure(78);
       this.line(stageHeading(stage.stageNumber, definition.title), {
         bold: true,
@@ -405,7 +405,7 @@ class PdfComposer {
         gapBefore: 7,
         gapAfter: 3,
       });
-      this.line(hqlsTimingLabel(this.input.durationMinutes, stage.stageNumber), { size: 8.5, color: MUTED, gapAfter: 5 });
+      this.line(hqlsTimingLabel(this.input.durationMinutes, stage.stageNumber, this.input.stages.length === 6 ? 6 : 7), { size: 8.5, color: MUTED, gapAfter: 5 });
       const advice = this.input.contentAdvice;
       const suggestions = advice?.suggestions.filter((item) => item.stageNumber === stage.stageNumber) ?? [];
       if (suggestions.length) this.teacherFollowUpPanel(suggestions.map((item) => ({
@@ -466,7 +466,7 @@ class PdfComposer {
           { label: "Notice", value: stage.evidenceToNotice },
           { label: "Teacher reminder", value: stage.guideGuardrails },
         ]);
-      } else if (stage.stageNumber === 6) {
+      } else if (stage.stageKey === "trial_second") {
         this.detailSection("Task - return to the first attempt", stage.experience);
         this.detailSection("Students now", stage.learnerActions, { bullets: true });
         this.detailSection("Teacher feedback without taking ownership", stage.teacherPrompts, { bullets: true });
@@ -476,8 +476,8 @@ class PdfComposer {
           { label: "Let learners improve", value: stage.guideGuardrails, labelColor: RED },
           { label: "Likely struggle", value: stage.productiveStruggle },
         ]);
-      } else if (stage.stageNumber === 7) {
-        this.detailSection("Identity connection", stage.experience);
+      } else if (stage.stageKey === "integration") {
+        this.detailSection(stage.stageNumber === 6 ? "Independent demonstration and identity connection" : "Identity connection", stage.experience);
         this.detailSection("Teacher asks", stage.teacherPrompts, { bullets: true });
         this.detailSection("Reflection prompts", stage.reflectionPrompt);
         this.detailSection(
@@ -487,6 +487,7 @@ class PdfComposer {
         this.teacherFollowUpPanel([
           { label: "Learners show", value: stage.learnerActions },
           { label: "Notice", value: stage.evidenceToNotice },
+          { label: "Connection to first attempt", value: stage.respondsToFirstAttempt },
           { label: "Teacher reminder", value: stage.guideGuardrails },
         ]);
       }
@@ -497,7 +498,7 @@ class PdfComposer {
         4: ["experience", "learnerActions", "teacherPrompts", "productiveStruggle", "guideGuardrails", "evidenceToNotice"],
         5: ["teachingContent", "respondsToFirstAttempt", "evidenceToNotice", "guideGuardrails"],
         6: ["experience", "learnerActions", "teacherPrompts", "evidenceToNotice", "respondsToFirstAttempt", "guideGuardrails", "productiveStruggle"],
-        7: ["experience", "teacherPrompts", "reflectionPrompt", "transferTask", "learnerActions", "evidenceToNotice", "guideGuardrails"],
+        7: ["experience", "teacherPrompts", "reflectionPrompt", "transferTask", "learnerActions", "evidenceToNotice", "guideGuardrails", "respondsToFirstAttempt"],
       };
       const extraFields = [
         ["experience", "Additional teacher context"], ["teacherPrompts", "Additional teacher prompts"],
@@ -506,7 +507,7 @@ class PdfComposer {
         ["reflectionPrompt", "Additional reflection"], ["transferTask", "Additional application"],
       ] as const;
       for (const [key, label] of extraFields) {
-        if (!visibleFields[stage.stageNumber].includes(key)) this.detailSection(label, stage[key]);
+        if (!visibleFields[stage.stageKey === "integration" ? 7 : stage.stageNumber].includes(key)) this.detailSection(label, stage[key]);
       }
       this.rule();
   }
@@ -597,8 +598,8 @@ function serializePdf(objects: Buffer[]) {
 }
 
 export function createHqlsLessonPdf(input: HqlsLessonPdfInput) {
-  if (input.stages.length !== 7) {
-    throw new Error("A teacher-ready HQLS PDF requires all seven lesson stages.");
+  if (!isCompleteHqlsStageCount(input.stages.length)) {
+    throw new Error("A teacher-ready HQLS PDF requires all stages of the saved lesson.");
   }
   const pages = new PdfComposer(input).addLesson();
   return serializePdf(buildPdfObjects(pages, input));
