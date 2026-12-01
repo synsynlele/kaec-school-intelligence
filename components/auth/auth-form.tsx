@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FiArrowLeft, FiArrowRight, FiBookOpen, FiBriefcase, FiGrid, FiShield, FiUsers } from "react-icons/fi";
 
 import { PasswordInput } from "@/components/auth/password-input";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -52,7 +53,7 @@ const ROLE_CONFIG: Record<
   owner: {
     label: "School Owner",
     shortLabel: "Owner",
-    description: "For proprietors and authorised school owners.",
+    description: "Manage your school and approve access.",
     signUpHelp:
       "Create your KSI identity, then request school access. KAEC reviews and activates the school before school-level KSI opens.",
     signInHelp:
@@ -63,7 +64,7 @@ const ROLE_CONFIG: Record<
   teacher: {
     label: "Teacher / Staff",
     shortLabel: "Staff",
-    description: "For teachers, school leaders and authorised school staff.",
+    description: "Teach, assess and lead learning.",
     signUpHelp:
       "Create your KSI identity, then enter the Staff Access Code sent to your school email by the owner or administrator.",
     signInHelp:
@@ -74,7 +75,7 @@ const ROLE_CONFIG: Record<
   learner: {
     label: "Learner",
     shortLabel: "Learner",
-    description: "For students taking school assessments.",
+    description: "Classwork, CBT, timetables and results.",
     signUpHelp: "Create your learner account, then enter your school-issued access code.",
     signInHelp: "Use the username and password issued by your school. Existing learners can still use their linked account.",
     destination: "/learning",
@@ -307,50 +308,62 @@ export function AuthForm({ learnerOnly = false }: { learnerOnly?: boolean }) {
   );
 
   return (
-    <div className="w-full max-w-xl rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-      <div className="ksi-workspace-banner p-4 sm:p-5">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-800">Enter KSI</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-zinc-950">{learnerOnly ? "Learner sign-in" : "Choose your workspace"}</h1>
-        <p className="mt-2 text-sm leading-6 text-zinc-600">
-          {learnerOnly ? "Use the username and password issued by your school." : "Choose your role to get started. Your school controls access to its workspace and assessments."}
+    <div className="ksi-auth-form mx-auto w-full max-w-xl min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-7">
+      {!learnerOnly && roleConfig && (
+        <button type="button" disabled={busy || googleBusy} onClick={() => {
+          setRole(null);
+          setMode("sign_in");
+          setEmail("");
+          setPassword("");
+          setDisplayName("");
+          setError(null);
+          setMessage(null);
+          setPendingConfirmation(null);
+        }} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#0B3268] hover:underline">
+          <FiArrowLeft aria-hidden="true" /> Change role
+        </button>
+      )}
+      <div className="border-b border-slate-200 pb-4">
+        <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Welcome to KSI</p>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#0B3268] sm:text-3xl">{learnerOnly ? "Learner sign-in" : roleConfig ? roleConfig.label : "Choose your workspace"}</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          {learnerOnly ? "Use the username and password issued by your school." : roleConfig ? "Access your school workspace securely." : "Select your role to sign in or get started."}
         </p>
       </div>
 
-      {!learnerOnly && <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      {!learnerOnly && !roleConfig && <div id="ksi-role-choices" className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
         {(["owner", "teacher"] as const).map((entryRole) => {
           const config = ROLE_CONFIG[entryRole];
-          const selected = role === entryRole;
+          const Icon = entryRole === "owner" ? FiGrid : FiBriefcase;
           return (
             <button
               key={entryRole}
               type="button"
               onClick={() => chooseRole(entryRole)}
-              className={`rounded-2xl border p-5 text-left transition ${
-                selected
-                  ? "border-emerald-800 bg-emerald-50 ring-2 ring-emerald-800/10"
-                  : "border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50"
-              }`}
+              className="ksi-role-card flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#0B3268] hover:bg-slate-50 sm:p-4"
             >
-              <span className="text-2xl" aria-hidden="true">{config.icon}</span>
-              <span className="mt-3 block text-base font-bold text-zinc-950">{config.label}</span>
-              <span className="mt-1 block text-xs leading-5 text-zinc-500">{config.description}</span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-[#0B3268]"><Icon aria-hidden="true" className="size-5" /></span>
+              <span className="text-sm font-bold leading-5 text-slate-950 sm:text-base">{config.label}</span>
+              <span className="flex-1 text-xs leading-5 text-slate-600">{config.description}</span>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B3268]">Continue <FiArrowRight aria-hidden="true" /></span>
             </button>
           );
         })}
         {[
-          { href: "/learner-sign-in", icon: ROLE_CONFIG.learner.icon, label: ROLE_CONFIG.learner.label, description: ROLE_CONFIG.learner.description },
-          { href: "/parent", icon: "👪", label: "Parent", description: "View your learner’s school reports." },
-        ].map(({ href, icon, label, description }) => (
-          <Link key={href} href={href} className="rounded-2xl border border-zinc-200 bg-white p-5 text-left transition hover:border-zinc-300 hover:bg-zinc-50">
-            <span className="text-2xl" aria-hidden="true">{icon}</span>
-            <span className="mt-3 block text-base font-bold text-zinc-950">{label}</span>
-            <span className="mt-1 block text-xs leading-5 text-zinc-500">{description}</span>
+          { href: "/learner-sign-in", icon: FiBookOpen, label: ROLE_CONFIG.learner.label, description: ROLE_CONFIG.learner.description },
+          { href: "/parent", icon: FiUsers, label: "Parent", description: "Reports, progress and school updates." },
+        ].map(({ href, icon: Icon, label, description }) => (
+          <Link key={href} href={href} className="ksi-role-card flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#0B3268] hover:bg-slate-50 sm:p-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-800"><Icon aria-hidden="true" className="size-5" /></span>
+            <span className="text-sm font-bold leading-5 text-slate-950 sm:text-base">{label}</span>
+            <span className="flex-1 text-xs leading-5 text-slate-600">{description}</span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B3268]">Continue <FiArrowRight aria-hidden="true" /></span>
           </Link>
         ))}
       </div>}
 
       {roleConfig ? (
-        <div className="mt-7 border-t border-zinc-200 pt-7">
+        <div id="ksi-auth-credentials" className="mt-4">
           <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1 text-sm font-semibold">
             <button
               type="button"
@@ -372,7 +385,7 @@ export function AuthForm({ learnerOnly = false }: { learnerOnly?: boolean }) {
             </button>
           </div>
 
-          <div className="mt-5 rounded-2xl bg-emerald-50 px-4 py-3">
+          <div className="mt-4 rounded-xl bg-slate-50 px-3 py-3">
             <p className="text-sm font-bold text-emerald-950">
               {mode === "sign_in" ? `Sign in as ${roleConfig.label}` : `Create ${roleConfig.label} account`}
             </p>
@@ -385,7 +398,7 @@ export function AuthForm({ learnerOnly = false }: { learnerOnly?: boolean }) {
             type="button"
             onClick={() => void handleGoogleSignIn()}
             disabled={googleBusy || busy}
-            className="mt-5 flex w-full items-center justify-center gap-3 rounded-xl bg-emerald-950 px-4 py-3.5 font-bold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-4 flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-bold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <GoogleMark />
             {googleBusy
@@ -482,7 +495,7 @@ export function AuthForm({ learnerOnly = false }: { learnerOnly?: boolean }) {
             <button
               type="submit"
               disabled={busy || googleBusy}
-              className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 font-bold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-12 w-full rounded-xl bg-[#0B3268] px-4 py-3 font-bold text-white transition hover:bg-[#164b8d] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy
                 ? "Please wait…"
@@ -494,9 +507,7 @@ export function AuthForm({ learnerOnly = false }: { learnerOnly?: boolean }) {
         </div>
       ) : null}
 
-      <p className="mt-6 text-xs leading-5 text-zinc-500">
-        Choosing an entry path never grants authority. Owner access requires KAEC approval. Teacher, Leader and Admin access is granted only through a school-issued, email-bound Staff Access Code.
-      </p>
+      <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-600"><FiShield aria-hidden="true" className="mt-0.5 shrink-0 text-teal-700" /><span>{learnerOnly ? "Your school controls your learner access." : "Choosing an entry path never grants authority. School owners require KAEC approval; staff access is issued by your school."}</span></p>
     </div>
   );
 }
