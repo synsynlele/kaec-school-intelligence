@@ -59,7 +59,7 @@ try{
   if(location.origin!==${JSON.stringify(origin)})return;
   const mode=new URL(location.href).searchParams.get("fixture");
   const parent=location.pathname==="/parent";
-  const active=mode==="active";
+  const active=mode==="active"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo";
   localStorage.removeItem("sb-example-auth-token");
   const id="00000000-0000-4000-8000-000000000001";
   const name="Alex Example Learner With A Long Name";
@@ -80,7 +80,7 @@ try{
    if(url.hostname.endsWith(".supabase.co")){
     const rpc=url.pathname.split("/").pop();
     if(rpc==="get_my_learning_parent_status"){await new Promise(r=>setTimeout(r,750));return json(active?"active":null);}
-    if(rpc==="get_my_learning_portal_identity")return json({schoolName,learnerNames:[name]});
+    if(rpc==="get_my_learning_portal_identity")return json({schoolName,learnerNames:[name],schoolLogoUrl:mode==="no-logo"?null:mode==="invalid-logo"?"https://example.invalid/untrusted-logo.png":mode==="broken-logo"?"data:image/png;base64,AAAA":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII="});
     if(rpc==="get_learning_cbts"){
      let params={};try{params=JSON.parse(init?.body??"{}");}catch{}
      return json([params.target_id?{...cbt,questions:[{id:"q1",prompt:"Which of the following describes a right angle?",type:"objective",marks:1,options:["90 degrees","180 degrees"]}]}:cbt]);
@@ -111,6 +111,17 @@ try{
   assert.equal(m.padding,0,label+" inherited staff sidebar padding");
   if(grid)assert.equal(m.columns,width>=1024?2:1,label+" column count at "+width);
  }
+ async function checkSchoolLogo(assigned){
+  await until(()=>evaluate(`(()=>{const img=document.querySelector(".ksi-portal-school-logo img");return !!img&&img.complete&&img.naturalWidth>0&&img.alt===${JSON.stringify(assigned?"Example International Learning Academy logo":"KSI fallback mark")};})()`),"School logo rendering");
+  assert(await evaluate("!!document.querySelector('.ksi-portal-header > div:first-child img[alt=\\\"KSI product mark\\\"]')"),"KSI masthead must remain");
+  assert(await evaluate("getComputedStyle(document.querySelector('.ksi-portal-shortcut')).cursor==='pointer'"),"Clickable portal shortcut uses hand");
+  assert(await evaluate("getComputedStyle(document.querySelector('.ksi-portal-header button')).cursor==='pointer'"),"Sign-out uses hand");
+  assert(await evaluate("getComputedStyle(document.querySelector('.ksi-portal-hero')).cursor!=='pointer'"),"Static hero is not a clickable card");
+ }
+ async function checkGlobalCursors(){
+  const result=await evaluate(`(()=>{const host=document.createElement("div");host.innerHTML='<a href="#example">Link</a><button>Button</button><button disabled>Disabled</button><div role="button" tabindex="0">Card</div><div data-clickable="true">Custom card</div><div role="button" aria-disabled="true"><span>Disabled card</span></div><input type="text"><input type="checkbox"><label><input type="radio">Choice</label><select><option>Choice</option></select><textarea></textarea><details><summary>Expand</summary></details><div>Static</div>';document.body.append(host);const elements=Array.from(host.children);const values=elements.map(el=>getComputedStyle(el).cursor);values.push(getComputedStyle(host.querySelector('[aria-disabled] span')).cursor,getComputedStyle(host.querySelector('summary')).cursor);host.remove();return values;})()`);
+  assert.deepEqual(result,["pointer","pointer","not-allowed","pointer","pointer","not-allowed","text","pointer","pointer","pointer","text","auto","auto","not-allowed","pointer"]);
+ }
  await size(1440);
  await navigate("/parent?fixture=guest");
  await until(()=>evaluate("document.querySelector('h1')?.textContent==='Parent sign-in'"),"Parent sign-in");
@@ -118,6 +129,8 @@ try{
  await layout(320,"Parent sign-in",false);
  await size(1440);await navigate("/parent?fixture=active");
  await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid') && document.body.textContent.includes('Alex Example Learner')"),"Parent dashboard");
+ await checkSchoolLogo(true);
+ await checkGlobalCursors();
  assert.equal(await evaluate("window.__ksiSawParentLogin"),false,"Active parent must not render sign-in while session checks");
  await until(()=>evaluate("document.body.textContent.includes('Download fee summary receipt')"),"Fee data");
  for(const width of [320,375,768,1024,1440,1920])await layout(width,"Parent dashboard");
@@ -127,11 +140,17 @@ try{
  assert(await evaluate("!!document.querySelector('#school-messages')"));
  await size(1440);await navigate("/learning?fixture=active");
  await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid--learner')"),"Learner dashboard");
+ await checkSchoolLogo(true);
  for(const width of [320,375,768,1024,1440,1920])await layout(width,"Learner dashboard");
  await evaluate("Array.from(document.querySelectorAll('#assessments button')).find(b=>b.textContent.includes('Mathematics practice')).click()");
  await until(()=>evaluate("!!document.querySelector('fieldset input[type=radio]')"),"Learner CBT");
  await layout(1440,"CBT examination",false);
  await layout(320,"CBT examination",false);
+ for(const mode of ["no-logo","invalid-logo","broken-logo"]){
+  await size(1440);await navigate("/parent?fixture="+mode);
+  await until(()=>evaluate("document.body.textContent.includes(\"Alex Example Learner\")"),"Fallback identity");
+  await checkSchoolLogo(false);
+ }
  await size(1440);await navigate("/learner-sign-in?fixture=guest");
  await until(()=>evaluate("!!document.querySelector('.ksi-auth-content')"),"Learner sign-in");
  await layout(1440,"Learner sign-in",false);
