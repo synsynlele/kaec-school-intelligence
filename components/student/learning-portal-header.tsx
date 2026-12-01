@@ -2,12 +2,32 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { FiActivity, FiBookOpen, FiCalendar, FiCheckSquare, FiClipboard, FiCreditCard, FiFileText, FiLogOut, FiMessageSquare, FiTrendingUp } from "react-icons/fi";
 
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
-type PortalIdentity = { schoolName: string; learnerNames: string[] };
+type PortalIdentity = { schoolName: string; schoolLogoUrl: string | null; learnerNames: string[] };
+
+function schoolLogoSource(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const source = value.trim();
+  // Academic Setup normalizes uploaded logos to JPEG data URLs. Accept only
+  // bounded raster image data, not external tracking URLs or active content.
+  return source.length <= 900_000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(source) ? source : null;
+}
+
+function PortalSchoolLogo({ identity }: { identity: PortalIdentity | null }) {
+  const source = identity?.schoolLogoUrl ?? null;
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const assigned = source !== null && failedSource !== source;
+  return (
+    <div className="ksi-portal-school-logo">
+      <Image key={assigned ? source : "fallback"} src={assigned ? source : "/ksi-mark.svg"} alt={assigned ? `${identity?.schoolName ?? "School"} logo` : "KSI fallback mark"} width={80} height={80} unoptimized onError={() => { if (source) setFailedSource(source); }} className="size-full object-contain" />
+    </div>
+  );
+}
 
 const parentLinks = [
   { href: "#published-results", label: "School reports", icon: FiFileText },
@@ -41,6 +61,7 @@ export function LearningPortalHeader({ viewer, onSignOut }: {
       if (typeof data.schoolName !== "string" || !Array.isArray(data.learnerNames)) return;
       setIdentity({
         schoolName: data.schoolName,
+        schoolLogoUrl: schoolLogoSource(data.schoolLogoUrl),
         learnerNames: data.learnerNames.filter((name): name is string => typeof name === "string" && name.trim().length > 0),
       });
     }
@@ -59,7 +80,7 @@ export function LearningPortalHeader({ viewer, onSignOut }: {
       </div>
       <div className="ksi-portal-hero">
         <div className="flex flex-wrap items-start gap-4">
-          <div aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#0B3268] text-xl text-white sm:size-16">{parent ? <FiFileText /> : <FiBookOpen />}</div>
+          <PortalSchoolLogo identity={identity} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-[#0B3268]">{parent ? "Family dashboard" : "My learning"}</p>
             {identity?.schoolName && <p className="mt-1 break-words text-sm font-medium text-slate-600 sm:text-base">{identity.schoolName}</p>}
