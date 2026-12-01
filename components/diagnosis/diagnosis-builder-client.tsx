@@ -308,7 +308,7 @@ export function DiagnosisBuilderClient() {
   if (!data) return <main className="mx-auto max-w-3xl px-5 py-10"><div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{error ?? "Diagnosis workspace unavailable."}</div></main>;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
+    <main className="mx-auto ksi-workspace-width px-4 py-6 sm:px-8 sm:py-10">
       <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
         <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-7">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">Student Diagnosis Intelligence</p>
@@ -375,7 +375,7 @@ export function DiagnosisBuilderClient() {
           <button type="button" disabled={!studentId || !eligibleStudents.some((student) => student.id === studentId) || busy} onClick={() => void generate()} className="mt-6 min-h-12 w-full rounded-xl bg-emerald-950 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40 sm:w-auto">{busy ? "Generating diagnosis…" : "Generate Diagnosis Draft"}</button>
         </section>
 
-        <aside className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
+        <aside className="ksi-surface p-5 sm:p-6">
           <div className="flex items-end justify-between gap-3"><div><p className="text-sm font-semibold text-emerald-800">Saved work</p><h2 className="mt-1 text-xl font-semibold">Diagnoses</h2></div><span className="text-xs text-zinc-400">{data.diagnoses.length}</span></div>
           <p className="mt-2 text-xs leading-5 text-zinc-500">Results open on their own page, keeping this workspace focused on evidence entry.</p>
           <div className="mt-4">
