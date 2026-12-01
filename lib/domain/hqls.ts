@@ -98,3 +98,31 @@ export type HqlsAutomaticFailure =
 export function isHqlsStageKey(value: string): value is HqlsStageKey {
   return HQLS_STAGE_KEYS.includes(value as HqlsStageKey);
 }
+
+
+/** New lessons use six stages. The seven-stage definitions remain the immutable
+ * interpretation of existing saved lessons, historical exports and versions. */
+export const HQLS_CURRENT_STAGES: readonly HqlsStageDefinition[] = [
+  ...HQLS_STAGES.slice(0, 5),
+  {
+    index: 6,
+    key: "integration",
+    title: "Integration",
+    purpose: "Make learning visible through a brief independent demonstration, changed-thinking reflection and real-life application.",
+    nonNegotiable: "Use one short independent check of the taught objective, with the actual question or stimulus supplied and observable evidence of improvement from the first attempt. Do not repeat the whole first task or introduce another group trial. Ask one or two concise reflection questions, connect the skill to identity and give a feasible real-life assignment.",
+  },
+];
+export function hqlsStageDefinitions(count: number): readonly HqlsStageDefinition[] {
+  if (count === 6) return HQLS_CURRENT_STAGES;
+  if (count === 7) return HQLS_STAGES;
+  throw new Error("A complete HQLS lesson must use the six-stage or historical seven-stage sequence.");
+}
+export function isCompleteHqlsStageCount(count: number | undefined): count is 6 | 7 {
+  return count === 6 || count === 7;
+}
+export function hqlsStageDefinition(stageNumber: number, stageKey: HqlsStageKey) {
+  const definitions = stageNumber === 6 && stageKey === "integration" ? HQLS_CURRENT_STAGES : HQLS_STAGES;
+  const definition = definitions[stageNumber - 1];
+  if (!definition || definition.key !== stageKey) throw new Error("Invalid HQLS stage number and key.");
+  return definition;
+}
