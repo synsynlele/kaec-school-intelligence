@@ -38,12 +38,13 @@ The HQLS learning sequence is fixed:
 3. Micro-Illumination
 4. Trial — First Attempt
 5. Full Illumination
-6. Trial — Second Attempt
-7. Integration
+6. Integration — brief independent demonstration, reflection, identity and real-life transfer
+
+New lessons follow this six-stage sequence. Historical seven-stage lessons retain Trial — Second Attempt at Stage 6 and Integration at Stage 7; preserve their original content and numbering.
 
 No full teaching before first meaningful struggle.  
 No struggle without guardrails.  
-No second attempt without illumination.  
+No post-teaching demonstration before illumination.  
 No learning without reflection.
 
 Do not create an "HQLS Lite" pathway that removes constitutional requirements.
