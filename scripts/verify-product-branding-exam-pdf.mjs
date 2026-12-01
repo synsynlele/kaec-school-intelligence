@@ -68,7 +68,7 @@ for (const required of [
   '.update({ logo_url: null })',
   "School document branding",
   "Upload school logo",
-  "New KSI PDFs will use this school branding",
+  "Parent and learner portals and new KSI PDFs will use this school branding",
 ]) {
   assert(
     setup.includes(required),
