@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import {spawn,execFileSync} from "node:child_process";
+import {mkdtemp,readFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+
+const origin="http://127.0.0.1:3417";
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(fn,label,timeout=30000){
+ const end=Date.now()+timeout;
+ let last;
+ while(Date.now()<end){try{const v=await fn();if(v)return v;}catch(e){last=e;}await delay(100);}
+ throw new Error(label+" timed out"+(last?": "+last.message:""));
+}
+function browserPath(){
+ for(const name of ["google-chrome","chromium","chromium-browser"]){
+  try{return execFileSync("which",[name],{encoding:"utf8"}).trim();}catch{}
+ }
+ throw new Error("Chrome/Chromium is required for the responsive portal browser test.");
+}
+const profile=await mkdtemp(join(tmpdir(),"ksi-portal-browser-"));
+const server=spawn("npm",["run","start","--","--hostname","127.0.0.1","--port","3417"],{stdio:"inherit",detached:true});
+let chrome,ws;
+try{
+ await until(async()=>{const r=await fetch(origin+"/parent");return r.ok;},"Next server startup");
+ chrome=spawn(browserPath(),["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--no-default-browser-check","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+ const port=await until(async()=>Number((await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]),"Chrome startup");
+ const tabs=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
+ const tab=tabs.find(t=>t.type==="page");
+ assert(tab?.webSocketDebuggerUrl);
+ ws=new WebSocket(tab.webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
+ let seq=0;
+ const pending=new Map();
+ ws.addEventListener("message",ev=>{
+  const msg=JSON.parse(ev.data);
+  if(msg.id&&pending.has(msg.id)){
+   const {resolve,reject,timer}=pending.get(msg.id);
+   clearTimeout(timer);pending.delete(msg.id);
+   if(msg.error)reject(new Error(JSON.stringify(msg.error)));else resolve(msg.result);
+  }
+ });
+ function call(method,params={}){
+  return new Promise((resolve,reject)=>{
+   const id=++seq;
+   const timer=setTimeout(()=>{pending.delete(id);reject(new Error(method+" timed out"));},15000);
+   pending.set(id,{resolve,reject,timer});
+   ws.send(JSON.stringify({id,method,params}));
+  });
+ }
+ async function evaluate(expression){
+  const result=await call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+  if(result.exceptionDetails)throw new Error(result.exceptionDetails.text);
+  return result.result.value;
+ }
+ await call("Page.enable");await call("Runtime.enable");
+ // Entirely fictional sessions and data. No real school account or remote database is used.
+ await call("Page.addScriptToEvaluateOnNewDocument",{source:`(()=>{
+  if(location.origin!==${JSON.stringify(origin)})return;
+  const mode=new URL(location.href).searchParams.get("fixture");
+  const parent=location.pathname==="/parent";
+  const active=mode==="active";
+  localStorage.removeItem("sb-example-auth-token");
+  const id="00000000-0000-4000-8000-000000000001";
+  const name="Alex Example Learner With A Long Name";
+  const schoolName="Example International Learning Academy";
+  const user={id,aud:"authenticated",role:"authenticated",email:parent?"fixture@parents.ksi.name.ng":"fixture@example.invalid",app_metadata:{provider:"email"},user_metadata:{},created_at:"2026-01-01T00:00:00Z"};
+  if(active){
+   const exp=Math.floor(Date.now()/1000)+3600;
+   const jwt=btoa(JSON.stringify({alg:"HS256",typ:"JWT"}))+"."+btoa(JSON.stringify({sub:id,exp,role:"authenticated",aud:"authenticated"}))+".fixture";
+   localStorage.setItem("sb-example-auth-token",JSON.stringify({access_token:jwt,refresh_token:"fixture",expires_at:exp,expires_in:3600,token_type:"bearer",user}));
+  }
+  window.__ksiSawParentLogin=false;
+  new MutationObserver(()=>{if(document.querySelector("h1")?.textContent==="Parent sign-in")window.__ksiSawParentLogin=true;}).observe(document,{childList:true,subtree:true,characterData:true});
+  const original=window.fetch.bind(window);
+  const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json"}});
+  const cbt={id,title:"Mathematics practice assessment",feedback:null,questions:null,opensAt:null,closesAt:null,availability:"open"};
+  window.fetch=async(input,init)=>{
+   const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.href);
+   if(url.hostname.endsWith(".supabase.co")){
+    const rpc=url.pathname.split("/").pop();
+    if(rpc==="get_my_learning_parent_status"){await new Promise(r=>setTimeout(r,750));return json(active?"active":null);}
+    if(rpc==="get_my_learning_portal_identity")return json({schoolName,learnerNames:[name]});
+    if(rpc==="get_learning_cbts"){
+     let params={};try{params=JSON.parse(init?.body??"{}");}catch{}
+     return json([params.target_id?{...cbt,questions:[{id:"q1",prompt:"Which of the following describes a right angle?",type:"objective",marks:1,options:["90 degrees","180 degrees"]}]}:cbt]);
+    }
+    if(rpc==="user")return json(user);
+    return json([]);
+   }
+   if(url.pathname==="/api/learning/parent-fees")return json({fees:[{id,name,total:8000000,paid:5000000,outstanding:3000000}]});
+   if(url.pathname==="/api/learning/parent-messages")return json({messages:[]});
+   if(url.pathname==="/api/learning/parent-attendance-history")return json({today:"2026-11-27",anchor:"2026-11-27",learners:[{id,name,history:{from:"2026-11-23",to:"2026-11-27",term:{name:"First Term",session:"2026/2027"},fallback:false,days:[{day:"2026-11-27",status:"present"},{day:"2026-11-26",status:"excused"}]}}]});
+   if(url.pathname==="/api/learning/timetable")return json({entries:[{id,kind:"lesson",subject:"Mathematics",weekday:1,start:"08:00",end:"09:30",status:"Published"}]});
+   return original(input,init);
+  };
+ })();`});
+ async function navigate(path){
+  await call("Page.navigate",{url:origin+path});
+  await until(()=>evaluate("document.readyState === 'complete'"),"Document loading");
+ }
+ async function size(width,height=900){
+  await call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+ }
+ async function layout(width,label,grid=true){
+  await size(width);await delay(100);
+  const m=await evaluate(`(()=>{const main=document.querySelector("main");const grid=document.querySelector(".ksi-portal-grid");return {viewport:innerWidth,scroll:document.documentElement.scrollWidth,main:main?.getBoundingClientRect().width,columns:grid?getComputedStyle(grid).gridTemplateColumns.split(" ").length:0,padding:parseFloat(getComputedStyle(document.body).paddingLeft)}})()`);
+  assert.equal(m.viewport,width,label+" viewport");
+  assert(m.scroll<=width+1,label+" horizontal overflow at "+width+": "+JSON.stringify(m));
+  assert(m.main>=width-2,label+" narrow main at "+width+": "+JSON.stringify(m));
+  assert.equal(m.padding,0,label+" inherited staff sidebar padding");
+  if(grid)assert.equal(m.columns,width>=1024?2:1,label+" column count at "+width);
+ }
+ await size(1440);
+ await navigate("/parent?fixture=guest");
+ await until(()=>evaluate("document.querySelector('h1')?.textContent==='Parent sign-in'"),"Parent sign-in");
+ await layout(1440,"Parent sign-in",false);
+ await layout(320,"Parent sign-in",false);
+ await size(1440);await navigate("/parent?fixture=active");
+ await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid') && document.body.textContent.includes('Alex Example Learner')"),"Parent dashboard");
+ assert.equal(await evaluate("window.__ksiSawParentLogin"),false,"Active parent must not render sign-in while session checks");
+ await until(()=>evaluate("document.body.textContent.includes('Download fee summary receipt')"),"Fee data");
+ for(const width of [320,375,768,1024,1440,1920])await layout(width,"Parent dashboard");
+ await evaluate("document.querySelector('a[href=\"#school-fees\"]').click()");
+ assert.equal(await evaluate("location.hash"),"#school-fees");
+ assert(await evaluate("!!document.querySelector('#school-fees')"));
+ assert(await evaluate("!!document.querySelector('#school-messages')"));
+ await size(1440);await navigate("/learning?fixture=active");
+ await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid--learner')"),"Learner dashboard");
+ for(const width of [320,375,768,1024,1440,1920])await layout(width,"Learner dashboard");
+ await evaluate("Array.from(document.querySelectorAll('#assessments button')).find(b=>b.textContent.includes('Mathematics practice')).click()");
+ await until(()=>evaluate("!!document.querySelector('fieldset input[type=radio]')"),"Learner CBT");
+ await layout(1440,"CBT examination",false);
+ await layout(320,"CBT examination",false);
+ await size(1440);await navigate("/learner-sign-in?fixture=guest");
+ await until(()=>evaluate("!!document.querySelector('.ksi-auth-content')"),"Learner sign-in");
+ await layout(1440,"Learner sign-in",false);
+ await layout(320,"Learner sign-in",false);
+ console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts.");
+}finally{
+ ws?.close();chrome?.kill("SIGTERM");
+ try{process.kill(-server.pid,"SIGTERM");}catch{}
+ await delay(300);await rm(profile,{recursive:true,force:true}).catch(()=>{});
+}
