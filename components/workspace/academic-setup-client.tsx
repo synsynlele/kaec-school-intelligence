@@ -357,7 +357,7 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
         .update({ logo_url: logoUrl })
         .eq("id", context.workspace.id);
       if (updateError) throw updateError;
-      setSuccess("School logo saved. New KSI PDFs will use this school branding.");
+      setSuccess("School logo saved. Parent and learner portals and new KSI PDFs will use this school branding.");
       await refresh();
       window.dispatchEvent(new Event("ksi-workspace-change"));
     } catch (caught) {
@@ -378,7 +378,7 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
         .update({ logo_url: null })
         .eq("id", context.workspace.id);
       if (updateError) throw updateError;
-      setSuccess("School logo removed. KSI will be used as the PDF fallback brand.");
+      setSuccess("School logo removed. KSI will be used as the fallback brand.");
       await refresh();
       window.dispatchEvent(new Event("ksi-workspace-change"));
     } catch (caught) {
@@ -877,8 +877,8 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
                   {context.workspace.name}
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
-                  This school logo becomes the primary identity on Exam, HQLS, Diagnosis and Intervention PDFs.
-                  If no logo is uploaded, KSI is used as the fallback with a small “by KAEC-NG” endorsement.
+                  This school logo appears beside learner names in the parent and learner portals, and on Exam, HQLS, Diagnosis and Intervention PDFs.
+                  If no logo is uploaded, KSI is used as the fallback mark.
                 </p>
               </div>
             </div>
