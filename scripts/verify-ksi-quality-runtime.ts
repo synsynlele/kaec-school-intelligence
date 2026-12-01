@@ -374,6 +374,7 @@ async function verifyQuality() {
   const dir = mkdtempSync(join(tmpdir(), "ksi-export-"));
   const outputs = {
     lesson: createHqlsLessonPdf({ ...branding, title: lesson.title, subject: "English", classLevel: "JSS1", ageRange: "10–12", durationMinutes: 90, topic: "Vowels", objective: lesson.lessonIntent, fidelityScore: 100, sources: [], stages, contentAdvice: advisoryResult }),
+    integration: createHqlsLessonPdf({ ...branding, title: lesson.title, subject: "English", classLevel: "JSS1", ageRange: "10–12", durationMinutes: 90, topic: "Vowels", objective: lesson.lessonIntent, fidelityScore: 100, sources: [], stages: [...stages.slice(0,5), {...stages[6], stageNumber: 6, experience: `Independently demonstrate: ${notation}`, reflectionPrompt: 'Reflect on what changed.', transferTask: 'Practise independently at home.'}] }),
     exam: createAssessmentPdf({ ...branding, subject: "English", classLevel: "JSS1", topic: "Vowels", objective: "Read", durationMinutes: 90, assessment }, "exam"),
     marking: createAssessmentPdf({ ...branding, subject: "English", classLevel: "JSS1", topic: "Vowels", objective: "Read", durationMinutes: 90, assessment }, "marking"),
     diagnosis: createDiagnosisPdf({ ...branding, studentName: "Learner é", className: "JSS1", academicSession: "2026/2027", term: "First", diagnosisMode: "teacher", assessmentTitle: "Evidence", diagnosis, reviewedAt: "2026-10-07", finalisedAt: "2026-10-07" }),
@@ -395,7 +396,9 @@ async function verifyQuality() {
     const text = execFileSync("pdftotext", [path, "-"], { encoding: "utf8" });
     for (const symbol of notation.split(" ")) assert(text.includes(symbol), `${name} lost ${symbol}`);
     if (name === "diagnosis") assert(text.includes("END_OF_GROWTH_DIRECTION"));
-    if (name === "lesson") { assert(text.includes("END_OF_TEACHING_NOTE")); assert(text.includes("Suggested:")); assert(!text.includes("100/100")); }
+    if (name === "lesson" || name === "integration") { assert(text.includes("END_OF_TEACHING_NOTE")); assert(text.includes("Suggested:")); assert(!text.includes("100/100")); }
+    if (name === "integration") { assert(text.includes("STAGE 6 - Integration")); assert(text.includes("Independent demonstration")); assert(text.includes("Reflect on what changed.")); assert(text.includes("Practise independently at home.")); assert(!text.includes("STAGE 7")); assert(!text.includes("Second Attempt")); }
+    if (name === "lesson") assert(text.includes("STAGE 7 - Integration"));
   }
   assert.throws(() => createHqlsLessonPdf({ ...branding, title: "Unsupported", subject: "English", classLevel: "JSS1", ageRange: "10", durationMinutes: 90, topic: "Test", objective: "Test", fidelityScore: null, sources: [], stages: stages.map((s) => ({ ...s, experience: "unsupported \u{10ffff}" })) }), /no content was removed/);
   console.log(`KSI runtime checks passed: timing, objective, grounded review findings and five Unicode PDF exports. Visual fixtures: ${dir}`);

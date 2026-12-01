@@ -10,13 +10,16 @@ import {
 } from "@/lib/ai/openai";
 import { completeAiRun, startAiRun } from "@/lib/data/ai-runs";
 import { appendArtifactVersion } from "@/lib/data/artifact-version";
+import { isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 import { createLesson } from "@/lib/data/lessons";
 import { getSupabasePublicEnv } from "@/lib/env";
 import {
   HQLS_ENGINE_VERSION,
-  HQLS_LESSON_JSON_SCHEMA,
+  HQLS_INTEGRATION_LESSON_JSON_SCHEMA,
+  HQLS_INTEGRATION_STAGE_JSON_SCHEMA,
+  HQLS_INTEGRATION_PROMPT_VERSION,
+  HQLS_INTEGRATION_ENGINE_VERSION,
   HQLS_PROMPT_VERSION,
-  HQLS_SINGLE_PASS_PROMPT_VERSION,
   HQLS_STAGE_JSON_SCHEMA,
   buildHqlsGenerationPrompt,
   buildHqlsGenerationSystemInstruction,
@@ -508,7 +511,7 @@ async function persistFidelityCheck(args: {
       target_score: args.validation.score,
       target_violations: toJson(args.validation.violations),
       target_evidence: toJson(args.validation.evidence),
-      target_engine_version: HQLS_ENGINE_VERSION,
+      target_engine_version: args.validation.stageValidation.trial_second ? HQLS_ENGINE_VERSION : HQLS_INTEGRATION_ENGINE_VERSION,
     },
   );
   if (error) throw error;
@@ -569,7 +572,7 @@ async function fetchLessonWithStages(
   ]);
   if (lessonError) throw lessonError;
   if (stagesError) throw stagesError;
-  if (!lesson || !stages || stages.length !== 7) {
+  if (!lesson || !stages || !isCompleteHqlsStageCount(stages.length)) {
     throw new Error("The saved HQLS lesson is incomplete.");
   }
   return {
@@ -582,13 +585,7 @@ function lessonFromRows(
   lesson: LessonRow,
   stages: LessonStageRow[],
 ): GeneratedHqlsLesson {
-  return {
-    title: lesson.title,
-    lessonIntent: lesson.objective,
-    stages: stages.map((stage, index) =>
-      parseHqlsStageContent(stage.content, index + 1),
-    ),
-  };
+  return parseGeneratedHqlsLesson({ title: lesson.title, lessonIntent: lesson.objective, stages: stages.map(stage => stage.content) });
 }
 
 async function saveLessonValidation(args: {
@@ -604,8 +601,8 @@ async function saveLessonValidation(args: {
       status: hqlsAdviceStatus(sourceContext),
       source_context: toJson(sourceContext),
       validation_summary: toJson(args.validation),
-      engine_version: HQLS_ENGINE_VERSION,
-      prompt_version: args.lesson.prompt_version ?? HQLS_PROMPT_VERSION,
+      engine_version: args.validation.stageValidation.trial_second ? HQLS_ENGINE_VERSION : HQLS_INTEGRATION_ENGINE_VERSION,
+      prompt_version: args.lesson.prompt_version ?? (args.validation.stageValidation.trial_second ? HQLS_PROMPT_VERSION : HQLS_INTEGRATION_PROMPT_VERSION),
     })
     .eq("id", args.lesson.id)
     .select("id,status,validation_summary")
@@ -657,14 +654,14 @@ async function handleGenerate(
     ]);
     const model = configuredOpenAIModel();
     const singlePass = process.env.KSI_HQLS_SINGLE_PASS === "true";
-    const promptVersion = singlePass ? HQLS_SINGLE_PASS_PROMPT_VERSION : HQLS_PROMPT_VERSION;
+    const promptVersion = singlePass ? `${HQLS_INTEGRATION_PROMPT_VERSION}_single_pass` : HQLS_INTEGRATION_PROMPT_VERSION;
     const generationStartedAt = Date.now();
 
     runId = await startAiRun(supabase, {
       workspaceId: input.workspaceId,
       userId,
       engine: "hqls_lesson",
-      engineVersion: HQLS_ENGINE_VERSION,
+      engineVersion: HQLS_INTEGRATION_ENGINE_VERSION,
       promptVersion: promptVersion,
       provider: "openai",
       model,
@@ -681,12 +678,12 @@ async function handleGenerate(
     });
 
     const generated = await generateOpenAIJson<unknown>({
-      systemInstruction: buildHqlsGenerationSystemInstruction(),
+      systemInstruction: buildHqlsGenerationSystemInstruction(6),
       parts: [
-        { text: buildHqlsGenerationPrompt(input, resources.labels, singlePass) },
+        { text: buildHqlsGenerationPrompt(input, resources.labels, singlePass, 6) },
         ...resources.parts,
       ],
-      responseSchema: HQLS_LESSON_JSON_SCHEMA,
+      responseSchema: HQLS_INTEGRATION_LESSON_JSON_SCHEMA,
       schemaName: "ksi_hqls_lesson",
       model,
       promptCacheKey: `ksi-hqls-${promptVersion}`,
@@ -695,7 +692,7 @@ async function handleGenerate(
       maxOutputTokens: HQLS_MAX_OUTPUT_TOKENS,
     });
 
-    let lesson = keepOneAwakeningQuestion(parseGeneratedHqlsLesson(generated.data));
+    let lesson = keepOneAwakeningQuestion(parseGeneratedHqlsLesson(generated.data, 6));
     let validation = validateHqlsLesson(lesson, input.topic, true);
     let repairMode: "none" | "single_stage" | "parallel_stages" | "full_lesson" = "none";
     let repairDurationMs = 0;
@@ -720,7 +717,7 @@ async function handleGenerate(
             lesson,
             targetStage,
             action: "improve",
-            lessonContext: lessonContextSummary(input),
+            lessonContext: lessonContextSummary({ ...input, stageCount: 6 }),
             compactContext,
           })}
 
@@ -733,9 +730,9 @@ ${(
             .map((item) => `- ${item}`)
             .join("\n")}`;
           const repaired = await generateOpenAIJson<unknown>({
-            systemInstruction: buildHqlsGenerationSystemInstruction(),
+            systemInstruction: buildHqlsGenerationSystemInstruction(6),
             parts: [{ text: repairPrompt }, ...resources.parts],
-            responseSchema: HQLS_STAGE_JSON_SCHEMA,
+            responseSchema: HQLS_INTEGRATION_STAGE_JSON_SCHEMA,
             schemaName: "ksi_hqls_stage_repair",
             model,
             promptCacheKey: `ksi-hqls-${promptVersion}-stage-repair${compactContext ? "-compact-v1" : ""}`,
@@ -743,7 +740,9 @@ ${(
             textVerbosity: "low",
             maxOutputTokens: HQLS_STAGE_REPAIR_MAX_OUTPUT_TOKENS,
           });
-          return parseHqlsStageContent(repaired.data, targetStage.stageNumber);
+          const replacement = parseHqlsStageContent(repaired.data, targetStage.stageNumber);
+          if (replacement.stageKey !== targetStage.stageKey) throw new Error("Regenerated stage must retain its original key.");
+          return replacement;
         }));
         repairDurationMs = Date.now() - repairStartedAt;
         lesson = keepOneAwakeningQuestion({
@@ -756,12 +755,12 @@ ${(
       } else {
         repairMode = "full_lesson";
         const repaired = await generateOpenAIJson<unknown>({
-          systemInstruction: buildHqlsGenerationSystemInstruction(),
+          systemInstruction: buildHqlsGenerationSystemInstruction(6),
           parts: [
             { text: buildHqlsRepairPrompt(input, lesson, validation) },
             ...resources.parts,
           ],
-          responseSchema: HQLS_LESSON_JSON_SCHEMA,
+          responseSchema: HQLS_INTEGRATION_LESSON_JSON_SCHEMA,
           schemaName: "ksi_hqls_lesson_repair",
           model,
           promptCacheKey: `ksi-hqls-${promptVersion}-repair`,
@@ -770,7 +769,7 @@ ${(
           maxOutputTokens: HQLS_MAX_OUTPUT_TOKENS,
         });
         repairDurationMs = repaired.durationMs;
-        lesson = keepOneAwakeningQuestion(parseGeneratedHqlsLesson(repaired.data));
+        lesson = keepOneAwakeningQuestion(parseGeneratedHqlsLesson(repaired.data, 6));
         validation = validateHqlsLesson(lesson, input.topic, true);
       }
     }
@@ -778,12 +777,12 @@ ${(
     if (!validation.passed && repairMode !== "full_lesson" && !singlePass) {
       repairMode = "full_lesson";
       const repaired = await generateOpenAIJson<unknown>({
-        systemInstruction: buildHqlsGenerationSystemInstruction(),
+        systemInstruction: buildHqlsGenerationSystemInstruction(6),
         parts: [
           { text: buildHqlsRepairPrompt(input, lesson, validation) },
           ...resources.parts,
         ],
-        responseSchema: HQLS_LESSON_JSON_SCHEMA,
+        responseSchema: HQLS_INTEGRATION_LESSON_JSON_SCHEMA,
         schemaName: "ksi_hqls_lesson_repair",
         model,
         promptCacheKey: `ksi-hqls-${promptVersion}-repair`,
@@ -792,7 +791,7 @@ ${(
         maxOutputTokens: HQLS_MAX_OUTPUT_TOKENS,
       });
       repairDurationMs += repaired.durationMs;
-      lesson = keepOneAwakeningQuestion(parseGeneratedHqlsLesson(repaired.data));
+      lesson = keepOneAwakeningQuestion(parseGeneratedHqlsLesson(repaired.data, 6));
       validation = validateHqlsLesson(lesson, input.topic, true);
     }
 
@@ -809,7 +808,7 @@ ${(
       console.warn(
         "KSI_HQLS_FIDELITY_FAILED",
         JSON.stringify({
-          engineVersion: HQLS_ENGINE_VERSION,
+          engineVersion: HQLS_INTEGRATION_ENGINE_VERSION,
           promptVersion: promptVersion,
           repairMode,
           violations: validation.violations.map((item) => ({
@@ -838,7 +837,7 @@ ${(
     const reviewStartedAt = Date.now();
     const qualityReview = singlePass
       ? legacyHqlsAdvice()
-      : await reviewGeneratedContent(lesson, lessonContextSummary(input), resources.parts);
+      : await reviewGeneratedContent(lesson, lessonContextSummary({ ...input, stageCount: 6 }), resources.parts);
     const reviewDurationMs = Date.now() - reviewStartedAt;
     const reviewCalls = qualityReview.attempts;
     const contentRepairMode = "none";
@@ -852,7 +851,7 @@ ${(
       durationMinutes: input.durationMinutes,
       classId: input.classId ?? null,
       subjectId: input.subjectId ?? null,
-      engineVersion: HQLS_ENGINE_VERSION,
+      engineVersion: HQLS_INTEGRATION_ENGINE_VERSION,
       promptVersion: promptVersion,
       sourceContext: replaceHqlsAdvice(resources.sourceContext, qualityReview),
       stages: toLessonStageInputs(lesson, validation),
@@ -942,18 +941,11 @@ async function handleSaveEdits(
   body: SaveEditsBody,
 ) {
   const lessonId = requireString(body.lessonId, "Lesson id");
-  if (!Array.isArray(body.stages) || body.stages.length !== 7) {
-    throw new Error("All seven HQLS stages are required when saving edits.");
-  }
-
   const current = await fetchLessonWithStages(supabase, lessonId);
-  const editedLesson: GeneratedHqlsLesson = {
-    title: current.lesson.title,
-    lessonIntent: current.lesson.objective,
-    stages: body.stages.map((stage, index) =>
-      parseHqlsStageContent(stage, index + 1),
-    ),
-  };
+  if (!Array.isArray(body.stages) || body.stages.length !== current.stages.length) {
+    throw new Error("Save every stage of the existing HQLS lesson; its format cannot be changed by editing.");
+  }
+  const editedLesson = parseGeneratedHqlsLesson({ title: current.lesson.title, lessonIntent: current.lesson.objective, stages: body.stages });
   const validation = validateHqlsLesson(editedLesson, current.lesson.topic);
 
   // Save Draft never implies approval; only the teacher can confirm validation.
@@ -997,8 +989,8 @@ async function handleSaveEdits(
     artifactId: lessonId,
     snapshot: { lesson: refreshed.lesson, stages: refreshed.stages },
     origin: "manual_edit",
-    engineVersion: HQLS_ENGINE_VERSION,
-    promptVersion: HQLS_PROMPT_VERSION,
+    engineVersion: current.stages.length === 6 ? HQLS_INTEGRATION_ENGINE_VERSION : HQLS_ENGINE_VERSION,
+    promptVersion: current.lesson.prompt_version ?? (current.stages.length === 6 ? HQLS_INTEGRATION_PROMPT_VERSION : HQLS_PROMPT_VERSION),
   });
 
   return json({
@@ -1103,7 +1095,9 @@ async function handleRegenerateStage(
     const names = await resolveSavedLessonNames(supabase, current.lesson);
     const resources = await loadLinkedResourceContext(supabase, current.lesson);
     const currentLesson = lessonFromRows(current.lesson, current.stages);
+    const stageCount = currentLesson.stages.length === 6 ? 6 : 7;
     const targetStage = currentLesson.stages[stageNumber - 1];
+    if (!targetStage) throw new Error("Select a valid stage of this saved lesson.");
     const context = lessonContextSummary({
       subject: names.subject,
       classLevel: names.classLevel,
@@ -1111,14 +1105,15 @@ async function handleRegenerateStage(
       objective: current.lesson.objective,
       ageRange: current.lesson.age_range,
       durationMinutes: current.lesson.duration_minutes,
+      stageCount,
     });
 
     runId = await startAiRun(supabase, {
       workspaceId: current.lesson.workspace_id,
       userId,
       engine: "hqls_stage_regeneration",
-      engineVersion: HQLS_ENGINE_VERSION,
-      promptVersion: HQLS_PROMPT_VERSION,
+      engineVersion: stageCount === 6 ? HQLS_INTEGRATION_ENGINE_VERSION : HQLS_ENGINE_VERSION,
+      promptVersion: stageCount === 6 ? HQLS_INTEGRATION_PROMPT_VERSION : HQLS_PROMPT_VERSION,
       provider: "openai",
       model: configuredOpenAIModel(),
       artifactType: "lesson",
@@ -1132,7 +1127,7 @@ async function handleRegenerateStage(
     });
 
     const first = await generateOpenAIJson<unknown>({
-      systemInstruction: buildHqlsGenerationSystemInstruction(),
+      systemInstruction: buildHqlsGenerationSystemInstruction(stageCount),
       parts: [
         {
           text: buildStageRegenerationPrompt({
@@ -1144,12 +1139,13 @@ async function handleRegenerateStage(
         },
         ...resources.parts,
       ],
-      responseSchema: HQLS_STAGE_JSON_SCHEMA,
+      responseSchema: stageCount === 6 ? HQLS_INTEGRATION_STAGE_JSON_SCHEMA : HQLS_STAGE_JSON_SCHEMA,
       schemaName: "ksi_hqls_stage",
       maxOutputTokens: 6000,
     });
 
     let replacement = parseHqlsStageContent(first.data, stageNumber);
+    if (replacement.stageKey !== targetStage.stageKey) throw new Error("Regenerated stage must retain its original key.");
     let candidate: GeneratedHqlsLesson = {
       ...currentLesson,
       stages: currentLesson.stages.map((stage) =>
@@ -1171,13 +1167,14 @@ async function handleRegenerateStage(
         .map((item) => `- ${item.code}: ${item.message}`)
         .join("\n")}`;
       const repaired = await generateOpenAIJson<unknown>({
-        systemInstruction: buildHqlsGenerationSystemInstruction(),
+        systemInstruction: buildHqlsGenerationSystemInstruction(stageCount),
         parts: [{ text: repairPrompt }, ...resources.parts],
-        responseSchema: HQLS_STAGE_JSON_SCHEMA,
+        responseSchema: stageCount === 6 ? HQLS_INTEGRATION_STAGE_JSON_SCHEMA : HQLS_STAGE_JSON_SCHEMA,
         schemaName: "ksi_hqls_stage_repair",
         maxOutputTokens: 6000,
       });
       replacement = parseHqlsStageContent(repaired.data, stageNumber);
+      if (replacement.stageKey !== targetStage.stageKey) throw new Error("Regenerated stage must retain its original key.");
       candidate = {
         ...currentLesson,
         stages: currentLesson.stages.map((stage) =>
@@ -1241,8 +1238,8 @@ async function handleRegenerateStage(
       artifactId: lessonId,
       snapshot: { lesson: refreshed.lesson, stages: refreshed.stages },
       origin: "regeneration",
-      engineVersion: HQLS_ENGINE_VERSION,
-      promptVersion: HQLS_PROMPT_VERSION,
+      engineVersion: stageCount === 6 ? HQLS_INTEGRATION_ENGINE_VERSION : HQLS_ENGINE_VERSION,
+      promptVersion: stageCount === 6 ? HQLS_INTEGRATION_PROMPT_VERSION : HQLS_PROMPT_VERSION,
     });
     await attachAiRunArtifact(supabase, runId, lessonId);
     await completeAiRun(supabase, runId, "succeeded");

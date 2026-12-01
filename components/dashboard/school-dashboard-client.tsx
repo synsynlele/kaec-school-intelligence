@@ -202,7 +202,7 @@ export function SchoolDashboardClient() {
 
   const teacherCards: WorkspaceCard[] = [
     { href: "/teacher/resources", eyebrow: "Start from curriculum", title: "Academic Resources", description: "Move from Class → Subject → Term → Week → Topic, then carry the teaching context directly into HQLS.", emphasis: "primary" },
-    { href: "/hqls", eyebrow: "Plan the lesson", title: "HQLS Lesson Intelligence", description: "Generate, improve, save and download a complete seven-stage lesson with Full Illumination in normal lesson-teaching mode." },
+    { href: "/hqls", eyebrow: "Plan the lesson", title: "HQLS Lesson Intelligence", description: "Generate, improve, save and download a complete six-stage lesson with Full Illumination in normal lesson-teaching mode." },
     { href: "/assessment", eyebrow: "Check learning", title: "Assessment Intelligence", description: "Create validated assignments, quizzes, tests, examinations and projects grounded in lesson objectives." },
     { href: "/diagnosis", eyebrow: "Understand evidence", title: "Diagnosis & Intervention", description: "Turn evidence into a reviewed diagnosis, then follow the learner through a confirmed intervention plan.", emphasis: "blue" },
   ];

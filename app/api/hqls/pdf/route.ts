@@ -2,6 +2,7 @@ import { readHqlsAdvice } from "@/lib/hqls/advisory-review";
 import { createClient } from "@supabase/supabase-js";
 
 import { getSupabasePublicEnv } from "@/lib/env";
+import { isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 import { parseHqlsStageContent } from "@/lib/hqls/engine";
 import { createHqlsLessonPdf, safePdfFilename } from "@/lib/pdf/hqls-lesson-pdf";
 import { pdfSafeValue } from "@/lib/pdf/layout-safety";
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
     if (lessonResult.error || !lessonResult.data) {
       return responseError("That saved lesson is not available in this workspace.", 404);
     }
-    if (stageResult.error || !stageResult.data || stageResult.data.length !== 7) {
+    if (stageResult.error || !stageResult.data || !isCompleteHqlsStageCount(stageResult.data.length)) {
       return responseError("This lesson is incomplete and cannot be exported yet.", 409);
     }
     if (fidelityResult.error) throw fidelityResult.error;

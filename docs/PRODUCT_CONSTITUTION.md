@@ -47,21 +47,20 @@ A feature is not admitted merely because KAEC owns the idea. It must materially 
 
 ## 4. HQLS lesson law
 
-KSI adopts the seven-stage HQLS learning sequence as authoritative:
+**Amendment — 1 December 2026:** New KSI lessons adopt the six-stage HQLS learning sequence. Historical seven-stage lessons remain valid, editable and exportable in their original form.
 
 1. **Awakening** — curiosity, meaning and identity. No definitions, notes or full teaching.
 2. **Exploration** — crude thinking, assumptions and learner voice. Wrong/incomplete thinking may surface without premature correction.
 3. **Micro-Illumination** — minimal clarity and guardrails. Enough to prevent hopelessness, not enough to remove struggle.
 4. **Trial — First Attempt** — productive struggle and gap exposure. The teacher does not rescue.
 5. **Full Illumination** — targeted, concise teaching connected directly to the first attempt and revealed misconceptions.
-6. **Trial — Second Attempt** — re-application with improved reasoning and returned learner ownership.
-7. **Integration** — reflection, identity and transfer beyond the immediate lesson.
+6. **Integration** — a brief independent demonstration of understanding, reflection on changed thinking, identity and feasible real-life transfer. The independent demonstration takes the place of the separate Second Trial; it is not another extended group activity.
 
 Non-negotiables:
 
 - No full teaching before first meaningful struggle.
 - No struggle without guardrails.
-- No second attempt without illumination.
+- No post-teaching independent demonstration before Full Illumination.
 - No learning without reflection.
 - Student thinking must be visible.
 - Teacher restraint must protect learner cognitive ownership.
@@ -158,13 +157,13 @@ Data may be used to refine practice, adjust training, strengthen systems and cha
 No feature is complete merely because the UI renders or an AI model returns text.
 
 ### HQLS gate
-- all seven stages in order
+- all six stages in order for new lessons; preserve the historical seven-stage sequence for existing lessons
 - struggle before full explanation
 - meaningful learner voice in Exploration
 - minimal Micro-Illumination
 - genuine first struggle without rescue
 - Full Illumination responds to revealed gaps
-- genuine second attempt
+- genuine independent demonstration within Integration
 - reflection present
 - teacher remains Guide
 

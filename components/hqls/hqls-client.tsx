@@ -10,7 +10,7 @@ import { isTemporaryClassLabel } from "@/lib/domain/academic-context";
 import { readHqlsAdvice } from "@/lib/hqls/advisory-review";
 import { ContentAdviceSummary, StageContentAdvice } from "./content-advice";
 import { hqlsTimingLabel, hqlsPacingNotes } from "@/lib/hqls/timing";
-import { HQLS_STAGES } from "@/lib/domain/hqls";
+import { hqlsStageDefinition, isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 import {
   parseHqlsStageContent,
   type HqlsStageAction,
@@ -131,7 +131,7 @@ function joinLines(value: string[]) {
   return value.join("\n");
 }
 
-function stageEditorLabels(stageNumber: number) {
+function stageEditorLabels(stageNumber: number, integrated = false) {
   switch (stageNumber) {
     case 1:
       return {
@@ -177,9 +177,9 @@ function stageEditorLabels(stageNumber: number) {
       };
     case 7:
       return {
-        experience: "Identity connection",
+        experience: integrated ? "Independent demonstration — actual question and identity connection" : "Identity connection",
         prompts: "Teacher asks",
-        learners: "Expected student response",
+        learners: integrated ? "What each learner independently demonstrates" : "Expected student response",
         evidence: "What the teacher should notice",
       };
     default:
@@ -536,7 +536,7 @@ const refreshLessons = useCallback(async () => {
       if (
         !lessonResult.data ||
         !stageResult.data ||
-        stageResult.data.length !== 7
+        !isCompleteHqlsStageCount(stageResult.data.length)
       ) {
         throw new Error("This HQLS lesson is incomplete and cannot be opened.");
       }
@@ -707,7 +707,7 @@ const refreshLessons = useCallback(async () => {
   }
 
   async function saveEdits(markReviewed = false) {
-    if (!selectedLesson || editorStages.length !== 7) return;
+    if (!selectedLesson || !isCompleteHqlsStageCount(editorStages.length)) return;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -737,7 +737,7 @@ const refreshLessons = useCallback(async () => {
   function manuallyValidateLesson() {
     if (!selectedLesson || saving) return;
     const confirmed = window.confirm(
-      "Teacher validation is your decision. Have you personally checked all seven stages, the examples, activities, answers and any feedback? Select OK to save and validate this lesson. Automated suggestions are advisory and will not validate it for you.",
+      "Teacher validation is your decision. Have you personally checked all stages, the examples, activities, answers and any feedback? Select OK to save and validate this lesson. Automated suggestions are advisory and will not validate it for you.",
     );
     if (confirmed) void saveEdits(true);
   }
@@ -1144,7 +1144,7 @@ const refreshLessons = useCallback(async () => {
           </aside>
         </section> : null}
 
-        {selectedLesson && editorStages.length === 7 ? (
+        {selectedLesson && isCompleteHqlsStageCount(editorStages.length) ? (
           <section id="hqls-selected-lesson" className={`${editorOnly ? "" : "mt-8"} scroll-mt-6`}>
             <div className="flex flex-col gap-4 rounded-3xl border border-zinc-200 bg-white p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
               <div className="max-w-3xl">
@@ -1207,8 +1207,8 @@ const refreshLessons = useCallback(async () => {
 
             <div className="mt-5 space-y-5">
               {editorStages.map((stage) => {
-                const definition = HQLS_STAGES[stage.stageNumber - 1];
-                const labels = stageEditorLabels(stage.stageNumber);
+                const definition = hqlsStageDefinition(stage.stageNumber, stage.stageKey);
+                const labels = stageEditorLabels(stage.stageNumber === 6 && stage.stageKey === "integration" ? 7 : stage.stageNumber, stage.stageNumber === 6 && stage.stageKey === "integration");
                 return (
                   <article
                     key={stage.stageKey}
@@ -1223,7 +1223,7 @@ const refreshLessons = useCallback(async () => {
                         <h3 className="mt-1 text-2xl font-semibold tracking-tight">
                           {definition.title}
                         </h3>
-                        <p className="mt-2 text-sm font-medium text-emerald-800">{hqlsTimingLabel(selectedLesson.duration_minutes, stage.stageNumber)}</p>
+                        <p className="mt-2 text-sm font-medium text-emerald-800">{hqlsTimingLabel(selectedLesson.duration_minutes, stage.stageNumber, editorStages.length === 6 ? 6 : 7)}</p>
                         <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-500">
                           {definition.purpose} {definition.nonNegotiable}
                         </p>
@@ -1363,8 +1363,9 @@ const refreshLessons = useCallback(async () => {
                           />
                         </>
                       ) : null}
-                      {stage.stageNumber === 7 ? (
+                      {stage.stageKey === "integration" ? (
                         <>
+                          {stage.stageNumber === 6 && <TextArea label="How the demonstration shows improvement since the first attempt" value={stage.respondsToFirstAttempt} onChange={value => updateStage(stage.stageNumber, "respondsToFirstAttempt", value)} rows={3} />}
                           <TextArea
                             label="Reflection prompts — how thinking changed"
                             value={stage.reflectionPrompt}
@@ -1397,7 +1398,7 @@ const refreshLessons = useCallback(async () => {
               })}
             </div>
             <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
-              <p className="mb-3 text-sm text-zinc-600">Teacher validation is manual. Review all seven stages and any suggestions before approving.</p>
+              <p className="mb-3 text-sm text-zinc-600">Teacher validation is manual. Review all stages and any suggestions before approving.</p>
               {lessonActionButtons("bottom")}
             </div>
           </section>

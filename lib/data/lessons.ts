@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { appendArtifactVersion } from "@/lib/data/artifact-version";
-import { HQLS_STAGES, type HqlsStageKey } from "@/lib/domain/hqls";
+import { hqlsStageDefinitions, type HqlsStageKey } from "@/lib/domain/hqls";
 
 export type LessonStageInput = {
   index: 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -26,11 +26,9 @@ export type CreateLessonInput = {
 };
 
 export function assertCompleteHqlsStages(stages: LessonStageInput[]) {
-  if (stages.length !== HQLS_STAGES.length) {
-    throw new Error("A complete generated HQLS lesson must contain all seven stages.");
-  }
+  const definitions = hqlsStageDefinitions(stages.length);
 
-  HQLS_STAGES.forEach((definition, position) => {
+  definitions.forEach((definition, position) => {
     const stage = stages[position];
     if (stage.index !== definition.index || stage.key !== definition.key) {
       throw new Error(
@@ -47,7 +45,7 @@ export async function createLesson(
   if (input.stages) assertCompleteHqlsStages(input.stages);
 
   const { data: lessonId, error: createError } = await supabase.rpc(
-    "create_hqls_lesson_draft",
+    input.stages?.length === 6 ? "create_hqls_lesson_draft_v2" : "create_hqls_lesson_draft",
     {
       target_workspace_id: input.workspaceId,
       target_title: input.title,
@@ -109,6 +107,7 @@ export async function createLesson(
 
     if (lessonError) throw lessonError;
     if (stagesError) throw stagesError;
+    if (input.stages && stages?.length !== input.stages.length) throw new Error("HQLS persistence returned an incomplete stage sequence.");
 
     await appendArtifactVersion(supabase, {
       workspaceId: input.workspaceId,

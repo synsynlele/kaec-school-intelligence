@@ -1,10 +1,13 @@
 /** Suggested pacing, not a claim about classroom time actually spent. */
 const WEIGHTS = [5, 10, 3, 20, 27, 17, 8] as const;
-export function hqlsStageTimings(durationMinutes: number | null | undefined) {
-  if (!durationMinutes || !Number.isFinite(durationMinutes) || durationMinutes < 7) return null;
+const INTEGRATION_WEIGHTS = [5, 8, 4, 13, 45, 15] as const;
+export function hqlsStageTimings(durationMinutes: number | null | undefined, stageCount: 6 | 7 = 7) {
+  if (!durationMinutes || !Number.isFinite(durationMinutes) || durationMinutes < stageCount) return null;
   const total = Math.round(durationMinutes);
-  const remaining = total - 7;
-  const raw = WEIGHTS.map((weight) => remaining * weight / 90);
+  const remaining = total - stageCount;
+  const weights = stageCount === 6 ? INTEGRATION_WEIGHTS.map(weight => weight - 1) : WEIGHTS;
+  const sum = weights.reduce<number>((total, weight) => total + weight, 0);
+  const raw = weights.map((weight) => remaining * weight / sum);
   const minutes = raw.map((value) => 1 + Math.floor(value));
   const order = raw.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
     .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
@@ -17,8 +20,8 @@ export function hqlsStageTimings(durationMinutes: number | null | undefined) {
     return { stageNumber: index + 1, minutes: value, startMinute, endMinute: elapsed };
   });
 }
-export function hqlsTimingLabel(durationMinutes: number | null | undefined, stageNumber: number) {
-  const timing = hqlsStageTimings(durationMinutes)?.[stageNumber - 1];
+export function hqlsTimingLabel(durationMinutes: number | null | undefined, stageNumber: number, stageCount: 6 | 7 = 7) {
+  const timing = hqlsStageTimings(durationMinutes, stageCount)?.[stageNumber - 1];
   return timing ? `Suggested: ${timing.minutes} min · ${timing.startMinute}–${timing.endMinute} min` : "Timing not specified";
 }
 
