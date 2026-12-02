@@ -115,8 +115,9 @@ begin
 
   return (
     with available as (
-      select d.id,d.subject_name,d.education_level
+      select d.id,d.subject_name,d.education_level,f.name as curriculum_name,f.version_label
       from public.scheme_documents d
+      join public.curriculum_frameworks f on f.id=d.framework_id
       where private.scheme_document_available(d.id)
         and exists(select 1 from public.scheme_entries e where e.document_id=d.id and e.promoted_at is not null)
     ), matching as (
@@ -278,12 +279,16 @@ BEGIN
     SELECT d.*
     FROM public.scheme_documents d
     WHERE private.scheme_document_available(d.id)
+      AND (d.metadata->>'pdf_storage_key' IS NULL OR EXISTS (
+        SELECT 1 FROM public.scheme_entries e WHERE e.document_id=d.id AND e.promoted_at IS NOT NULL
+      ))
   ),
   selected_entries AS (
     SELECT e.*, d.original_filename, d.provenance_status
     FROM public.scheme_entries e
     JOIN teacher_documents d ON d.id = e.document_id
     WHERE e.review_status <> 'rejected'
+      AND (d.metadata->>'pdf_storage_key' IS NULL OR e.promoted_at IS NOT NULL)
       AND (
         target_class_level IS NULL OR
         private.normalize_scheme_class_label(e.class_level) =
@@ -349,6 +354,7 @@ BEGIN
         FROM public.scheme_entries e
         WHERE e.document_id = d.id
           AND e.review_status <> 'rejected'
+          AND (d.metadata->>'pdf_storage_key' IS NULL OR e.promoted_at IS NOT NULL)
           AND (
             target_class_level IS NULL OR
             private.normalize_scheme_class_label(e.class_level) =

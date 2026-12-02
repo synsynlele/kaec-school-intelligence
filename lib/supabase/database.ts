@@ -277,6 +277,10 @@ type FinalStageFunctions = Omit<
     Args: { target_workspace_id: string };
     Returns: Json;
   };
+  register_curriculum_pdf: {
+    Args: { target_workspace_id: string; details: Json };
+    Returns: string;
+  };
   set_curriculum_archive: {
     Args: { target_id: string; target_kind: "scheme" | "framework"; archived: boolean };
     Returns: undefined;

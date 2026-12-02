@@ -230,12 +230,13 @@ assert(
 );
 
 for (const required of [
-  "Repair entire source",
-  "Pending review",
+  "Repair or resume extraction",
+  "Upload and extract",
+  "ready for review",
   "QUARANTINED",
-  "once per class",
+  "extractClasses",
   "document.class_scope",
-  "extraction passes",
+  "register_curriculum_pdf",
 ]) {
   assert(
     repairClient.includes(required),

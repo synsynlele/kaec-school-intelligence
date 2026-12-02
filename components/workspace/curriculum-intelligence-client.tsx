@@ -10,7 +10,7 @@ import { resolveKsiRuntimeAccess } from "@/lib/supabase/runtime-access";
 type Framework = { id: string; name: string; version_label: string; status: string; node_count: number };
 type Alignment = { ksi_objectives: number; verified_links: number; proposed_links: number; unmapped_objectives: number };
 type Overview = { frameworks: Framework[]; alignment: Alignment };
-type SchemeDocument = { id: string; subject_name: string; education_level: string };
+type SchemeDocument = { id: string; subject_name: string; education_level: string; curriculum_name: string; version_label: string };
 type SchemeEntry = {
   id: string;
   class_level: string;
@@ -160,7 +160,7 @@ export function CurriculumIntelligenceClient() {
                   setLibrary({ ...library, classes: [], entries: [] });
                 }}>
                   <option value="">Choose a scheme</option>
-                  {library.documents.map((document) => <option key={document.id} value={document.id}>{document.subject_name} · {document.education_level}</option>)}
+                  {library.documents.map((document) => <option key={document.id} value={document.id}>{document.subject_name} · {document.education_level} · {document.curriculum_name} ({document.version_label})</option>)}
                 </select>
               </label>
               <label className="text-sm font-semibold">Class

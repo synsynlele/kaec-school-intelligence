@@ -341,12 +341,17 @@ export function SchemeReviewClient() {
         }
 
         const activeWorkspaceId = profile.default_workspace_id;
+        const requestedDocument = new URLSearchParams(window.location.search).get("document");
+        const initialFilters = requestedDocument && /^[0-9a-f-]{36}$/i.test(requestedDocument)
+          ? { ...INITIAL_FILTERS, documentId: requestedDocument }
+          : INITIAL_FILTERS;
         const [nextConsole, nextPage] = await Promise.all([
           fetchConsole(activeWorkspaceId),
-          fetchPage(activeWorkspaceId, INITIAL_FILTERS, 0),
+          fetchPage(activeWorkspaceId, initialFilters, 0),
         ]);
         if (cancelled) return;
         setWorkspaceId(activeWorkspaceId);
+        setFilters(initialFilters);
         setConsoleData(nextConsole);
         setPageData(nextPage);
       } catch (caught) {
@@ -665,7 +670,7 @@ export function SchemeReviewClient() {
   ] as const;
 
   return (
-    <main className="min-h-screen bg-stone-50 text-zinc-950">
+    <main id="scheme-review" className="min-h-screen bg-stone-50 text-zinc-950">
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
         <section className="rounded-3xl border border-emerald-900/10 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
