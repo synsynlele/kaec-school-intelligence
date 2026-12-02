@@ -1,5 +1,7 @@
 "use client";
 
+import { SchoolPolicies } from "@/components/student/school-policies";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -328,6 +330,7 @@ export function LearningCbtClient() {
           </div>
           <div className="ksi-portal-column">
             <LearningTimetable />
+            <SchoolPolicies viewer="learner" />
             <LearningImprovementPlan viewer="learner" />
           </div>
           </div>
