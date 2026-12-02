@@ -8,7 +8,7 @@ import { PortalLoading } from "@/components/student/portal-access-shell";
 import { LearningTimetable } from "@/components/student/learning-timetable";
 import { LearningPortalHeader } from "@/components/student/learning-portal-header";
 import { LearningImprovementPlan } from "@/components/student/learning-improvement-plan";
-import { LearningClassWork } from "@/components/student/learning-class-work";
+import { classWorkDate, classWorkLabels, LearningClassWork, useLearningClassWork } from "@/components/student/learning-class-work";
 import { LearningPublishedResults } from "@/components/student/learning-published-results";
 import { formatCbtTime } from "@/lib/learning/cbt-time";
 import { nextCbtRefreshDelay, partitionLearnerCbts } from "@/lib/learning/cbt-visibility";
@@ -205,6 +205,31 @@ export function LearningCbtClient() {
 
   const button = "rounded-xl bg-emerald-900 px-4 py-3 font-semibold text-white disabled:opacity-60";
   const { active: activeCbts, completed: completedCbts } = partitionLearnerCbts(list, clock);
+  const showDashboard = !current && !needsCode && (!busy || list.length > 0) && (!error || list.length > 0);
+  const classWork = useLearningClassWork(showDashboard && clock > 0);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(clock);
+  const dueNext = [
+    ...(classWork.items ?? []).flatMap(item => item.due_on && item.due_on >= today ? [{
+      key: `work:${item.id}`,
+      title: item.title,
+      category: [classWorkLabels[item.kind], item.subject].filter(Boolean).join(" · "),
+      timestamp: Date.parse(`${item.due_on}T23:59:59+01:00`),
+      schedule: `Due ${classWorkDate.format(new Date(item.due_on))}`,
+      assessmentId: null,
+    }] : []),
+    ...activeCbts.flatMap(item => {
+      const opening = item.availability === "scheduled" && item.opensAt;
+      const nextTime = opening || item.closesAt;
+      return nextTime ? [{
+        key: `cbt:${item.id}`,
+        title: item.title,
+        category: "CBT",
+        timestamp: Date.parse(nextTime),
+        schedule: `${opening ? "Opens" : "Closes"} ${formatCbtTime(nextTime)} WAT`,
+        assessmentId: item.id,
+      }] : [];
+    }),
+  ].sort((a, b) => a.timestamp - b.timestamp);
   const available = activeCbts.filter(item => item.availability === "open").length;
   const submitted = completedCbts.length;
   const historyPageSize = 10;
@@ -222,10 +247,37 @@ export function LearningCbtClient() {
       {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">{error}</p>}
       {needsCode && <Link className={button} href="/learning/join">Enter your school access code</Link>}
       {busy && <p role="status" className="text-sm font-medium text-slate-600">Loading…</p>}
-      {!current && !needsCode && (!busy || list.length > 0) && (!error || list.length > 0) && (
+      {showDashboard && (
         <>
           <div className="ksi-portal-grid ksi-portal-grid--learner">
           <div className="ksi-portal-column">
+          <section aria-labelledby="due-next-heading" className="space-y-3 rounded-3xl border border-indigo-100 bg-white p-5 sm:p-6">
+            <h2 id="due-next-heading" className="text-xl font-bold tracking-tight">What’s due next?</h2>
+            {!classWork.items && !classWork.error && <p role="status" className="text-sm text-slate-600">Checking assignment and project dates…</p>}
+            {classWork.error && <p className="text-sm text-slate-600">Assignment and project dates are temporarily unavailable.</p>}
+            {dueNext.length === 0 && classWork.items && !classWork.error && <p className="text-sm text-slate-600">No upcoming deadlines or scheduled CBTs.</p>}
+            {dueNext.length > 0 && (
+              <ul className="divide-y divide-slate-100">
+                {dueNext.slice(0, 5).map(item => {
+                  const assessmentId = item.assessmentId;
+                  return (
+                    <li key={item.key} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                      <div className="min-w-0 break-words">
+                        <p className="text-xs font-semibold text-slate-600">{item.category}</p>
+                        <p className="font-semibold">{item.title}</p>
+                        <p className="text-sm text-slate-600">{item.schedule}</p>
+                      </div>
+                      {assessmentId ? (
+                        <button type="button" disabled={busy} onClick={() => void open(assessmentId)} className="rounded-lg px-3 py-2 text-sm font-semibold text-indigo-900 hover:bg-indigo-50">View CBT</button>
+                      ) : (
+                        <a href="#class-work" className="rounded-lg px-3 py-2 text-sm font-semibold text-indigo-900 hover:bg-indigo-50">View class work</a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
           <dl className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-indigo-100 bg-white p-4 sm:p-5">
               <dt className="text-sm font-semibold text-slate-600">Open to take</dt>
@@ -271,7 +323,7 @@ export function LearningCbtClient() {
               )}
             </details>
           )}
-          <LearningClassWork />
+          <LearningClassWork {...classWork} />
           <LearningPublishedResults />
           </div>
           <div className="ksi-portal-column">
