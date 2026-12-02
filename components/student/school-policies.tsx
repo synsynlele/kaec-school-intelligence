@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useEffect,useState} from "react";
 import {KsiFeatureIcon} from "@/components/shared/ksi-feature-icon";
 import {getBrowserSupabaseClient} from "@/lib/supabase/client";
 type Viewer="parent"|"learner";
@@ -9,7 +9,9 @@ export function SchoolPolicies({viewer}:{viewer:Viewer}){
  const [status,setStatus]=useState<"loading"|"ready"|"error">("loading");
  const [busy,setBusy]=useState<string|null>(null);
  const [message,setMessage]=useState("");
- const load=useCallback(async(signal:AbortSignal)=>{
+ useEffect(()=>{
+ const controller=new AbortController();const signal=controller.signal;
+ void(async()=>{
   try{
    const session=(await getBrowserSupabaseClient().auth.getSession()).data.session;
    if(!session)throw new Error();
@@ -18,8 +20,9 @@ export function SchoolPolicies({viewer}:{viewer:Viewer}){
    const data=await response.json();
    if(!signal.aborted){setPolicies(data.policies);setStatus("ready");}
   }catch{if(!signal.aborted)setStatus("error");}
+ })();
+ return()=>controller.abort();
  },[viewer]);
- useEffect(()=>{const controller=new AbortController();void load(controller.signal);return()=>controller.abort();},[load]);
  async function acknowledge(id:string){
   if(busy)return;
   setBusy(id);setMessage("");
@@ -34,7 +37,7 @@ export function SchoolPolicies({viewer}:{viewer:Viewer}){
  const outstanding=policies.filter(p=>p.acknowledgementRequired&&!p.acknowledgedAt).length;
  return <section id="school-policies" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="school-policies-heading">
   <h2 id="school-policies-heading" className="text-lg font-semibold"><KsiFeatureIcon feature="messages" size="md" /> School policies</h2>
-  <p className="text-sm leading-6 text-slate-600">Read your school's approved policies. Where requested, acknowledge that you have read and understood the current version.</p>
+  <p className="text-sm leading-6 text-slate-600">Read your school&apos;s approved policies. Where requested, acknowledge that you have read and understood the current version.</p>
   {status==="loading"&&<p role="status" className="text-sm text-slate-600">Loading school policies…</p>}
   {status==="error"&&<p role="status" className="text-sm text-slate-600">School policies are temporarily unavailable.</p>}
   {status==="ready"&&!policies.length&&<p className="text-sm text-slate-600">No policies have been shared with your account yet.</p>}
