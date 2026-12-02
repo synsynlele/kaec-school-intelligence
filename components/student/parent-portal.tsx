@@ -1,5 +1,7 @@
 "use client";
 
+import { SchoolPolicies } from "@/components/student/school-policies";
+
 import { PortalAccessShell, PortalLoading } from "@/components/student/portal-access-shell";
 
 import { PasswordInput } from "@/components/auth/password-input";
@@ -105,6 +107,7 @@ export function ParentPortal() {
         <div className="ksi-portal-column">
           <ParentAttendanceNotices />
           <ParentFeeSummary />
+          <SchoolPolicies viewer="parent" />
           <ParentMessages />
         </div>
       </div>
