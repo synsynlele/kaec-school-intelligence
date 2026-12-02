@@ -230,12 +230,13 @@ assert(
 );
 
 for (const required of [
-  "Repair entire source",
-  "Pending review",
+  "Repair or resume extraction",
+  "Upload and extract",
+  "ready for review",
   "QUARANTINED",
-  "once per class",
+  "extractClasses",
   "document.class_scope",
-  "extraction passes",
+  "register_curriculum_pdf",
 ]) {
   assert(
     repairClient.includes(required),
@@ -257,10 +258,9 @@ for (const required of [
   "Required human review note",
   "target_review_note: reviewNote.trim()",
   "Nothing was promoted automatically",
-  "Zero automatic promotion",
   'promotionText !== "PROMOTE"',
-  'supabase.rpc("promote_scheme_entry"',
-  "Promote this approved row?",
+  'supabase.rpc("promote_scheme_entries_bulk"',
+  "Promote {promotionIds.length} approved",
   "Edit source row",
 ]) {
   assert(
@@ -274,8 +274,8 @@ assert(
   "Active Scheme Ingestion must never submit an empty review note.",
 );
 assert(
-  !schemeReview.includes('supabase.rpc("promote_scheme_entries_bulk"'),
-  "Active Scheme Ingestion must expose only one-row curriculum promotion.",
+  schemeReview.includes('supabase.rpc("promote_scheme_entries_bulk"'),
+  "Active Scheme Ingestion must support explicit batch promotion.",
 );
 
 assert(
@@ -323,5 +323,5 @@ assert(
 );
 
 console.log(
-  "Stage 16 verification passed: KSI is simplified to Teacher + Leadership/Owner, Academic Resources is first-class, Student-facing routes are retired, source repair remains pending-only, and curriculum review requires human evidence with single-row promotion only.",
+  "Stage 16 verification passed: KSI is simplified to Teacher + Leadership/Owner, Academic Resources is first-class, Student-facing routes are retired, source repair remains pending-only, and curriculum review requires human evidence with explicit promotion.",
 );

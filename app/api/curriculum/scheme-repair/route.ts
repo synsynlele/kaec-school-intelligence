@@ -1,13 +1,14 @@
+import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 import { generateOpenAIJson, OpenAIProviderError } from "@/lib/ai/openai";
+import { CURRICULUM_PDF_BUCKET, MAX_CURRICULUM_PDF_BYTES } from "@/lib/curriculum/pdf-source";
 import { getSupabasePublicEnv } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const TERMS = ["First Term", "Second Term", "Third Term"] as const;
-const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 
 function extractionSchema(classLevel: string) {
   return {
@@ -59,6 +60,9 @@ type ReviewDocument = {
   subject: string;
   class_scope: string[];
   metadata?: Record<string, unknown>;
+  archived_at?: string | null;
+  framework_retired?: boolean;
+  extraction_status: string;
 };
 type ReviewConsole = { documents?: ReviewDocument[] };
 
@@ -121,20 +125,28 @@ function errorStatus(caught: unknown) {
     if (caught.code === "OPENAI_TIMEOUT") return 504;
     return 502;
   }
-  const message = caught instanceof Error ? caught.message : "";
+  const message = errorMessage(caught);
   if (/permission|platform curriculum admin|authorit/i.test(message)) return 403;
   if (/authentication|session/i.test(message)) return 401;
   if (/too large/i.test(message)) return 413;
   return 400;
 }
 
+function errorMessage(error: unknown) {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "Scheme extraction failed. Completed classes remain available for review.";
+}
+
 export async function POST(request: Request) {
   try {
+    const supabase = await authenticatedClient(request);
     const form = await request.formData();
     const workspaceId = String(form.get("workspaceId") ?? "").trim();
     const documentId = String(form.get("documentId") ?? "").trim();
     const classLevel = String(form.get("classLevel") ?? "").trim();
-    const source = form.get("source");
+    let source = form.get("source");
 
     if (!workspaceId || !documentId) {
       throw new Error("Choose a registered scheme document first.");
@@ -142,14 +154,6 @@ export async function POST(request: Request) {
     if (!classLevel || classLevel.length > 80) {
       throw new Error("Choose a valid class from the registered source.");
     }
-    if (!(source instanceof File) || source.type !== "application/pdf") {
-      throw new Error("Upload the matching source PDF.");
-    }
-    if (source.size > MAX_SOURCE_BYTES) {
-      throw new Error("The source PDF is too large. Maximum size is 20 MB.");
-    }
-
-    const supabase = await authenticatedClient(request);
     const consoleResult = await supabase.rpc("get_scheme_review_console", {
       target_workspace_id: workspaceId,
     });
@@ -162,7 +166,10 @@ export async function POST(request: Request) {
         "The registered scheme document is not available to this curriculum administrator.",
       );
     }
-    if (document.metadata?.stage12_review_required === true) {
+    if (document.archived_at || document.framework_retired) {
+      throw new Error("Restore this scheme before extracting it.");
+    }
+    if (document.extraction_status === "blocked" || document.metadata?.stage12_review_required === true) {
       throw new Error(
         "This source is quarantined and cannot be automatically re-extracted.",
       );
@@ -171,11 +178,30 @@ export async function POST(request: Request) {
       throw new Error("The selected class does not belong to this source document.");
     }
 
+    const storageKey = document.metadata?.pdf_storage_key;
+    if (typeof storageKey === "string") {
+      const { data, error } = await supabase.storage.from(CURRICULUM_PDF_BUCKET).download(storageKey);
+      if (error || !data) throw new Error("The registered PDF could not be read.");
+      source = new File([data], document.filename, { type: "application/pdf" });
+    }
+
+    if (!(source instanceof File) || source.type !== "application/pdf") {
+      throw new Error("Upload the matching source PDF.");
+    }
+    if (source.size > MAX_CURRICULUM_PDF_BYTES) {
+      throw new Error("The source PDF is too large. Maximum size is 20 MB.");
+    }
     if (source.name.trim().toLowerCase() !== document.filename.trim().toLowerCase()) {
       throw new Error(`Upload the exact registered source file: ${document.filename}`);
     }
 
     const bytes = Buffer.from(await source.arrayBuffer());
+    if (!bytes.subarray(0, 1024).includes(Buffer.from("%PDF-"))) {
+      throw new Error("The source is not a readable PDF.");
+    }
+    if (typeof storageKey === "string" && storageKey !== `${createHash("sha256").update(bytes).digest("hex")}.pdf`) {
+      throw new Error("The stored PDF does not match the registered source checksum.");
+    }
     const extraction = await generateOpenAIJson<Extraction>({
       systemInstruction: extractionInstruction(document, classLevel),
       parts: [
@@ -211,7 +237,7 @@ export async function POST(request: Request) {
       target_document_id: documentId,
       target_class_level: classLevel,
       target_entries: rows,
-      target_extraction_note: `Stage 16 source-faithful class re-extraction via ${extraction.model}; source ${document.filename}; extracted terms ${termCoverage.join(", ")}`,
+      target_extraction_note: `Class extraction via ${extraction.model}; source ${document.filename}; extracted terms ${termCoverage.join(", ")}`,
     });
     if (saveResult.error) throw saveResult.error;
 
@@ -231,10 +257,7 @@ export async function POST(request: Request) {
   } catch (caught) {
     return json(
       {
-        error:
-          caught instanceof Error
-            ? caught.message
-            : "Scheme source repair failed. Nothing was promoted.",
+        error: errorMessage(caught),
       },
       errorStatus(caught),
     );

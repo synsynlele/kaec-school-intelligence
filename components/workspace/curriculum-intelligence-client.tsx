@@ -3,150 +3,218 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
+import { resolveKsiRuntimeAccess } from "@/lib/supabase/runtime-access";
 
-type Source = { id: string; authority: string; name: string; url: string; status: string; accessed_on: string | null };
 type Framework = { id: string; name: string; version_label: string; status: string; node_count: number };
-type Adoption = { framework_id: string; status: string; adopted_at: string };
 type Alignment = { ksi_objectives: number; verified_links: number; proposed_links: number; unmapped_objectives: number };
-type Payload = { sources: Source[]; frameworks: Framework[]; school_adoptions: Adoption[]; alignment: Alignment };
-type Context = { workspaceName: string; role: string; payload: Payload };
+type Overview = { frameworks: Framework[]; alignment: Alignment };
+type SchemeDocument = { id: string; subject_name: string; education_level: string; curriculum_name: string; version_label: string };
+type SchemeEntry = {
+  id: string;
+  class_level: string;
+  term: string;
+  week_label: string;
+  topic: string;
+  component_name: string | null;
+  learning_objectives: string[];
+  source_reference: string | null;
+};
+type Library = { documents: SchemeDocument[]; classes: string[]; entries: SchemeEntry[] };
 
-async function loadContext(supabase: SupabaseClient): Promise<Context | null> {
-  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  if (!session?.user) return null;
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("default_workspace_id")
-    .eq("id", session.user.id)
-    .single();
-  if (profileError) throw profileError;
-  if (!profile?.default_workspace_id) throw new Error("Choose a school workspace before opening Curriculum Intelligence.");
-
-  const workspaceId = profile.default_workspace_id;
-  const [workspaceResult, membershipResult, curriculumResult] = await Promise.all([
-    supabase.from("workspaces").select("name,workspace_type").eq("id", workspaceId).single(),
-    supabase.from("workspace_members").select("role,status").eq("workspace_id", workspaceId).eq("user_id", session.user.id).single(),
-    supabase.rpc("get_curriculum_intelligence", { target_workspace_id: workspaceId }),
-  ]);
-  const firstError = workspaceResult.error ?? membershipResult.error ?? curriculumResult.error;
-  if (firstError) throw firstError;
-  if (!workspaceResult.data || workspaceResult.data.workspace_type !== "school") throw new Error("Curriculum Intelligence is available only in a school workspace.");
-  if (!membershipResult.data || membershipResult.data.status !== "active") throw new Error("Active school membership is required.");
-
-  return {
-    workspaceName: workspaceResult.data.name,
-    role: membershipResult.data.role,
-    payload: curriculumResult.data as Payload,
-  };
+function errorMessage(error: unknown) {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "Curriculum Intelligence could not be loaded.";
 }
+
+const filterClass = "mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm";
 
 export function CurriculumIntelligenceClient() {
   const router = useRouter();
-  const [context, setContext] = useState<Context | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [school, setSchool] = useState<{ id: string; name: string } | null>(null);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [canManage, setCanManage] = useState(false);
+  const [library, setLibrary] = useState<Library | null>(null);
+  const [documentId, setDocumentId] = useState("");
+  const [classLevel, setClassLevel] = useState("");
+  const [term, setTerm] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [archiving, setArchiving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const supabase: SupabaseClient = getBrowserSupabaseClient();
-    void loadContext(supabase)
-      .then((next) => {
-        if (cancelled) return;
-        if (!next) { router.replace("/sign-in"); return; }
-        setContext(next);
-      })
-      .catch((caught) => { if (!cancelled) setError(caught instanceof Error ? caught.message : "Curriculum Intelligence could not be loaded."); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+    const supabase = getBrowserSupabaseClient();
+
+    async function loadSchool() {
+      const access = await resolveKsiRuntimeAccess(supabase);
+      if (cancelled) return;
+      if (!access) {
+        router.replace("/sign-in");
+        return;
+      }
+      if (!access.activeSchool) throw new Error("Choose an active school workspace from your dashboard.");
+      setSchool({ id: access.activeSchool.workspace_id, name: access.activeSchool.workspace_name });
+    }
+
+    void loadSchool().catch((error) => {
+      if (!cancelled) setPageError(errorMessage(error));
+    });
     return () => { cancelled = true; };
   }, [router]);
 
-  if (loading) return <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8"><p className="text-sm font-semibold text-zinc-600">Loading Curriculum Intelligence…</p></main>;
-  if (error || !context) return <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8"><div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{error ?? "Curriculum Intelligence unavailable."}</div></main>;
+  useEffect(() => {
+    if (!school) return;
+    let cancelled = false;
+    const supabase = getBrowserSupabaseClient();
+    void Promise.all([
+      supabase.rpc("get_curriculum_intelligence", { target_workspace_id: school.id }),
+      supabase.rpc("get_scheme_review_access"),
+    ]).then(([curriculum, permission]) => {
+      if (cancelled) return;
+      if (curriculum.error) throw curriculum.error;
+      setOverview(curriculum.data as unknown as Overview);
+      setCanManage(permission.data === true);
+    }).catch((error) => {
+      if (!cancelled) setPageError(errorMessage(error));
+    });
+    return () => { cancelled = true; };
+  }, [school, revision]);
 
-  const { payload } = context;
-  const alignmentRate = payload.alignment.ksi_objectives > 0
-    ? Math.round((payload.alignment.verified_links / payload.alignment.ksi_objectives) * 100)
-    : 0;
+  useEffect(() => {
+    if (!school) return;
+    let cancelled = false;
+    const supabase = getBrowserSupabaseClient();
+    void Promise.resolve(supabase.rpc("browse_promoted_schemes", {
+      target_workspace_id: school.id,
+      target_document_id: documentId || null,
+      target_class: classLevel || null,
+      target_term: term || null,
+    })).then(({ data, error }) => {
+      if (cancelled) return;
+      if (error) throw error;
+      setLibrary(data as unknown as Library);
+      setLibraryError(null);
+    }).catch((error) => {
+      if (!cancelled) setLibraryError(errorMessage(error));
+    });
+    return () => { cancelled = true; };
+  }, [school, documentId, classLevel, term, revision]);
+
+  async function changeFrameworkArchive(framework: Framework) {
+    const archived = framework.status !== "retired";
+    if (!window.confirm(`${archived ? "Archive" : "Restore"} ${framework.name}?`)) return;
+    setArchiving(true);
+    setActionError(null);
+    try {
+      const { error } = await getBrowserSupabaseClient().rpc("set_curriculum_archive", {
+        target_id: framework.id,
+        target_kind: "framework",
+        archived,
+      });
+      if (error) throw error;
+      setDocumentId("");
+      setClassLevel("");
+      setTerm("");
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setArchiving(false);
+    }
+  }
+
+  const frameworks = overview?.frameworks.filter((framework) => framework.status !== "retired" || canManage);
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+    <main className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8">
       <Link href="/dashboard" className="text-sm font-semibold text-emerald-900">← Dashboard</Link>
-      <section className="mt-5 rounded-3xl bg-emerald-950 p-7 text-white shadow-sm sm:p-9">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">Curriculum Intelligence</p>
-        <h1 className="mt-2 text-3xl font-bold">{context.workspaceName}</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-emerald-50/90">
-          One versioned curriculum backbone for lessons, assessments, mastery and next-learning decisions. KSI-generated objectives remain distinct from official curriculum objectives until alignment is explicitly verified.
-        </p>
-        <div className="mt-5">
-          <Link href="/setup/curriculum/schemes" className="inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-emerald-950 transition hover:bg-emerald-50">
-            Open Scheme Ingestion →
-          </Link>
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-emerald-950 p-6 text-white">
+        <div>
+          <h1 className="text-3xl font-bold">Curriculum Intelligence</h1>
+          {school ? <p className="mt-1 text-sm text-emerald-100">{school.name}</p> : null}
         </div>
+        {canManage ? <Link href="/setup/curriculum/schemes" className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-emerald-950">Manage scheme imports</Link> : null}
+      </header>
+
+      {pageError ? <p role="alert" className="text-sm text-red-800">{pageError}</p> : null}
+      <section className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6">
+        <h2 className="text-xl font-bold">Schemes of work</h2>
+        <p className="mt-1 text-sm text-zinc-600">Browse published topics and learning objectives from the supplied scheme documents.</p>
+        {libraryError ? <p role="alert" className="mt-3 text-sm text-red-800">{libraryError}</p> : null}
+        {!library && !libraryError && !pageError ? <p className="mt-3 text-sm">Loading schemes…</p> : null}
+        {library && !library.documents.length ? <p className="mt-3 text-sm">No published schemes are available yet.</p> : null}
+        {library?.documents.length ? (
+          <>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <label className="text-sm font-semibold">Scheme
+                <select className={filterClass} value={documentId} onChange={(event) => {
+                  setDocumentId(event.target.value);
+                  setClassLevel("");
+                  setTerm("");
+                  setLibrary({ ...library, classes: [], entries: [] });
+                }}>
+                  <option value="">Choose a scheme</option>
+                  {library.documents.map((document) => <option key={document.id} value={document.id}>{document.subject_name} · {document.education_level} · {document.curriculum_name} ({document.version_label})</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-semibold">Class
+                <select className={filterClass} disabled={!documentId} value={classLevel} onChange={(event) => setClassLevel(event.target.value)}>
+                  <option value="">All classes</option>
+                  {library.classes.map((level) => <option key={level}>{level}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-semibold">Term
+                <select className={filterClass} disabled={!documentId} value={term} onChange={(event) => setTerm(event.target.value)}>
+                  <option value="">All terms</option>
+                  <option>First Term</option><option>Second Term</option><option>Third Term</option>
+                </select>
+              </label>
+            </div>
+            {documentId && library.classes.length && !library.entries.length ? <p className="mt-4 text-sm text-zinc-600">No topics match these filters.</p> : null}
+            <div className="mt-4 divide-y divide-zinc-200">
+              {library.entries.map((entry) => (
+                <details key={entry.id} className="py-3">
+                  <summary className="cursor-pointer font-semibold">
+                    {entry.topic}
+                    <span className="ml-2 text-xs font-normal text-zinc-600">{entry.class_level} · {entry.term} · {entry.week_label}{entry.component_name ? ` · ${entry.component_name}` : ""}</span>
+                  </summary>
+                  {entry.learning_objectives.length ? (
+                    <ul className="ml-5 mt-2 list-disc space-y-1 text-sm">
+                      {entry.learning_objectives.map((objective, index) => <li key={index}>{String(objective)}</li>)}
+                    </ul>
+                  ) : null}
+                  {entry.source_reference ? <p className="mt-2 text-xs text-zinc-600">{entry.source_reference}</p> : null}
+                </details>
+              ))}
+            </div>
+          </>
+        ) : null}
       </section>
 
-      <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="KSI objectives" value={payload.alignment.ksi_objectives} />
-        <Metric label="Verified curriculum links" value={payload.alignment.verified_links} />
-        <Metric label="Proposed links" value={payload.alignment.proposed_links} />
-        <Metric label="Verified alignment" value={`${alignmentRate}%`} />
-      </section>
-
-      <section className="mt-6 grid gap-6 lg:grid-cols-2">
-        <article className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">Authoritative sources</p>
-          <h2 className="mt-2 text-xl font-bold text-zinc-950">Source registry</h2>
-          <div className="mt-5 space-y-4">
-            {payload.sources.map((source) => (
-              <div key={source.id} className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">{source.status}</span>
-                  {source.accessed_on ? <span className="text-xs font-semibold text-zinc-500">Checked {source.accessed_on}</span> : null}
+      {overview && frameworks ? (
+        <details className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6" open={canManage || undefined}>
+          <summary className="cursor-pointer text-lg font-bold">Frameworks and school alignment</summary>
+          <p className="mt-2 text-sm text-zinc-600">Verified links {overview.alignment.verified_links} · Proposed links {overview.alignment.proposed_links} · Unmapped objectives {overview.alignment.unmapped_objectives}</p>
+          {actionError ? <p role="alert" className="mt-2 text-sm text-red-800">{actionError}</p> : null}
+          <ul className="mt-3 divide-y divide-zinc-200">
+            {frameworks.map((framework) => (
+              <li key={framework.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div>
+                  <p className="font-semibold">{framework.name}</p>
+                  <p className="mt-1 text-xs text-zinc-600">{framework.version_label} · {framework.status === "retired" ? "Archived" : framework.status} · {framework.node_count} curriculum nodes</p>
                 </div>
-                <h3 className="mt-3 font-bold text-zinc-950">{source.name}</h3>
-                <p className="mt-1 text-sm text-zinc-600">{source.authority}</p>
-                <p className="mt-3 text-xs leading-5 text-zinc-500">Official source registered. Curriculum content is not marked ingested until KSI has a verifiable authoritative copy.</p>
-              </div>
+                {canManage ? <button type="button" disabled={archiving} onClick={() => void changeFrameworkArchive(framework)} className="rounded-lg border border-zinc-300 px-3 py-1.5 font-semibold disabled:opacity-50">{framework.status === "retired" ? "Restore framework" : "Archive framework"}</button> : null}
+              </li>
             ))}
-          </div>
-        </article>
-
-        <article className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">Framework readiness</p>
-          <h2 className="mt-2 text-xl font-bold text-zinc-950">Versioned curriculum</h2>
-          <div className="mt-5 space-y-4">
-            {payload.frameworks.map((framework) => (
-              <div key={framework.id} className="rounded-2xl border border-zinc-200 p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">{framework.status}</span>
-                  <span className="text-xs font-semibold text-zinc-500">{framework.node_count} curriculum nodes</span>
-                </div>
-                <h3 className="mt-3 font-bold text-zinc-950">{framework.name}</h3>
-                <p className="mt-2 text-xs text-zinc-500">Version: {framework.version_label}</p>
-              </div>
-            ))}
-          </div>
-        </article>
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">Alignment queue</p>
-        <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-zinc-950">{payload.alignment.unmapped_objectives} KSI objective{payload.alignment.unmapped_objectives === 1 ? "" : "s"} awaiting curriculum mapping</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">This is intentional. KSI will not invent an official curriculum mapping. Once verified NERDC/Lagos source content is ingested, mappings can be proposed, reviewed and then verified without rewriting learner evidence.</p>
-          </div>
-          <span className="w-fit rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-bold text-zinc-600">Role: {context.role}</span>
-        </div>
-      </section>
+          </ul>
+        </details>
+      ) : null}
     </main>
   );
-}
-
-function Metric({ label, value }: { label: string; value: number | string }) {
-  return <article className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm"><p className="text-xs font-bold uppercase tracking-[0.12em] text-zinc-500">{label}</p><p className="mt-3 text-3xl font-bold text-zinc-950">{value}</p></article>;
 }

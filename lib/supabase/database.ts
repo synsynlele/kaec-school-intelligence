@@ -273,6 +273,27 @@ type FinalStageFunctions = Omit<
     };
     Returns: Json;
   };
+  get_curriculum_intelligence: {
+    Args: { target_workspace_id: string };
+    Returns: Json;
+  };
+  register_curriculum_pdf: {
+    Args: { target_workspace_id: string; details: Json };
+    Returns: string;
+  };
+  set_curriculum_archive: {
+    Args: { target_id: string; target_kind: "scheme" | "framework"; archived: boolean };
+    Returns: undefined;
+  };
+  browse_promoted_schemes: {
+    Args: {
+      target_workspace_id: string;
+      target_document_id?: string | null;
+      target_class?: string | null;
+      target_term?: string | null;
+    };
+    Returns: Json;
+  };
   get_scheme_review_access: {
     Args: Record<PropertyKey, never>;
     Returns: boolean;

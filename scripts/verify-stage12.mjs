@@ -61,14 +61,13 @@ assert(
 );
 
 for (const required of [
-  "Zero automatic promotion",
   'promotionText !== "PROMOTE"',
   "Type <span className=\"font-bold text-zinc-950\">PROMOTE</span> to confirm",
   "Promoted rows are immutable",
   "Select this page",
   "Approve selected",
   "Reject selected",
-  "Promote selected row…",
+  "Promote selected…",
   "get_scheme_review_page",
   "update_scheme_entry",
   "Required human review note",
@@ -76,8 +75,8 @@ for (const required of [
   assert(reviewClient.includes(required), `Stage 12 review UX guard is missing: ${required}`);
 }
 assert(
-  !reviewClient.includes('supabase.rpc("promote_scheme_entries_bulk"'),
-  "The review console must expose only one-row curriculum promotion.",
+  reviewClient.includes('supabase.rpc("promote_scheme_entries_bulk"'),
+  "The review console must support explicit batch promotion.",
 );
 
 assert(

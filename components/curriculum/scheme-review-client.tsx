@@ -30,6 +30,8 @@ type SchemeDocument = {
   provenance_status: string;
   extraction_status: string;
   metadata: unknown;
+  archived_at: string | null;
+  framework_retired: boolean;
   entries: number;
   pending: number;
   approved_unpromoted: number;
@@ -339,12 +341,17 @@ export function SchemeReviewClient() {
         }
 
         const activeWorkspaceId = profile.default_workspace_id;
+        const requestedDocument = new URLSearchParams(window.location.search).get("document");
+        const initialFilters = requestedDocument && /^[0-9a-f-]{36}$/i.test(requestedDocument)
+          ? { ...INITIAL_FILTERS, documentId: requestedDocument }
+          : INITIAL_FILTERS;
         const [nextConsole, nextPage] = await Promise.all([
           fetchConsole(activeWorkspaceId),
-          fetchPage(activeWorkspaceId, INITIAL_FILTERS, 0),
+          fetchPage(activeWorkspaceId, initialFilters, 0),
         ]);
         if (cancelled) return;
         setWorkspaceId(activeWorkspaceId);
+        setFilters(initialFilters);
         setConsoleData(nextConsole);
         setPageData(nextPage);
       } catch (caught) {
@@ -375,12 +382,17 @@ export function SchemeReviewClient() {
     () => entries.filter((entry) => selected.has(entry.id)),
     [entries, selected],
   );
-  const selectableEntries = entries.filter((entry) => !entry.promoted_at);
+  const inactiveDocuments = new Set(
+    consoleData?.documents
+      .filter((document) => document.archived_at || document.framework_retired || document.extraction_status === "blocked")
+      .map((document) => document.id),
+  );
+  const selectableEntries = entries.filter((entry) => !entry.promoted_at && !inactiveDocuments.has(entry.document_id));
   const allSelectableSelected =
     selectableEntries.length > 0 &&
     selectableEntries.every((entry) => selected.has(entry.id));
   const selectedCanPromote =
-    selectedEntries.length === 1 &&
+    selectedEntries.length > 0 &&
     selectedEntries.every(
       (entry) => entry.review_status === "approved" && !entry.promoted_at,
     );
@@ -553,10 +565,7 @@ export function SchemeReviewClient() {
   }
 
   function requestPromotion(ids: string[]) {
-    if (ids.length !== 1) {
-      setError("Promote one approved scheme row at a time.");
-      return;
-    }
+    if (!ids.length) return;
     setPromotionIds(ids);
     setPromotionText("");
     setError(null);
@@ -573,19 +582,42 @@ export function SchemeReviewClient() {
     setNotice(null);
     try {
       const supabase = getBrowserSupabaseClient();
-      const result = await supabase.rpc("promote_scheme_entry", {
-        target_entry_id: ids[0],
+      const result = await supabase.rpc("promote_scheme_entries_bulk", {
+        target_entry_ids: ids,
       });
       if (result.error) throw result.error;
       setPromotionIds(null);
       setPromotionText("");
       setSelected(new Set());
-      setNotice(
-        "The approved scheme entry was promoted into the canonical Lagos curriculum graph.",
-      );
+      const resultCount = result.data as { promoted: number };
+      setNotice(`${resultCount.promoted} approved entries promoted.`);
       await refreshAll();
     } catch (caught) {
       setError(messageFrom(caught, "Promotion could not be completed."));
+    } finally {
+      setAction(null);
+    }
+  }
+
+  async function changeSchemeArchive(document: SchemeDocument) {
+    const archived = !document.archived_at;
+    if (!window.confirm(`${archived ? "Archive" : "Restore"} ${document.filename}?`)) return;
+
+    setAction("archive");
+    setError(null);
+    setNotice(null);
+    try {
+      const { error: archiveError } = await getBrowserSupabaseClient().rpc("set_curriculum_archive", {
+        target_id: document.id,
+        target_kind: "scheme",
+        archived,
+      });
+      if (archiveError) throw archiveError;
+      setSelected(new Set());
+      setNotice(archived ? "Scheme archived." : "Scheme restored.");
+      await refreshAll();
+    } catch (caught) {
+      setError(messageFrom(caught, "Scheme status could not be changed."));
     } finally {
       setAction(null);
     }
@@ -638,7 +670,7 @@ export function SchemeReviewClient() {
   ] as const;
 
   return (
-    <main className="min-h-screen bg-stone-50 text-zinc-950">
+    <main id="scheme-review" className="min-h-screen bg-stone-50 text-zinc-950">
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
         <section className="rounded-3xl border border-emerald-900/10 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -647,16 +679,10 @@ export function SchemeReviewClient() {
                 Human curriculum governance
               </p>
               <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                Scheme Review & Approval Console
+                Scheme Ingestion
               </h1>
               <p className="mt-3 text-sm leading-6 text-zinc-600 sm:text-base">
-                Review source-traceable Lagos scheme rows before they can enter KSI&apos;s canonical curriculum graph. Approval and promotion are deliberately separate actions.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-              <p className="font-semibold">Zero automatic promotion</p>
-              <p className="mt-1 text-emerald-800">
-                Approved rows remain non-live until you explicitly type PROMOTE.
+                Choose a scheme, review its entries, then promote the approved entries to the curriculum library.
               </p>
             </div>
           </div>
@@ -713,7 +739,7 @@ export function SchemeReviewClient() {
                 <option value="">All documents</option>
                 {consoleData.documents.map((document) => (
                   <option key={document.id} value={document.id}>
-                    {document.subject} · {document.education_level} ({document.entries})
+                    {document.subject} · {document.education_level} ({document.entries}){document.archived_at || document.framework_retired ? " · Archived" : ""}
                   </option>
                 ))}
               </select>
@@ -770,6 +796,10 @@ export function SchemeReviewClient() {
               <span className="font-semibold text-zinc-950">{selectedDocument.filename}</span>
               <span className="mx-2 text-zinc-300">·</span>
               {selectedDocument.pending} pending · {selectedDocument.approved_unpromoted} approved · {selectedDocument.rejected} rejected · {selectedDocument.promoted} promoted
+              <button type="button" disabled={Boolean(action)} onClick={() => void changeSchemeArchive(selectedDocument)}
+                className="ml-3 rounded-lg border border-zinc-300 px-3 py-1 font-semibold disabled:opacity-50">
+                {selectedDocument.archived_at ? "Restore scheme" : "Archive scheme"}
+              </button>
             </div>
           ) : null}
         </section>
@@ -780,7 +810,7 @@ export function SchemeReviewClient() {
               <div>
                 <p className="font-semibold">{selected.size} selected on this page</p>
                 <p className="mt-1 text-xs text-emerald-100">
-                  Bulk review never promotes. Promotion has its own confirmation gate.
+                  Enter a review note to approve or reject the selection.
                 </p>
               </div>
               <div className="flex flex-1 flex-col gap-2 sm:flex-row xl:max-w-4xl">
@@ -813,7 +843,7 @@ export function SchemeReviewClient() {
                     onClick={() => requestPromotion([...selected])}
                     className="rounded-xl bg-amber-300 px-4 py-2 text-sm font-semibold text-amber-950 disabled:opacity-50"
                   >
-                    Promote selected row…
+                    Promote selected…
                   </button>
                 ) : null}
               </div>
@@ -870,7 +900,7 @@ export function SchemeReviewClient() {
                           type="checkbox"
                           aria-label={`Select ${entry.subject} ${entry.week_label}`}
                           checked={selected.has(entry.id)}
-                          disabled={promoted}
+                          disabled={promoted || inactiveDocuments.has(entry.document_id) || Boolean(action)}
                           onChange={() => toggleEntry(entry.id)}
                           className="h-4 w-4 rounded border-zinc-300 accent-emerald-800 disabled:opacity-30"
                         />
@@ -922,7 +952,7 @@ export function SchemeReviewClient() {
                           ) : null}
                         </details>
 
-                        {!promoted ? (
+                        {!promoted && !inactiveDocuments.has(entry.document_id) ? (
                           <div className="mt-4 flex flex-col gap-3 xl:flex-row xl:items-center">
                             <input
                               value={rowNote}
@@ -1115,10 +1145,10 @@ export function SchemeReviewClient() {
               Explicit promotion gate
             </p>
             <h2 className="mt-2 text-2xl font-semibold">
-              Promote this approved row?
+              Promote {promotionIds.length} approved {promotionIds.length === 1 ? "entry" : "entries"}?
             </h2>
             <p className="mt-3 text-sm leading-6 text-zinc-600">
-              Promotion creates canonical curriculum nodes and makes the approved scheme content available to KSI&apos;s curriculum graph. This is separate from approval and is never automatic.
+              Promoted entries become available to schools in Curriculum Intelligence.
             </p>
             <label className="mt-5 block text-sm font-medium text-zinc-700">
               Type <span className="font-bold text-zinc-950">PROMOTE</span> to confirm
