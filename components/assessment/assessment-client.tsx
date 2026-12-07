@@ -1,5 +1,6 @@
 "use client";
 
+import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -637,6 +638,7 @@ export function AssessmentClient() {
 
   return (
     <main className="text-zinc-950">
+      <GenerationStatusCard message={generating ? "Generating your assessment…" : null} />
       <header className="border-b border-zinc-200 bg-white">
         <div className="ksi-workspace-banner mx-auto flex max-w-7xl flex-col gap-3 px-5 py-5 sm:px-8 md:flex-row md:items-center md:justify-between">
           <div>

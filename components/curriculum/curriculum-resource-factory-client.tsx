@@ -1,5 +1,6 @@
 "use client";
 
+import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -101,6 +102,7 @@ export function CurriculumResourceFactoryClient() {
   const [classLevel, setClassLevel] = useState("");
   const [subjectName, setSubjectName] = useState("");
   const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ResourceDetail | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -171,6 +173,7 @@ export function CurriculumResourceFactoryClient() {
   }
 
   async function generate(item: FactoryItem) {
+    setGenerating(true);
     setBusyId(item.curriculum_objective_node_id);
     setError(null);
     setMessage(null);
@@ -199,6 +202,7 @@ export function CurriculumResourceFactoryClient() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The resource draft could not be generated.");
     } finally {
+      setGenerating(false);
       setBusyId(null);
     }
   }
@@ -267,6 +271,7 @@ export function CurriculumResourceFactoryClient() {
 
   return (
     <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+      <GenerationStatusCard message={generating ? "Generating your curriculum resource draft…" : null} />
       <Link href="/setup/curriculum" className="text-sm font-semibold text-emerald-900">← Curriculum Intelligence</Link>
 
       <section className="mt-5 rounded-3xl bg-emerald-950 p-7 text-white shadow-sm sm:p-9">
@@ -353,7 +358,7 @@ export function CurriculumResourceFactoryClient() {
                 ) : null}
                 <button
                   type="button"
-                  disabled={busyId === item.curriculum_objective_node_id}
+                  disabled={generating || busyId !== null}
                   onClick={() => void generate(item)}
                   className="rounded-xl bg-emerald-950 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
                 >

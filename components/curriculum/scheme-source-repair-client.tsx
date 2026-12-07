@@ -1,5 +1,6 @@
 "use client";
 
+import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
@@ -268,6 +269,7 @@ export function SchemeSourceRepairClient() {
 
   return (
     <section className="mx-auto mt-8 max-w-7xl px-5 sm:px-8">
+      <GenerationStatusCard message={busy ? progress ? "Extracting scheme of work…" : "Preparing curriculum source…" : null} />
       <details className="rounded-3xl border border-emerald-200 bg-white p-5 shadow-sm sm:p-7">
         <summary className="cursor-pointer text-xl font-bold text-emerald-950">Upload new curriculum</summary>
         <p className="mt-2 text-sm text-zinc-600">

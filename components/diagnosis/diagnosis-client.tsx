@@ -1,5 +1,6 @@
 "use client";
 
+import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -261,6 +262,7 @@ export function DiagnosisClient() {
 
   return (
     <main className="mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-9">
+      <GenerationStatusCard message={busy === "generate" ? "Generating your diagnosis draft…" : null} />
       <div className="grid gap-7 xl:grid-cols-[0.9fr_1.1fr]">
         <section className="space-y-5">
           <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">

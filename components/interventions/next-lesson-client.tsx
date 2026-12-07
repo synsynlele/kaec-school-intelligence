@@ -1,5 +1,6 @@
 "use client";
 
+import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
@@ -309,6 +310,7 @@ export function NextLessonClient() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-7 sm:px-8 sm:py-10">
+      <GenerationStatusCard message={busy ? "Generating your next HQLS lesson…" : null} />
       <div className="rounded-3xl border border-emerald-950/10 bg-white p-5 shadow-sm sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
           Closed-loop lesson handoff

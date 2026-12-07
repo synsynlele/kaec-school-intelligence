@@ -1,5 +1,6 @@
 "use client";
 
+import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
@@ -562,6 +563,7 @@ export function KaecDiagnosisClient() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-9">
+      <GenerationStatusCard message={busy === "generate" ? "Generating your diagnosis draft…" : null} />
       <div className="grid gap-7 xl:grid-cols-[0.95fr_1.05fr]">
         <section className="space-y-5">
           <div className="ksi-workspace-banner p-5 sm:p-6">
