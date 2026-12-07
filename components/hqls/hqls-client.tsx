@@ -1,5 +1,6 @@
 "use client";
 
+import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
@@ -828,6 +829,7 @@ const refreshLessons = useCallback(async () => {
 
   return (
     <main className="min-h-screen bg-stone-50 text-zinc-950">
+      <GenerationStatusCard message={generating ? "Generating your HQLS lesson…" : regeneratingStage !== null ? `Regenerating lesson stage ${regeneratingStage}…` : null} />
       <header className="border-b border-zinc-200 bg-white">
         <div className="ksi-workspace-banner mx-auto flex ksi-workspace-width flex-col gap-3 px-5 py-5 sm:px-8 md:flex-row md:items-center md:justify-between">
           <div>

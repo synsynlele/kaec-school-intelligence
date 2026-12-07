@@ -1,5 +1,6 @@
 "use client";
 
+import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -310,6 +311,7 @@ export function DiagnosisBuilderClient() {
 
   return (
     <main className="mx-auto ksi-workspace-width px-4 py-6 sm:px-8 sm:py-10">
+      <GenerationStatusCard message={busy ? "Generating your diagnosis draft…" : null} />
       <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
         <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-7">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">Student Diagnosis Intelligence</p>
