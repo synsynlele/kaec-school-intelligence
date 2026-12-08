@@ -202,6 +202,7 @@ export function KaecDiagnosisClient() {
 
   const [active, setActive] = useState<DiagnosisEntry | null>(null);
   const assessmentHandoffApplied = useRef(false);
+  const generationInFlight = useRef(false);
 
   const authenticatedFetch = useCallback(async (path: string, init?: RequestInit) => {
     const supabase = getBrowserSupabaseClient();
@@ -371,6 +372,7 @@ export function KaecDiagnosisClient() {
   }
 
   async function generate() {
+    if (generationInFlight.current) return;
     if (!data?.workspace || !studentId) return;
     const observations = teacherObservations(teacherSheet);
 
@@ -393,6 +395,7 @@ export function KaecDiagnosisClient() {
       return;
     }
 
+    generationInFlight.current = true;
     setBusy("generate");
     setError(null);
     setNotice(null);
@@ -443,6 +446,7 @@ export function KaecDiagnosisClient() {
         caught instanceof Error ? caught.message : "Diagnosis generation failed.",
       );
     } finally {
+      generationInFlight.current = false;
       setBusy(null);
     }
   }
