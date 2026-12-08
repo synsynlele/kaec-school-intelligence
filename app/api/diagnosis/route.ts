@@ -709,9 +709,15 @@ export async function GET(request: Request) {
     if (firstError) throw firstError;
 
     const classMap = new Map((classesResult.data ?? []).map((row) => [row.id, row.name]));
+    const itemsByAssessment = new Map<string, NonNullable<typeof itemsResult.data>>();
+    for (const item of itemsResult.data ?? []) {
+      const items = itemsByAssessment.get(item.assessment_id);
+      if (items) items.push(item);
+      else itemsByAssessment.set(item.assessment_id, [item]);
+    }
     const assessments = (assessmentsResult.data ?? []).map((assessment) => ({
       ...assessment,
-      items: (itemsResult.data ?? []).filter((item) => item.assessment_id === assessment.id),
+      items: itemsByAssessment.get(assessment.id) ?? [],
     }));
     const diagnoses = (diagnosesResult.data ?? []).map((diagnosis) => ({
       row: diagnosis,
