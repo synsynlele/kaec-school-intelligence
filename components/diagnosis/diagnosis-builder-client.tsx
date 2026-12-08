@@ -91,6 +91,7 @@ export function DiagnosisBuilderClient() {
   const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
   const [classSessions, setClassSessions] = useState<Record<string, string>>({});
   const handoffApplied = useRef(false);
+  const generationInFlight = useRef(false);
   const [savedDiagnosisClass, setSavedDiagnosisClass] = useState("");
   const [diagnosisSearch, setDiagnosisSearch] = useState("");
   const [diagnosisStatus, setDiagnosisStatus] = useState("all");
@@ -248,6 +249,7 @@ export function DiagnosisBuilderClient() {
   }
 
   async function generate() {
+    if (generationInFlight.current) return;
     if (!data) return;
     if (!classFilter) return setError("Select a class before choosing a learner.");
     if (!studentId || !eligibleStudents.some((student) => student.id === studentId)) {
@@ -259,6 +261,7 @@ export function DiagnosisBuilderClient() {
     if (mode === "quick_teacher" && observations.length < 2) return setError("Quick Teacher Diagnosis needs at least two first-hand observations or indicators.");
     if (mode !== "quick_teacher" && !assessmentId) return setError("Select the saved assessment used as diagnosis evidence.");
 
+    generationInFlight.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -302,6 +305,7 @@ export function DiagnosisBuilderClient() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Diagnosis generation failed.");
     } finally {
+      generationInFlight.current = false;
       setBusy(false);
     }
   }
