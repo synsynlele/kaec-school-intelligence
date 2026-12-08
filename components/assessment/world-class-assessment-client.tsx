@@ -3,7 +3,7 @@
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRef, FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { RecordListPagination, type RecordPageSize } from "@/components/shared/record-list-pagination";
@@ -358,6 +358,7 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
   const router = useRouter();
   const [state, setState] = useState<WorkspaceState | null>(null);
   const [loading, setLoading] = useState(true);
+  const generationInFlight = useRef(false);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -766,7 +767,8 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
 
   async function generateAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!state) return;
+    if (!state || generationInFlight.current) return;
+    generationInFlight.current = true;
     setGenerating(true);
     setError(null);
     setNotice(null);
@@ -861,6 +863,7 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
           : "The assessment could not be generated.",
       );
     } finally {
+      generationInFlight.current = false;
       setGenerating(false);
     }
   }
