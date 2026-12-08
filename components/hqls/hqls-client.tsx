@@ -3,7 +3,7 @@
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRef, FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { RecordListPagination, type RecordPageSize } from "@/components/shared/record-list-pagination";
@@ -287,6 +287,7 @@ export function HqlsClient({ editorOnly = false }: { editorOnly?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const generationInFlight = useRef(false);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [regeneratingStage, setRegeneratingStage] = useState<number | null>(
@@ -611,7 +612,8 @@ const refreshLessons = useCallback(async () => {
 
   async function generateLesson(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!state) return;
+    if (!state || generationInFlight.current) return;
+    generationInFlight.current = true;
     setGenerating(true);
     setError(null);
     setNotice(null);
@@ -678,6 +680,7 @@ const refreshLessons = useCallback(async () => {
           : "The HQLS lesson could not be generated.",
       );
     } finally {
+      generationInFlight.current = false;
       setGenerating(false);
     }
   }
