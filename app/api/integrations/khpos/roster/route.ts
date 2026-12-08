@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       return json({error:"Check the school ID and select a class and term."},400);
     }
     if(input.action==="scheduleKhpos") {
+      if(input.enabled===true) return json({error:"Automatic sync is disabled. Import manually."},400);
       if(input.enabled!==undefined && typeof input.enabled!=="boolean") return json({error:"Choose a valid schedule action."},400);
       const {data:{user}}=await db.auth.getUser(token.slice(7));
       if(!user) return json({error:"Sign in to manage the schedule."},401);

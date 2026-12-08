@@ -52,6 +52,7 @@ export async function POST(request:Request) {
   if(allowed.error) return json({error:allowed.error.message},403);
   await khpos(body.school,body.workspace,"pairCheck");
   if(body.action==="schedule"){
+   if(body.enabled===true)return json({error:"Automatic sync is disabled. Sync selected records instead."},400);
    const {data,error}=await db.rpc("ksi_registry_schedule_server",{p_actor:user.id,p_workspace:body.workspace,p_school:body.school,p_enabled:body.enabled??null});
    return error?json({error:error.message},403):json(data);
   }

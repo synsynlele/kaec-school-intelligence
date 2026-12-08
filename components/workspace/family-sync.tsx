@@ -11,7 +11,6 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
  const [rows,setRows]=useState<Remote[]>([]);
  const [after,setAfter]=useState<string|null>(null);
  const [enabled,setEnabled]=useState<boolean|null>(null);
- const [schedule,setSchedule]=useState<{enabled:boolean;status:string;lastRun?:string;reviewCount:number}|null>(null);
  const [checked,setChecked]=useState<string[]>([]);
  const [targets,setTargets]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);
@@ -31,7 +30,6 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
   try {
    const data=await api(action,input);
    if(action==="settings")setEnabled(data.enabled);
-   else if(action==="schedule")setSchedule(data);
    else {setRows(data.rows);setAfter(data.after);setChecked([]);setTargets({});setResults({});setNotice(data.rows.length?"Review the source families before importing.":"No shared parent records found.");}
   } catch(cause){setError(cause instanceof Error?cause.message:"Family synchronisation failed.");}
   finally{setBusy(false);}
@@ -49,16 +47,14 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
  return <details className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-white p-3">
   <summary className="cursor-pointer font-bold">Synchronise with KHP-OS</summary>
   <p className="text-sm text-zinc-600">Pair the same school, sync learners first, and approve family sharing on the source platform. Existing contact details and relationships are not overwritten. Imported family links do not grant portal access.</p>
-  <SchoolConnectionIds key={workspace} workspace={workspace} onSelect={id=>{if(busy)return;setScope(id);setEnabled(null);setSchedule(null);setRows([]);setChecked([]);setAfter(null);setResults({});}} />
+  <SchoolConnectionIds key={workspace} workspace={workspace} onSelect={id=>{if(busy)return;setScope(id);setEnabled(null);setRows([]);setChecked([]);setAfter(null);setResults({});}} />
   <label className="block text-sm font-semibold">Paired KHP-OS school ID
-   <input className={field} value={scope} disabled={busy} onChange={e=>{setScope(e.target.value.trim());setEnabled(null);setSchedule(null);setRows([]);setChecked([]);setAfter(null);setResults({});}} placeholder="School ID from KHP-OS" />
+   <input className={field} value={scope} disabled={busy} onChange={e=>{setScope(e.target.value.trim());setEnabled(null);setRows([]);setChecked([]);setAfter(null);setResults({});}} placeholder="School ID from KHP-OS" />
   </label>
   <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("settings")}>Check sharing</button>
   <button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("settings",{enabled:true})}>Enable sharing</button>
   <button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("settings",{enabled:false})}>Disable sharing</button>
   <button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("preview")}>Preview parents</button></div>
-  <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("schedule")}>Check automatic sync</button><button type="button" className={button} disabled={busy||!scope} onClick={()=>{if(window.confirm("Automatically import eligible family records daily? Existing contact details are preserved; possible duplicates need manual review."))void run("schedule",{enabled:true});}}>Enable daily sync</button><button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("schedule",{enabled:false})}>Pause daily sync</button></div>
-  {schedule&&<p className="text-sm">Daily sync: {schedule.enabled?"On":"Off"} · {schedule.status} · {schedule.reviewCount} need review{schedule.lastRun?" · Last run "+new Date(schedule.lastRun).toLocaleString():""}</p>}
   {enabled!==null&&<p className="text-sm">Sharing: {enabled?"Enabled":"Disabled"}</p>}
   {error&&<p role="alert" className="break-words text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="text-sm">{notice}</p>}
