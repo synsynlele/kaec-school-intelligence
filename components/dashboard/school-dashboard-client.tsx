@@ -99,20 +99,16 @@ export function SchoolDashboardClient() {
         }));
 
       const activeWorkspaceId = access.activeSchool.workspace_id;
-      const [lessonResult, assessmentResult, diagnosisResult, interventionResult, workspaceResult, draftDiagnosisResult, confirmedInterventionResult, recentLessons, recentAssessments, recentDiagnoses, recentInterventions] = await Promise.all([
-        supabase.from("lessons").select("id", { count: "exact", head: true }).eq("workspace_id", activeWorkspaceId).neq("status", "archived"),
-        supabase.from("assessments").select("id", { count: "exact", head: true }).eq("workspace_id", activeWorkspaceId).neq("status", "archived"),
-        supabase.from("diagnoses").select("id", { count: "exact", head: true }).eq("workspace_id", activeWorkspaceId).neq("status", "archived"),
-        supabase.from("intervention_handoffs").select("id", { count: "exact", head: true }).eq("workspace_id", activeWorkspaceId).neq("status", "archived"),
+      const [workspaceResult, draftDiagnosisResult, confirmedInterventionResult, recentLessons, recentAssessments, recentDiagnoses, recentInterventions] = await Promise.all([
         supabase.from("workspaces").select("logo_url").eq("id", activeWorkspaceId).single(),
         supabase.from("diagnoses").select("id", { count: "exact", head: true }).eq("workspace_id", activeWorkspaceId).eq("status", "draft"),
         supabase.from("intervention_handoffs").select("id", { count: "exact", head: true }).eq("workspace_id", activeWorkspaceId).eq("status", "confirmed"),
-        supabase.from("lessons").select("id,title,status,updated_at").eq("workspace_id", activeWorkspaceId).neq("status", "archived").order("updated_at", { ascending: false }).limit(4),
-        supabase.from("assessments").select("id,title,status,updated_at").eq("workspace_id", activeWorkspaceId).neq("status", "archived").order("updated_at", { ascending: false }).limit(4),
-        supabase.from("diagnoses").select("id,status,updated_at").eq("workspace_id", activeWorkspaceId).neq("status", "archived").order("updated_at", { ascending: false }).limit(4),
-        supabase.from("intervention_handoffs").select("id,status,updated_at").eq("workspace_id", activeWorkspaceId).neq("status", "archived").order("updated_at", { ascending: false }).limit(4),
+        supabase.from("lessons").select("id,title,status,updated_at", { count: "exact" }).eq("workspace_id", activeWorkspaceId).neq("status", "archived").order("updated_at", { ascending: false }).limit(4),
+        supabase.from("assessments").select("id,title,status,updated_at", { count: "exact" }).eq("workspace_id", activeWorkspaceId).neq("status", "archived").order("updated_at", { ascending: false }).limit(4),
+        supabase.from("diagnoses").select("id,status,updated_at", { count: "exact" }).eq("workspace_id", activeWorkspaceId).neq("status", "archived").order("updated_at", { ascending: false }).limit(4),
+        supabase.from("intervention_handoffs").select("id,status,updated_at", { count: "exact" }).eq("workspace_id", activeWorkspaceId).neq("status", "archived").order("updated_at", { ascending: false }).limit(4),
       ]);
-      const metricError = lessonResult.error ?? assessmentResult.error ?? diagnosisResult.error ?? interventionResult.error ?? workspaceResult.error ?? draftDiagnosisResult.error ?? confirmedInterventionResult.error ?? recentLessons.error ?? recentAssessments.error ?? recentDiagnoses.error ?? recentInterventions.error;
+      const metricError = workspaceResult.error ?? draftDiagnosisResult.error ?? confirmedInterventionResult.error ?? recentLessons.error ?? recentAssessments.error ?? recentDiagnoses.error ?? recentInterventions.error;
       if (metricError) throw metricError;
 
       setState({
@@ -122,10 +118,10 @@ export function SchoolDashboardClient() {
         schoolLogoUrl: workspaceResult.data?.logo_url ?? null,
         schools,
         metrics: {
-          lessons: lessonResult.count ?? 0,
-          assessments: assessmentResult.count ?? 0,
-          diagnoses: diagnosisResult.count ?? 0,
-          interventions: interventionResult.count ?? 0,
+          lessons: recentLessons.count ?? 0,
+          assessments: recentAssessments.count ?? 0,
+          diagnoses: recentDiagnoses.count ?? 0,
+          interventions: recentInterventions.count ?? 0,
           draftDiagnoses: draftDiagnosisResult.count ?? 0,
           confirmedInterventions: confirmedInterventionResult.count ?? 0,
         },
