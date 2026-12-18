@@ -114,3 +114,21 @@ assert.ok(anonymousShare.status>=400 && anonymousShare.status<500,"Guest cannot 
 const bypass=await request(sharePath,{token:reentered,method:"POST",body:share});
 assert.ok(bypass.status>=400 && bypass.status<500,"Browser cannot bypass owner-authorized save");
 console.log("Private sharing drafts: owner readback, other-teacher denial, guest denial, and browser write denial passed.");
+
+const draftWithId = expectStatus(await request(sharePath+"?select=id",{token:reentered}),200,"Owner can choose their sharing draft")[0];
+const shareArgs={p_actor:teacher.id,p_draft:draftWithId.id,p_recipient:other.id};
+assert.equal(expectStatus(await rpc("ksi_share_private_copy",{...shareArgs,p_actor:other.id}),200,"Non-owner cannot share that draft"),null);
+const denied=await rpc("ksi_share_private_copy",shareArgs,reentered,anon);
+assert.ok(denied.status>=400 && denied.status<500,"Browser cannot impersonate the server");
+const copyId=expectStatus(await rpc("ksi_share_private_copy",shareArgs),200,"Server shares with chosen colleague");
+assert.ok(copyId);
+const receivedArgs={p_actor:other.id,p_sent:false};
+const received=expectStatus(await rpc("ksi_list_private_copies",receivedArgs),200,"Colleague opens received copy");
+assert.deepEqual(received.map(({id,title,body})=>({id,title,body})),[{id:copyId,title:share.title,body:share.body}]);
+const directRead=await rpc("ksi_list_private_copies",receivedArgs,otherToken,anon);
+assert.ok(directRead.status>=400 && directRead.status<500,"Browser cannot call the privileged read");
+assert.deepEqual(expectStatus(await rpc("ksi_list_private_copies",{p_actor:teacher.id,p_sent:false}),200,"No received copy for a non-recipient"),[]);
+assert.equal(expectStatus(await rpc("ksi_revoke_private_copy",{p_actor:other.id,p_copy:copyId}),200,"Recipient cannot revoke as owner"),null);
+assert.equal(expectStatus(await rpc("ksi_revoke_private_copy",{p_actor:teacher.id,p_copy:copyId}),200,"Owner removes access"),copyId);
+assert.deepEqual(expectStatus(await rpc("ksi_list_private_copies",receivedArgs),200,"Recipient can no longer read revoked copy"),[]);
+console.log("Local Supabase REST: private copy visible to named colleague, direct browser calls denied, owner revocation removes access.");

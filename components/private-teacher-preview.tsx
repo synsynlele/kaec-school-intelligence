@@ -224,7 +224,117 @@ function PrivatePlanAdmin({ token }: { token: string }) {
 
 type ResourceShareDraft = { id: string; title: string; kind: "lesson" | "assessment" | "activity"; body: string };
 
-function PrivateResourceSharing({ token }: { token: string }) {
+type SharedCopy = ResourceShareDraft & { shared_at: string };
+
+function PrivateSharedCopies({ token, userId, drafts }: { token: string; userId: string; drafts: ResourceShareDraft[] }) {
+  const [copies, setCopies] = useState<{ sent: SharedCopy[]; received: SharedCopy[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [revokeId, setRevokeId] = useState<string | null>(null);
+  const path = endpoint + "/sharing/copies";
+  const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const field = "block w-full rounded-lg border border-slate-400 px-3 py-2";
+  const button = "min-h-11 rounded-lg border border-slate-400 px-3 py-2 font-semibold disabled:opacity-50";
+
+  async function refresh() {
+    const read = async (direction: "sent" | "received"): Promise<SharedCopy[]> => {
+      const response = await fetch(path + "?direction=" + direction, { headers, cache: "no-store" });
+      if (!response.ok) throw new Error("Copies unavailable");
+      const data = await response.json();
+      if (!Array.isArray(data.copies)) throw new Error("Invalid copies");
+      return data.copies;
+    };
+    try {
+      const [sent, received] = await Promise.all([read("sent"), read("received")]);
+      setCopies({ sent, received });
+      return true;
+    } catch {
+      setCopies(null);
+      return false;
+    }
+  }
+
+  async function run(action?: () => Promise<string>) {
+    if (busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = action ? await action() : "";
+      const refreshed = await refresh();
+      setNotice([result, refreshed ? "" : "Couldn’t load shared copies. Try refreshing."].filter(Boolean).join(" "));
+    } catch {
+      setNotice("Couldn’t complete that request. Refresh the list before trying again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function share(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    void run(async () => {
+      const response = await fetch(path, { method: "POST", headers, body: JSON.stringify({
+        draftId: fields.get("draftId"), recipientId: String(fields.get("recipientId") ?? "").trim(),
+        confirm: fields.has("confirmed"),
+      }) });
+      if (response.status === 409) return "Couldn’t share. Check the colleague’s code or whether you already shared this copy.";
+      if (response.status === 400) return "Enter the complete colleague code and confirm the share.";
+      if (!response.ok) throw new Error("Share unavailable");
+      form.reset();
+      return "Copy shared with that colleague only.";
+    });
+  }
+
+  function revoke(id: string) {
+    void run(async () => {
+      const response = await fetch(path + "?id=" + encodeURIComponent(id), { method: "DELETE", headers });
+      if (!response.ok && response.status !== 404) throw new Error("Revoke unavailable");
+      setRevokeId(null);
+      return response.ok ? "Access removed. Your private draft is unchanged." : "That shared copy is no longer available.";
+    });
+  }
+
+  return <section className="mt-6 border-t border-slate-200 pt-5" aria-label="Private resource sharing">
+    <h2 className="font-semibold text-[#0B3268]">Share with one colleague</h2>
+    <p className="mt-2 text-sm text-slate-700">Ask your colleague for their code. No email or public link is sent.</p>
+    <details className="my-3">
+      <summary className="cursor-pointer font-semibold">My colleague code</summary>
+      <label className="mt-2 block text-sm">Give this only to the colleague you want to receive copies from.
+        <input className={field + " font-mono text-sm"} aria-label="Your colleague code" readOnly value={userId} onFocus={event => event.currentTarget.select()} />
+      </label>
+    </details>
+    {drafts.length > 0 && <form onSubmit={share}>
+      <fieldset disabled={busy} className="grid gap-3">
+        <label>Private draft<select className={field} name="draftId" defaultValue="" required>
+          <option value="" disabled>Choose a draft</option>
+          {drafts.map(draft => <option key={draft.id} value={draft.id}>{draft.title}</option>)}
+        </select></label>
+        <label>Colleague’s code<input className={field} name="recipientId" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={60} required /></label>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" name="confirmed" required />This copy contains no learner, answer-key or private school information.</label>
+        <button type="submit" className={button}>Share this copy</button>
+      </fieldset>
+    </form>}
+    <button type="button" className={button + " mt-3"} onClick={() => void run()} disabled={busy}>{copies ? "Refresh shared copies" : "Load shared copies"}</button>
+    <p className="mt-2 text-sm" role="status">{busy ? "Working…" : notice}</p>
+    {copies && (["received", "sent"] as const).map(direction => <section key={direction} className="mt-4">
+      <h3 className="font-semibold">{direction === "received" ? "Received copies" : "Copies I shared"}</h3>
+      {copies[direction].length === 0 ? <p className="text-sm text-slate-600">No copies yet.</p> :
+        <ul className="mt-2 space-y-2">{copies[direction].map(copy => <li className="rounded-lg bg-slate-50 p-3" key={copy.id}>
+          <details><summary className="cursor-pointer font-semibold">{copy.title}</summary>
+            <p className="mt-2 whitespace-pre-wrap break-words">{copy.body}</p>
+          </details>
+          {direction === "sent" && (revokeId === copy.id ? <div className="mt-2 flex flex-wrap gap-2">
+            <p className="w-full text-sm">This removes access in KSI, not any copy the recipient already made.</p>
+            <button type="button" className={button} disabled={busy} onClick={() => revoke(copy.id)}>Confirm removal</button>
+            <button type="button" className={button} disabled={busy} onClick={() => setRevokeId(null)}>Cancel</button>
+          </div> : <button type="button" className={button + " mt-2"} disabled={busy} onClick={() => setRevokeId(copy.id)}>Remove access</button>)}
+        </li>)}</ul>}
+    </section>)}
+  </section>;
+}
+
+function PrivateResourceSharing({ token, userId }: { token: string; userId: string }) {
   const [drafts, setDrafts] = useState<ResourceShareDraft[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -279,6 +389,7 @@ function PrivateResourceSharing({ token }: { token: string }) {
         <p className="mt-2 whitespace-pre-wrap break-words">{draft.body}</p>
       </details>
     </li>)}</ul>}
+    <PrivateSharedCopies token={token} userId={userId} drafts={drafts} />
   </details>;
 }
 
@@ -286,7 +397,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
   const [client] = useState(() => createClient(url, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   }));
-  const [session, setSession] = useState<{ token: string; drafts: WorkspaceProps["drafts"] } | null>(null);
+  const [session, setSession] = useState<{ token: string; userId: string; drafts: WorkspaceProps["drafts"] } | null>(null);
   const [showWelcome, setShowWelcome] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -314,7 +425,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
         return;
       }
       setShowWelcome(state.drafts.length === 0);
-      setSession({ token, drafts: state.drafts });
+      setSession({ token, userId: data.session.user.id, drafts: state.drafts });
     } catch {
       setMessage("The local preview could not be reached.");
     } finally {
@@ -357,7 +468,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview token={session.token} /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /><PrivateResourceSharing token={session.token} /></>}
+      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview token={session.token} /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /><PrivateResourceSharing key={session.userId} token={session.token} userId={session.userId} /></>}
     </>
   );
   return (

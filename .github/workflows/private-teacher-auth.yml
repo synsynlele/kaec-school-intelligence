@@ -7,6 +7,9 @@ on:
       - .github/workflows/private-teacher-auth.yml
       - docs/sql/independent-teacher-storage.sql
       - docs/sql/private-teacher-share-drafts.sql
+      - docs/sql/private-teacher-resource-copies.sql
+      - app/api/private-teacher-preview/sharing/copies/route.ts
+      - components/private-teacher-preview.tsx
       - scripts/verify-private-workspace-supabase.mjs
   push:
     branches:
@@ -15,6 +18,9 @@ on:
       - .github/workflows/private-teacher-auth.yml
       - docs/sql/independent-teacher-storage.sql
       - docs/sql/private-teacher-share-drafts.sql
+      - docs/sql/private-teacher-resource-copies.sql
+      - app/api/private-teacher-preview/sharing/copies/route.ts
+      - components/private-teacher-preview.tsx
       - scripts/verify-private-workspace-supabase.mjs
 
 permissions:
@@ -52,6 +58,7 @@ jobs:
           }
           docker exec -i supabase_db_ksi-teacher-check psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$repo/docs/sql/independent-teacher-storage.sql"
           docker exec -i supabase_db_ksi-teacher-check psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$repo/docs/sql/private-teacher-share-drafts.sql"
+          docker exec -i supabase_db_ksi-teacher-check psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$repo/docs/sql/private-teacher-resource-copies.sql"
           set -a
           source <(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')
           set +a
