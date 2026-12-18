@@ -1,0 +1,34 @@
+name: KSI Paystack hosted sandbox checkout
+on:
+  push:
+    branches: [feat/operation-100x-independent-teacher]
+    paths: [.github/workflows/paystack-hosted-sandbox.yml, scripts/verify-paystack-hosted-sandbox.mjs]
+permissions:
+  contents: read
+concurrency:
+  group: ksi-paystack-hosted-sandbox
+  cancel-in-progress: false
+jobs:
+  isolated-checkout:
+    if: github.ref == 'refs/heads/feat/operation-100x-independent-teacher'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: ksi-paystack-sandbox
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Set up Chromium without payment credentials
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ksi-browser" playwright@1.55.1 --ignore-scripts --no-audit --no-fund
+          "$RUNNER_TEMP/ksi-browser/node_modules/.bin/playwright" install chromium
+      - name: Verify one hosted sandbox payment
+        env:
+          TEST_KEY: ${{ secrets.KSI_PAYSTACK_TEST_SECRET }}
+          PLAN_CODE: ${{ vars.KSI_PAYSTACK_TEST_PLAN_CODE }}
+        run: |
+          export PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/ksi-browser/package.json"
+          node scripts/verify-paystack-hosted-sandbox.mjs
