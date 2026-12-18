@@ -15,3 +15,6 @@ The draft preview page is `/auth/private-teacher-preview`. It returns 404 outsid
 - Verify the flow with test credentials and disposable accounts only. Exercise success, abandonment, failed renewal, duplicated events, cancellation and untouched school flows. Do not connect a live merchant, enable registration, or charge until separately approved. Set allowances and price only after measuring generation cost and teacher usage.
 
 Provider references: [Paystack hosted checkout](https://paystack.com/docs/v2/payments/online/checkout) and [recurring billing](https://paystack.com/docs/v2/payments/recurring).
+
+### Local subscription admin
+Apply `docs/sql/private-teacher-plan-draft.sql` to the disposable database only. Set `KSI_PRIVATE_TEACHER_BILLING_ADMIN_ID` server-side to one entitled, confirmed disposable teacher’s Auth UUID. In the local preview, this account alone gets **KSI Admin: Subscriptions**. The monthly NGN draft is saved separately; it does not publish a plan, change usage limits, give school access, or contact Paystack. The plan table starts empty.

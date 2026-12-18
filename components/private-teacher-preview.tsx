@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient } from "@supabase/supabase-js";
-import { useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
 import { PrivateTeacherWorkspace } from "@/components/private-teacher-workspace";
 
 type WorkspaceProps = ComponentProps<typeof PrivateTeacherWorkspace>;
@@ -108,6 +108,64 @@ function PrivateGrowthPreview() {
   );
 }
 
+type PlanDraft = { amount_kobo: number; lesson_limit: number; assessment_limit: number };
+function PrivatePlanAdmin({ token }: { token: string }) {
+  const [plan, setPlan] = useState<PlanDraft | null>(null);
+  const [available, setAvailable] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetch(endpoint + "/plan", { cache: "no-store", signal: abort.signal, headers: { Authorization: "Bearer " + token } })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { plan } = await response.json();
+        if (!abort.signal.aborted) { setPlan(plan); setAvailable(true); }
+      }).catch(() => undefined);
+    return () => abort.abort();
+  }, [token]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    const price = String(fields.get("price") ?? "").trim();
+    if (!/^\d+(?:\.\d{1,2})?$/.test(price)) { setMessage("Enter a naira amount with up to two decimal places."); return; }
+    const [naira, kobo = ""] = price.split(".");
+    const draft = { amount_kobo: Number(naira) * 100 + Number(kobo.padEnd(2, "0")),
+      lesson_limit: Number(fields.get("lessons")), assessment_limit: Number(fields.get("assessments")) };
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch(endpoint + "/plan", {
+        method: "PUT", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      if (!response.ok) { setMessage("Couldn’t save the draft. Check the values and try again."); return; }
+      const data = await response.json();
+      setPlan(data.plan);
+      setMessage("Draft saved. Payments are still off.");
+    } catch {
+      setMessage("Couldn’t reach the preview. Try again.");
+    } finally { setBusy(false); }
+  }
+
+  if (!available) return null;
+  const field = "block w-full rounded-lg border border-slate-400 px-3 py-2";
+  return <details className="mx-4 my-8 rounded-xl border border-slate-200 bg-white p-4 text-slate-950 sm:mx-auto sm:max-w-3xl">
+    <summary className="cursor-pointer font-semibold text-[#0B3268]">KSI Admin: Subscriptions</summary>
+    <p className="mt-3 text-sm text-slate-700">Local draft only. This doesn’t publish a plan or connect payments.</p>
+    <form className="mt-4 grid gap-3" onSubmit={save}>
+      <p>Currency: NGN · Billing cycle: Monthly</p>
+      <label>Monthly price in naira<input className={field} name="price" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required defaultValue={plan ? (plan.amount_kobo / 100).toFixed(2) : ""} /></label>
+      <label>Lessons per month<input className={field} name="lessons" type="number" min="1" max="1000" step="1" required defaultValue={plan?.lesson_limit} /></label>
+      <label>Assessments per month<input className={field} name="assessments" type="number" min="1" max="1000" step="1" required defaultValue={plan?.assessment_limit} /></label>
+      <button className="min-h-11 rounded-lg bg-[#0B3268] px-4 py-2 text-white" type="submit" disabled={busy}>Save plan draft</button>
+    </form>
+    <p className="mt-3" role="status">{message}</p>
+  </details>;
+}
+
 export function PrivateTeacherPreview({ url, publishableKey }: { url: string; publishableKey: string }) {
   const [client] = useState(() => createClient(url, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -183,7 +241,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview /><PrivateGrowthPreview /></>}
+      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /></>}
     </>
   );
   return (
