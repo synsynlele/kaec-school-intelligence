@@ -33,16 +33,19 @@ returns uuid language sql security invoker set search_path = '' as $$
   returning id;
 $$;
 
-create function public.ksi_list_private_copies(p_actor uuid, p_sent boolean)
+create function public.ksi_list_private_copies(p_actor uuid, p_sent boolean,
+  p_before_at timestamptz default null, p_before_id uuid default null)
 returns table (id uuid, title text, kind text, body text, shared_at timestamptz)
 language sql stable security invoker set search_path = '' as $$
   select c.id, c.title, c.kind, c.body, c.shared_at
   from public.ksi_private_resource_copies c
   join public.ksi_personal_entitlements o on o.user_id = c.owner_id and o.enabled
   join public.ksi_personal_entitlements r on r.user_id = c.recipient_id and r.enabled
-  where (p_sent and c.owner_id = p_actor) or (not p_sent and c.recipient_id = p_actor)
+  where ((p_sent and c.owner_id = p_actor) or (not p_sent and c.recipient_id = p_actor))
+    and ((p_before_at is null and p_before_id is null) or
+      (c.shared_at, c.id) < (p_before_at, p_before_id))
   order by c.shared_at desc, c.id desc
-  limit 20;
+  limit 21;
 $$;
 
 create function public.ksi_revoke_private_copy(p_actor uuid, p_copy uuid)
@@ -54,9 +57,9 @@ returns uuid language sql security invoker set search_path = '' as $$
 $$;
 
 revoke all on function public.ksi_share_private_copy(uuid, uuid, uuid) from public, anon, authenticated;
-revoke all on function public.ksi_list_private_copies(uuid, boolean) from public, anon, authenticated;
+revoke all on function public.ksi_list_private_copies(uuid, boolean, timestamptz, uuid) from public, anon, authenticated;
 revoke all on function public.ksi_revoke_private_copy(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.ksi_share_private_copy(uuid, uuid, uuid) to service_role;
-grant execute on function public.ksi_list_private_copies(uuid, boolean) to service_role;
+grant execute on function public.ksi_list_private_copies(uuid, boolean, timestamptz, uuid) to service_role;
 grant execute on function public.ksi_revoke_private_copy(uuid, uuid) to service_role;
 commit;

@@ -48,6 +48,33 @@ try {
   await db.query("update public.ksi_personal_entitlements set enabled=true where user_id=$1", [recipient]);
   await db.exec("set role service_role");
   assert.deepEqual(await list(recipient), []);
+  await db.exec("reset role");
+  await db.query(`
+    with drafts as (
+      insert into public.ksi_private_share_drafts(user_id,title,kind,body)
+      select $1, 'Extra ' || i, 'activity', 'Synthetic text' from generate_series(1,23) i
+      returning id,title,kind,body
+    )
+    insert into public.ksi_private_resource_copies(draft_id,owner_id,recipient_id,title,kind,body,shared_at)
+    select id,$1,$2,title,kind,body,'2026-12-01T12:00:00Z' from drafts
+  `, [owner, recipient]);
+  await db.exec("set role service_role");
+  const first = (await list(owner, true)).slice(0,20);
+  assert.equal(first.length,20);
+  const boundary = first[19];
+  const nextPage = async (actor, sent) => (await db.query(
+    "select * from public.ksi_list_private_copies($1,$2,$3,$4)",
+    [actor,sent,boundary.shared_at,boundary.id],
+  )).rows;
+  const older = await nextPage(owner,true);
+  assert.equal(older.length,3);
+  assert.equal(new Set([...first,...older].map(copy => copy.id)).size,23);
+  assert.deepEqual(await nextPage(other,false),[]);
+  assert.deepEqual((await nextPage(recipient,false)).map(copy => copy.id),older.map(copy => copy.id));
+  const oldest = older.at(-1).id;
+  assert.equal(await revoke(owner,oldest),oldest);
+  assert.equal((await nextPage(recipient,false)).length,2);
+  console.log("Sharing history: paging through 23 tied timestamps has no duplicates; oldest copy can be revoked.");
   for (const role of ["anon","authenticated"]) {
     await db.exec("reset role; set role " + role);
     await assert.rejects(db.query("select * from public.ksi_private_resource_copies"), { code: "42501" });

@@ -227,7 +227,7 @@ type ResourceShareDraft = { id: string; title: string; kind: "lesson" | "assessm
 type SharedCopy = ResourceShareDraft & { shared_at: string };
 
 function PrivateSharedCopies({ token, userId, drafts }: { token: string; userId: string; drafts: ResourceShareDraft[] }) {
-  const [copies, setCopies] = useState<{ sent: SharedCopy[]; received: SharedCopy[] } | null>(null);
+  const [copies, setCopies] = useState<Record<"sent" | "received", { rows: SharedCopy[]; hasMore: boolean }> | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [revokeId, setRevokeId] = useState<string | null>(null);
@@ -236,14 +236,20 @@ function PrivateSharedCopies({ token, userId, drafts }: { token: string; userId:
   const field = "block w-full rounded-lg border border-slate-400 px-3 py-2";
   const button = "min-h-11 rounded-lg border border-slate-400 px-3 py-2 font-semibold disabled:opacity-50";
 
+  async function read(direction: "sent" | "received", before?: SharedCopy) {
+    const query = new URLSearchParams({ direction });
+    if (before) {
+      query.set("beforeAt", before.shared_at);
+      query.set("beforeId", before.id);
+    }
+    const response = await fetch(path + "?" + query, { headers, cache: "no-store" });
+    if (!response.ok) throw new Error("Copies unavailable");
+    const data = await response.json();
+    if (!Array.isArray(data.copies)) throw new Error("Invalid copies");
+    return { rows: data.copies as SharedCopy[], hasMore: data.hasMore === true };
+  }
+
   async function refresh() {
-    const read = async (direction: "sent" | "received"): Promise<SharedCopy[]> => {
-      const response = await fetch(path + "?direction=" + direction, { headers, cache: "no-store" });
-      if (!response.ok) throw new Error("Copies unavailable");
-      const data = await response.json();
-      if (!Array.isArray(data.copies)) throw new Error("Invalid copies");
-      return data.copies;
-    };
     try {
       const [sent, received] = await Promise.all([read("sent"), read("received")]);
       setCopies({ sent, received });
@@ -251,6 +257,27 @@ function PrivateSharedCopies({ token, userId, drafts }: { token: string; userId:
     } catch {
       setCopies(null);
       return false;
+    }
+  }
+
+  async function loadOlder(direction: "sent" | "received") {
+    const rows = copies?.[direction].rows;
+    const before = rows?.[rows.length - 1];
+    if (busy || !before) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const next = await read(direction, before);
+      setCopies(previous => {
+        if (!previous) return previous;
+        const rows = previous[direction].rows;
+        const ids = new Set(rows.map(row => row.id));
+        return { ...previous, [direction]: { rows: [...rows, ...next.rows.filter(row => !ids.has(row.id))], hasMore: next.hasMore } };
+      });
+    } catch {
+      setNotice("Couldn’t load older copies. Try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -319,8 +346,8 @@ function PrivateSharedCopies({ token, userId, drafts }: { token: string; userId:
     <p className="mt-2 text-sm" role="status">{busy ? "Working…" : notice}</p>
     {copies && (["received", "sent"] as const).map(direction => <section key={direction} className="mt-4">
       <h3 className="font-semibold">{direction === "received" ? "Received copies" : "Copies I shared"}</h3>
-      {copies[direction].length === 0 ? <p className="text-sm text-slate-600">No copies yet.</p> :
-        <ul className="mt-2 space-y-2">{copies[direction].map(copy => <li className="rounded-lg bg-slate-50 p-3" key={copy.id}>
+      {copies[direction].rows.length === 0 ? <p className="text-sm text-slate-600">No copies yet.</p> :
+        <ul className="mt-2 space-y-2">{copies[direction].rows.map(copy => <li className="rounded-lg bg-slate-50 p-3" key={copy.id}>
           <details><summary className="cursor-pointer font-semibold">{copy.title}</summary>
             <p className="mt-2 whitespace-pre-wrap break-words">{copy.body}</p>
           </details>
@@ -330,6 +357,8 @@ function PrivateSharedCopies({ token, userId, drafts }: { token: string; userId:
             <button type="button" className={button} disabled={busy} onClick={() => setRevokeId(null)}>Cancel</button>
           </div> : <button type="button" className={button + " mt-2"} disabled={busy} onClick={() => setRevokeId(copy.id)}>Remove access</button>)}
         </li>)}</ul>}
+      {copies[direction].hasMore && <button type="button" className={button + " mt-2"} disabled={busy}
+        onClick={() => void loadOlder(direction)}>Load older {direction} copies</button>}
     </section>)}
   </section>;
 }

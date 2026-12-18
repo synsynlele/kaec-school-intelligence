@@ -29,10 +29,19 @@ const isUuid = (value: unknown): value is string => typeof value === "string" &&
 export async function GET(request: Request) {
   const ctx = await context(request);
   if (!ctx.ok) return ctx.response;
-  const direction = new URL(request.url).searchParams.get("direction");
+  const query = new URL(request.url).searchParams;
+  const direction = query.get("direction");
   if (direction !== "sent" && direction !== "received") return reply(400);
-  const { data, error } = await ctx.db.rpc("ksi_list_private_copies", { p_actor: ctx.owner, p_sent: direction === "sent" });
-  return error ? reply(503) : reply(200, { copies: data });
+  const beforeAt = query.get("beforeAt");
+  const beforeId = query.get("beforeId");
+  if ((beforeAt !== null || beforeId !== null) &&
+      (!isUuid(beforeId) || !beforeAt || beforeAt.length > 40 || !/^\d{4}-\d{2}-\d{2}T/.test(beforeAt) ||
+       !Number.isFinite(Date.parse(beforeAt)))) return reply(400);
+  const { data, error } = await ctx.db.rpc("ksi_list_private_copies", {
+    p_actor: ctx.owner, p_sent: direction === "sent", p_before_at: beforeAt, p_before_id: beforeId,
+  });
+  if (error || !Array.isArray(data)) return reply(503);
+  return reply(200, { copies: data.slice(0, 20), hasMore: data.length > 20 });
 }
 
 export async function POST(request: Request) {
