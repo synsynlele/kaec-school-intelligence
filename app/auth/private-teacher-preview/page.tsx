@@ -5,7 +5,7 @@ import { getPrivateTeacherPreviewConfig } from "@/lib/auth/private-teacher-previ
 export const dynamic = "force-dynamic";
 
 export default function Page() {
-  const config = getPrivateTeacherPreviewConfig();
+  const config = getPrivateTeacherPreviewConfig(process.env, true);
   if (!config) notFound();
-  return <PrivateTeacherPreview url={config.url} publishableKey={config.publishableKey} />;
+  return <PrivateTeacherPreview url={config.url} publishableKey={config.publishableKey} hostedPilot={Boolean(config.hostedUserId)} />;
 }

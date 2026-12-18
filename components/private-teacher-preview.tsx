@@ -422,7 +422,7 @@ function PrivateResourceSharing({ token, userId }: { token: string; userId: stri
   </details>;
 }
 
-export function PrivateTeacherPreview({ url, publishableKey }: { url: string; publishableKey: string }) {
+export function PrivateTeacherPreview({ url, publishableKey, hostedPilot = false }: { url: string; publishableKey: string; hostedPilot?: boolean }) {
   const [client] = useState(() => createClient(url, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   }));
@@ -497,7 +497,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview token={session.token} /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /><PrivateResourceSharing key={session.userId} token={session.token} userId={session.userId} /></>}
+      }} />{!hostedPilot && <><PrivateInvitationPreview /><PrivateSubscriptionPreview token={session.token} /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /><PrivateResourceSharing key={session.userId} token={session.token} userId={session.userId} /></>}</>}
     </>
   );
   return (

@@ -10,7 +10,7 @@ function json(body: unknown, status = 200) {
 }
 
 function requestContext(request: Request) {
-  const config = getPrivateTeacherPreviewConfig();
+  const config = getPrivateTeacherPreviewConfig(process.env, true);
   if (!config) return { ok: false, response: json({ status: "closed" }, 404) } as const;
   const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
   if (!token) return { ok: false, response: json({ status: "unauthenticated" }, 401) } as const;
@@ -26,6 +26,7 @@ export async function GET(request: Request) {
   if (!ctx.ok) return ctx.response;
   const { data, error } = await ctx.userClient.auth.getUser(ctx.token);
   if (error || !data.user?.email_confirmed_at) return json({ status: "unauthenticated" }, 401);
+  if (ctx.config.hostedUserId && data.user.id !== ctx.config.hostedUserId) return json({ status: "ineligible" }, 403);
   const entitlement = await ctx.userClient.from("ksi_personal_entitlements").select("enabled").eq("user_id", data.user.id).maybeSingle();
   if (entitlement.error) return json({ status: "unavailable" }, 503);
   if (!entitlement.data?.enabled) return json({ status: "ineligible" }, 403);
@@ -47,6 +48,14 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const ctx = requestContext(request);
   if (!ctx.ok) return ctx.response;
+  if (ctx.config.hostedUserId) {
+    const { data, error } = await ctx.userClient.auth.getUser(ctx.token);
+    if (error || !data.user?.email_confirmed_at) return json({ status: "unauthenticated" }, 401);
+    if (data.user.id !== ctx.config.hostedUserId) return json({ status: "ineligible" }, 403);
+    if (process.env.KSI_HOSTED_TEACHER_PILOT_GENERATION !== "true" || !process.env.OPENAI_API_KEY?.trim()) {
+      return json({ status: "closed" }, 503);
+    }
+  }
   const raw = await request.text();
   if (raw.length > 4096) return json({ status: "invalid" }, 413);
   let body: unknown;
