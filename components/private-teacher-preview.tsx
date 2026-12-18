@@ -38,6 +38,44 @@ function PrivateInvitationPreview() {
 
 function PrivateSubscriptionPreview({ token }: { token: string }) {
   const [offer, setOffer] = useState<PlanDraft | null>(null);
+  const [canCheckout, setCanCheckout] = useState(false);
+  const [returnParams, setReturnParams] = useState<{ reference: string; transactionId: string } | null>(null);
+  const [paymentMessage, setPaymentMessage] = useState("");
+  const [processing, setProcessing] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("tx_ref");
+    const transactionId = params.get("transaction_id");
+    if (reference && transactionId) setReturnParams({ reference, transactionId });
+    if (reference && !transactionId) setPaymentMessage("Checkout ended without a verifiable payment.");
+    const abort = new AbortController();
+    void fetch(endpoint + "/checkout", { signal: abort.signal, headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+      .then((r) => { if (!abort.signal.aborted) setCanCheckout(r.ok); }).catch(() => undefined);
+    return () => abort.abort();
+  }, [token]);
+
+  async function payment(action: "start" | "verify") {
+    if (processing) return;
+    setProcessing(true);
+    setPaymentMessage("");
+    try {
+      const response = await fetch(endpoint + "/checkout", { method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify(action === "start" ? { action, displayedAmount: offer?.amount_kobo } : { action, ...returnParams }),
+      });
+      const data = await response.json();
+      if (response.ok && data.status === "checkout") {
+        const url = new URL(data.url);
+        if (url.origin !== "https://checkout.flutterwave.com" || url.username || url.password) throw new Error("Invalid checkout origin");
+        window.location.assign(url.href);
+        return;
+      }
+      setPaymentMessage(data.status === "test_payment_verified" ? "Test payment verified. No account limits changed." :
+        data.status === "plan_changed" ? "The test price changed. Reload the preview and review it again." :
+        "Test payment could not be verified. No account limits changed.");
+    } catch { setPaymentMessage("The test checkout is unavailable."); }
+    finally { setProcessing(false); }
+  }
   useEffect(() => {
     const abort = new AbortController();
     void fetch(endpoint + "/offer", { cache: "no-store", signal: abort.signal, headers: { Authorization: "Bearer " + token } })
@@ -53,7 +91,9 @@ function PrivateSubscriptionPreview({ token }: { token: string }) {
   return (
     <details className="mx-4 my-8 rounded-xl border border-slate-200 bg-white p-4 text-slate-950 sm:mx-auto sm:max-w-3xl">
       <summary className="cursor-pointer font-semibold text-[#0B3268]">Preview teacher subscription</summary>
-      <p className="mt-3 text-sm text-slate-700">Simulation only. No card is collected, there are no charges, and your account limits won’t change.</p>
+      <p className="mt-3 text-sm text-slate-700">Test only. KSI does not collect card details or change your account limits.</p>
+      {canCheckout && returnParams && <button type="button" className={button} disabled={processing} onClick={() => void payment("verify")}>Verify returned test payment</button>}
+      <p role="status" className="mt-2">{paymentMessage}</p>
       {step === "overview" && <div className="mt-4 space-y-3">
         <h2 className="text-lg font-semibold">Stay on free or review an upgrade</h2>
         <p className="text-sm text-slate-700">The free workspace stays available. School access is separate.</p>
@@ -66,7 +106,8 @@ function PrivateSubscriptionPreview({ token }: { token: string }) {
         <p className="text-sm text-slate-700">{offer.lesson_limit} lesson drafts and {offer.assessment_limit} assessment drafts per month.</p>
         <p className="text-sm text-slate-700">The monthly plan would renew until cancelled. This preview will not charge or change your account.</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={button} onClick={() => setStep("active")}>Simulate starting plan</button>
+          {canCheckout ? <button type="button" className={button} disabled={processing} onClick={() => void payment("start")}>Open Flutterwave test checkout</button> :
+            <button type="button" className={button} onClick={() => setStep("active")}>Simulate starting plan</button>}
           <button type="button" className="min-h-11 px-3 underline" onClick={() => setStep("overview")}>Stay on free</button>
         </div>
       </div>}
