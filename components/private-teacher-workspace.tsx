@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { hqlsStageDefinitions, isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 
 type Kind = "hqls" | "assessment";
 type Input = Record<string, string | number>;
 type Request = { kind: Kind; requestId: string; input: Input };
 type SavedDraft = { id: string; title: string; kind: Kind };
 type Generation = { status: "saved"; draft: SavedDraft } | { status: "duplicate" | "unavailable" | "closed" | "ineligible" | "user_limit" | "pilot_limit" | "invalid" | "unauthenticated" };
+type LessonBrand = { schoolName: string; logoDataUrl?: string | null };
 type Props = {
+  lessonBrand?: LessonBrand;
   drafts: SavedDraft[];
   openDraft(id: string, signal: AbortSignal): Promise<unknown>;
   generate(request: Request): Promise<Generation>;
@@ -46,7 +49,21 @@ const lessonFields = [
   ["transferTask", "Independent transfer task"],
 ] as const;
 
-function OpenDraft({ draft, openDraft, onClose }: { draft: SavedDraft; openDraft: Props["openDraft"]; onClose(): void }) {
+function ReaderBrand({ brand }: { brand?: LessonBrand }) {
+  const school = brand?.schoolName.trim();
+  const schoolLogo = school && brand?.logoDataUrl &&
+    brand.logoDataUrl.length <= 900_024 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(brand.logoDataUrl) ? brand.logoDataUrl : null;
+  return <div className="flex min-w-0 items-center gap-3">
+    {/* eslint-disable-next-line @next/next/no-img-element -- School branding is an already-authorised local image; KSI uses a bundled SVG. */}
+    <img src={schoolLogo || "/ksi-mark.svg"} width={48} height={48} alt="" className="h-12 w-12 shrink-0 rounded-md bg-white object-contain p-1" />
+    <div className="min-w-0">
+      <p className="break-words text-sm font-semibold text-white">{school || "KAEC School Intelligence"}</p>
+      <p className="text-xs uppercase tracking-widest text-sky-200">HQLS lesson plan{school ? " · by KSI" : ""}</p>
+    </div>
+  </div>;
+}
+
+function OpenDraft({ draft, openDraft, onClose, brand }: { draft: SavedDraft; openDraft: Props["openDraft"]; onClose(): void; brand?: LessonBrand }) {
   const [result, setResult] = useState<{ pending?: boolean; content?: Record<string, unknown> }>(() => ({ pending: true }));
   const heading = useRef<HTMLHeadingElement>(null);
   const loader = useRef(openDraft);
@@ -61,17 +78,41 @@ function OpenDraft({ draft, openDraft, onClose }: { draft: SavedDraft; openDraft
   const content = result.content;
   const rows = draft.kind === "hqls" ? content?.stages : content?.items;
   const sections = Array.isArray(rows) ? rows.map(record).filter((row): row is Record<string, unknown> => row !== null) : [];
+  const isLesson = draft.kind === "hqls";
+  const stageTitles = isLesson && isCompleteHqlsStageCount(sections.length)
+    ? hqlsStageDefinitions(sections.length).map(stage => stage.title) : [];
+  const stageId = (index: number) => "hqls-" + draft.id + "-stage-" + (index + 1);
   return <section aria-labelledby="opened-draft" className="min-w-0 break-words rounded-xl border border-slate-200 bg-white p-4 md:col-span-2">
     <button type="button" onClick={onClose} className="min-h-11 text-[#0B3268] underline">Close draft</button>
-    <h2 ref={heading} tabIndex={-1} id="opened-draft" className="text-xl font-bold">{draft.title}</h2>
-    <p className="mt-2 text-sm text-slate-700">Private teacher copy. Review before using in class.</p>
+    <header className={isLesson ? "mt-2 rounded-xl border-b-4 border-sky-500 bg-[#0D3D61] p-4 text-white sm:p-6" : ""}>
+      {isLesson && <ReaderBrand brand={brand} />}
+      <h2 ref={heading} tabIndex={-1} id="opened-draft" className={isLesson ? "mt-4 text-2xl font-bold sm:text-3xl" : "text-xl font-bold"}>{draft.title}</h2>
+      <p className={isLesson ? "mt-2 text-sm text-sky-100" : "mt-2 text-sm text-slate-700"}>Private teacher copy. Review before using in class.</p>
+    </header>
     {result.pending ? <p role="status" className="mt-3">Opening your draft…</p> : !sections.length ? (
       <p role="status" className="mt-3">This draft couldn’t be opened. Close it and try again.</p>
     ) : draft.kind === "hqls" ? <>
-      <DraftField label="Lesson intent" value={content?.lessonIntent} />
-      {sections.map((stage, index) => <section className="mt-5 border-t pt-4" key={index}>
-        <h3 className="text-lg font-semibold">{index + 1}. {typeof stage.title === "string" ? stage.title : "Lesson stage"}</h3>
-        {lessonFields.map(([field, label]) => <DraftField key={field} label={label} value={stage[field]} />)}
+      <div className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-4 pb-4">
+        <DraftField label="Lesson intent" value={content?.lessonIntent} />
+      </div>
+      <nav aria-label="Jump to lesson stage" className="mt-4">
+        <p className="font-semibold text-[#0D3D61]">Classroom map</p>
+        <ol className="mt-2 grid gap-2 sm:grid-cols-2">
+          {sections.map((stage, index) => <li className="min-w-0" key={index}>
+            <a href={"#" + stageId(index)} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium text-[#0D3D61] hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700">
+              <span aria-hidden="true" className="rounded bg-sky-100 px-2 py-1">{index + 1}</span>
+              {stageTitles[index] ?? (typeof stage.title === "string" ? stage.title : "Lesson stage")}
+            </a>
+          </li>)}
+        </ol>
+      </nav>
+      {sections.map((stage, index) => <section id={stageId(index)} className="mt-5 scroll-mt-6 overflow-hidden rounded-xl border border-slate-200" key={index}>
+        <h3 className="bg-[#0D3D61] px-4 py-3 text-lg font-semibold text-white">
+          {index + 1}. {stageTitles[index] ?? (typeof stage.title === "string" ? stage.title : "Lesson stage")}
+        </h3>
+        <div className="grid gap-x-7 px-4 pb-4 leading-relaxed text-slate-800">
+          {lessonFields.map(([field, label]) => <DraftField key={field} label={label} value={stage[field]} />)}
+        </div>
       </section>)}
     </> : <>
       <DraftField label="Learner instructions" value={content?.studentInstructions} />
@@ -96,7 +137,7 @@ function OpenDraft({ draft, openDraft, onClose }: { draft: SavedDraft; openDraft
   </section>;
 }
 
-export function PrivateTeacherWorkspace({ drafts, generate, openDraft }: Props) {
+export function PrivateTeacherWorkspace({ drafts, generate, openDraft, lessonBrand }: Props) {
   const [kind, setKind] = useState<Kind>("hqls");
   const [saved, setSaved] = useState(drafts);
   const [opened, setOpened] = useState<SavedDraft | null>(null);
@@ -129,6 +170,7 @@ export function PrivateTeacherWorkspace({ drafts, generate, openDraft }: Props) 
       if (result.status === "saved") {
         setSaved((old) => [result.draft, ...old.filter((draft) => draft.id !== result.draft.id)]);
         setMessage("Saved to your private drafts.");
+        if (result.draft.kind === "hqls") setOpened(result.draft);
         last.current = null;
       } else {
         setMessage(guidance[result.status]);
@@ -187,7 +229,7 @@ export function PrivateTeacherWorkspace({ drafts, generate, openDraft }: Props) 
           }}>Open draft</button>
         </li>)}</ul> : <p className="mt-3 text-sm text-slate-700">Your saved drafts will appear here.</p>}
       </section>
-      {opened && <OpenDraft key={opened.id} draft={opened} openDraft={openDraft} onClose={() => {
+      {opened && <OpenDraft key={opened.id} draft={opened} openDraft={openDraft} brand={lessonBrand} onClose={() => {
         setOpened(null);
         opener.current?.focus();
       }} />}
