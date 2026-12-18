@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getPrivateTeacherPreviewConfig } from "@/lib/auth/private-teacher-preview-config";
-import { createFlutterwaveTestCheckout } from "@/lib/billing/flutterwave-test-checkout.mjs";
+import { createPaystackTestCheckout } from "@/lib/billing/paystack-test-checkout.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,18 +12,18 @@ function reply(status: number, data: Record<string, unknown> = {}) {
 
 function settings() {
   const config = getPrivateTeacherPreviewConfig();
-  const secret = process.env.KSI_FLUTTERWAVE_TEST_SECRET;
-  const planId = process.env.KSI_FLUTTERWAVE_TEST_PLAN_ID;
-  const callback = process.env.KSI_FLUTTERWAVE_TEST_CALLBACK;
+  const secret = process.env.KSI_PAYSTACK_TEST_SECRET;
+  const planCode = process.env.KSI_PAYSTACK_TEST_PLAN_CODE;
+  const callback = process.env.KSI_PAYSTACK_TEST_CALLBACK;
   if (!config || process.env.KSI_PRIVATE_TEACHER_SHOW_TEST_PLAN !== "true" ||
-      !secret || !/^FLWSECK_TEST-[A-Za-z0-9-]+$/.test(secret) || !planId ||
-      !/^[1-9][0-9]{0,15}$/.test(planId) || !callback) return null;
+      !secret || !/^sk_test_[A-Za-z0-9]+$/.test(secret) || !planCode ||
+      !/^PLN_[A-Za-z0-9]+$/.test(planCode) || !callback) return null;
   try {
     const url = new URL(callback);
     if (url.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || !url.port ||
         url.pathname !== "/auth/private-teacher-preview" || url.search || url.hash || url.username || url.password) return null;
   } catch { return null; }
-  return { config, secret, planId, callback };
+  return { config, secret, planCode, callback };
 }
 
 async function context(request: Request) {
@@ -59,32 +59,30 @@ export async function POST(request: Request) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return reply(400, { status: "invalid" });
     body = parsed;
   } catch { return reply(400, { status: "invalid" }); }
-  const gateway = createFlutterwaveTestCheckout(ctx.options.secret);
-  const orders = () => ctx.db.from("ksi_private_test_checkout");
+  const gateway = createPaystackTestCheckout(ctx.options.secret);
+  const orders = () => ctx.db.from("ksi_private_paystack_test_checkout");
   try {
     if (body.action === "start") {
       const plan = await ctx.db.from("ksi_private_plan_draft").select("amount_kobo").eq("singleton", true).maybeSingle();
       if (plan.error) return reply(503, { status: "unavailable" });
       if (!plan.data) return reply(409, { status: "no_plan" });
       if (plan.data.amount_kobo !== body.displayedAmount) return reply(409, { status: "plan_changed" });
-      const order = { reference: "ksi-test-" + randomUUID(), planId: ctx.options.planId, amountKobo: plan.data.amount_kobo, email: ctx.identity.email };
-      const saved = await orders().insert({ reference: order.reference, owner_id: ctx.identity.id, plan_id: order.planId, amount_kobo: order.amountKobo });
+      const order = { reference: "ksi-test-" + randomUUID(), planCode: ctx.options.planCode, amountKobo: plan.data.amount_kobo, email: ctx.identity.email };
+      const saved = await orders().insert({ reference: order.reference, owner_id: ctx.identity.id, plan_code: order.planCode, amount_kobo: order.amountKobo });
       if (saved.error) return reply(503, { status: "unavailable" });
       const url = await gateway.initialize(order, ctx.options.callback);
       return reply(200, { status: "checkout", url });
     }
-    if (body.action !== "verify" || typeof body.reference !== "string" || !/^ksi-test-[a-f0-9-]{36}$/.test(body.reference) ||
-        typeof body.transactionId !== "string" || !/^[1-9][0-9]{0,15}$/.test(body.transactionId)) return reply(400, { status: "invalid" });
-    const row = await orders().select("reference,plan_id,amount_kobo,provider_transaction_id")
+    if (body.action !== "verify" || typeof body.reference !== "string" || !/^ksi-test-[a-f0-9-]{36}$/.test(body.reference)) return reply(400, { status: "invalid" });
+    const row = await orders().select("reference,plan_code,amount_kobo,verified_at")
       .eq("reference", body.reference).eq("owner_id", ctx.identity.id).maybeSingle();
     if (row.error) return reply(503, { status: "unavailable" });
     if (!row.data) return reply(404, { status: "not_found" });
-    if (row.data.provider_transaction_id) return reply(200, { status: row.data.provider_transaction_id === body.transactionId ? "test_payment_verified" : "mismatch" });
-    const result = await gateway.verifyReturn({ reference: row.data.reference, planId: row.data.plan_id, amountKobo: row.data.amount_kobo, email: ctx.identity.email },
-      { tx_ref: body.reference, transaction_id: body.transactionId });
+    if (row.data.verified_at) return reply(200, { status: "test_payment_verified" });
+    const result = await gateway.verifyPayment({ reference: row.data.reference, planCode: row.data.plan_code, amountKobo: row.data.amount_kobo, email: ctx.identity.email });
     if (result !== "test_payment_verified") return reply(200, { status: result });
-    const saved = await orders().update({ provider_transaction_id: body.transactionId }).eq("reference", body.reference)
-      .eq("owner_id", ctx.identity.id).is("provider_transaction_id", null).select("provider_transaction_id").maybeSingle();
+    const saved = await orders().update({ verified_at: new Date().toISOString() }).eq("reference", body.reference)
+      .eq("owner_id", ctx.identity.id).is("verified_at", null).select("verified_at").maybeSingle();
     if (saved.error || !saved.data) return reply(503, { status: "unavailable" });
     return reply(200, { status: result });
   } catch { return reply(503, { status: "unavailable" }); }

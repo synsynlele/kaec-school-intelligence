@@ -39,20 +39,18 @@ function PrivateInvitationPreview() {
 function PrivateSubscriptionPreview({ token }: { token: string }) {
   const [offer, setOffer] = useState<PlanDraft | null>(null);
   const [canCheckout, setCanCheckout] = useState(false);
-  const [returnParams, setReturnParams] = useState<{ reference: string; transactionId: string } | null>(null);
+  const [returnParams, setReturnParams] = useState<{ reference: string } | null>(null);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [processing, setProcessing] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const reference = params.get("tx_ref");
-    const transactionId = params.get("transaction_id");
+    const reference = params.get("reference") ?? params.get("trxref");
     const abort = new AbortController();
     void fetch(endpoint + "/checkout", { signal: abort.signal, headers: { Authorization: "Bearer " + token }, cache: "no-store" })
       .then((r) => {
         if (abort.signal.aborted || !r.ok) return;
         setCanCheckout(true);
-        if (reference && transactionId) setReturnParams({ reference, transactionId });
-        if (reference && !transactionId) setPaymentMessage("Checkout ended without a verifiable payment.");
+        if (reference) setReturnParams({ reference });
       }).catch(() => undefined);
     return () => abort.abort();
   }, [token]);
@@ -69,7 +67,7 @@ function PrivateSubscriptionPreview({ token }: { token: string }) {
       const data = await response.json();
       if (response.ok && data.status === "checkout") {
         const url = new URL(data.url);
-        if (url.origin !== "https://checkout.flutterwave.com" || url.username || url.password) throw new Error("Invalid checkout origin");
+        if (url.origin !== "https://checkout.paystack.com" || url.username || url.password) throw new Error("Invalid checkout origin");
         window.location.assign(url.href);
         return;
       }
@@ -109,7 +107,7 @@ function PrivateSubscriptionPreview({ token }: { token: string }) {
         <p className="text-sm text-slate-700">{offer.lesson_limit} lesson drafts and {offer.assessment_limit} assessment drafts per month.</p>
         <p className="text-sm text-slate-700">The monthly plan would renew until cancelled. This preview will not charge or change your account.</p>
         <div className="flex flex-wrap gap-2">
-          {canCheckout ? <button type="button" className={button} disabled={processing} onClick={() => void payment("start")}>Open Flutterwave test checkout</button> :
+          {canCheckout ? <button type="button" className={button} disabled={processing} onClick={() => void payment("start")}>Open Paystack test checkout</button> :
             <button type="button" className={button} onClick={() => setStep("active")}>Simulate starting plan</button>}
           <button type="button" className="min-h-11 px-3 underline" onClick={() => setStep("overview")}>Stay on free</button>
         </div>
