@@ -237,11 +237,9 @@ async function loadWorkspaceState(editorOnly = false): Promise<HqlsWorkspaceStat
     resourceResult,
     lessonResult,
   ] = await Promise.all([
-    supabase
-      .from("workspaces")
-      .select(schoolReaderPreview ? "id,name,workspace_type,logo_url" : "id,name,workspace_type")
-      .eq("id", workspaceId)
-      .single(),
+    schoolReaderPreview
+      ? supabase.from("workspaces").select("id,name,workspace_type,logo_url").eq("id", workspaceId).single()
+      : supabase.from("workspaces").select("id,name,workspace_type").eq("id", workspaceId).single(),
     supabase
       .from("subjects")
       .select("id,name")
