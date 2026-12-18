@@ -9,6 +9,7 @@ create table public.ksi_personal_resources (
  id uuid primary key default gen_random_uuid(),
  user_id uuid not null references public.ksi_personal_entitlements(user_id) on delete cascade,
  kind text not null check (kind in ('hqls','assessment')),
+ request_id uuid not null,
  title text not null check (char_length(title) between 1 and 300),
  content jsonb not null check (jsonb_typeof(content) = 'object'),
  created_at timestamptz not null default now()
@@ -46,8 +47,13 @@ create table public.ksi_personal_generation_receipts (
  request_id uuid not null,
  month_start date not null,
  kind text not null check (kind in ('hqls','assessment')),
- primary key (user_id,request_id)
+ primary key (user_id,request_id),
+ unique (user_id,request_id,kind)
 );
+alter table public.ksi_personal_resources
+ add constraint personal_resource_request_unique unique(user_id,request_id),
+ add constraint personal_resource_receipt_fk foreign key(user_id,request_id,kind)
+ references public.ksi_personal_generation_receipts(user_id,request_id,kind) on delete cascade;
 
 -- Keep cohort totals even if an individual deletes their account.
 create table public.ksi_personal_pilot_usage (
@@ -112,4 +118,29 @@ end;
 $$;
 revoke all on function public.ksi_reserve_personal_generation(uuid,text,uuid) from public,anon,authenticated;
 grant execute on function public.ksi_reserve_personal_generation(uuid,text,uuid) to service_role;
+-- Persist one result per reserved request. A replay returns the first saved
+-- resource without replacing it. Storage is never scoped by school.
+create function public.ksi_save_personal_generation(
+ p_user uuid,p_kind text,p_request_id uuid,p_title text,p_content jsonb)
+returns uuid language plpgsql security invoker set search_path='' as $$
+declare
+ v_id uuid;
+begin
+ perform 1 from public.ksi_personal_entitlements where user_id=p_user and enabled for share;
+ if not found then return null; end if;
+ perform 1 from public.ksi_personal_generation_receipts
+ where user_id=p_user and request_id=p_request_id and kind=p_kind;
+ if not found then return null; end if;
+ insert into public.ksi_personal_resources(user_id,kind,request_id,title,content)
+ values(p_user,p_kind,p_request_id,p_title,p_content)
+ on conflict (user_id,request_id) do nothing returning id into v_id;
+ if v_id is null then
+   select id into v_id from public.ksi_personal_resources
+   where user_id=p_user and request_id=p_request_id and kind=p_kind;
+ end if;
+ return v_id;
+end;
+$$;
+revoke all on function public.ksi_save_personal_generation(uuid,text,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.ksi_save_personal_generation(uuid,text,uuid,text,jsonb) to service_role;
 commit;
