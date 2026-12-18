@@ -12,6 +12,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   }));
   const [session, setSession] = useState<{ token: string; drafts: WorkspaceProps["drafts"] } | null>(null);
+  const [showWelcome, setShowWelcome] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -37,6 +38,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
         setMessage("This test account does not have access to the private workspace.");
         return;
       }
+      setShowWelcome(state.drafts.length === 0);
       setSession({ token, drafts: state.drafts });
     } catch {
       setMessage("The local preview could not be reached.");
@@ -53,24 +55,46 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
           void client.auth.signOut({ scope: "local" });
         }}>Sign out of preview</button>
       </div>
-      <PrivateTeacherWorkspace drafts={session.drafts} generate={async (request) => {
+      {showWelcome ? (
+        <main className="mx-auto max-w-2xl px-4 py-8 text-slate-950">
+          <p className="text-sm font-semibold text-[#0B3268]">Independent Teacher Workspace</p>
+          <h1 className="mt-2 text-3xl font-bold">Plan your first lesson</h1>
+          <p className="mt-3 text-slate-700">Start with a topic you’ll teach soon. Tell KSI the class level and what learners should be able to do, then review the draft before you use it.</p>
+          <ul className="mt-5 list-disc space-y-2 pl-5 text-slate-700">
+            <li>Start with an HQLS lesson or choose an assessment in the workspace.</li>
+            <li>Use a class level, not pupil names or learner records.</li>
+            <li>Drafts stay in your private workspace. No school code is needed for this test.</li>
+          </ul>
+          <button type="button" className="mt-6 min-h-11 rounded-lg bg-[#0B3268] px-5 font-semibold text-white" onClick={() => setShowWelcome(false)}>
+            Open my workspace
+          </button>
+        </main>
+      ) : <PrivateTeacherWorkspace drafts={session.drafts} generate={async (request) => {
         const response = await fetch(endpoint, { method: "POST", headers: {
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} />
+      }} />}
     </>
   );
   return (
-    <main className="mx-auto max-w-lg px-4 py-8 text-slate-950">
-      <h1 className="text-2xl font-semibold">Independent Teacher Workspace preview</h1>
-      <p className="my-3">Use an existing local test account. Do not enter real school credentials.</p>
-      <form className="grid gap-3" onSubmit={signIn}>
-        <label>Email<input className="mt-1 block w-full rounded border px-3 py-2" name="email" type="email" autoComplete="username" required /></label>
-        <label>Password<input className="mt-1 block w-full rounded border px-3 py-2" name="password" type="password" autoComplete="current-password" required /></label>
-        <button type="submit" disabled={busy} className="min-h-11 rounded bg-[#0B3268] px-4 text-white">{busy ? "Signing in…" : "Sign in to preview"}</button>
-      </form>
-      <p role="status" className="mt-3">{message}</p>
+    <main className="mx-auto grid max-w-5xl gap-8 px-4 py-8 text-slate-950 md:grid-cols-2 md:items-start md:py-14">
+      <section aria-labelledby="teacher-landing-title">
+        <p className="text-sm font-semibold text-[#0B3268]">KSI · Independent Teacher Workspace</p>
+        <h1 id="teacher-landing-title" className="mt-2 text-3xl font-bold md:text-4xl">Plan tomorrow’s lesson with KSI</h1>
+        <p className="mt-4 text-slate-700">Turn a topic into an HQLS lesson or draft an assessment. Review the result, then come back to your saved drafts when you need them.</p>
+        <p className="mt-3 text-slate-700">Your workspace is private and separate from school records.</p>
+        <p className="mt-5 rounded-lg bg-blue-50 p-3 text-sm text-[#0B3268]"><strong>Test preview only.</strong> New registrations are closed. Use an existing local test account, not your school credentials.</p>
+      </section>
+      <section aria-labelledby="teacher-sign-in-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+        <h2 id="teacher-sign-in-title" className="text-xl font-semibold">Sign in with a test account</h2>
+        <form className="mt-4 grid gap-3" onSubmit={signIn}>
+          <label>Email<input className="mt-1 block w-full rounded border border-slate-400 px-3 py-2" name="email" type="email" autoComplete="username" required /></label>
+          <label>Password<input className="mt-1 block w-full rounded border border-slate-400 px-3 py-2" name="password" type="password" autoComplete="current-password" required /></label>
+          <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-[#0B3268] px-4 font-semibold text-white">{busy ? "Signing in…" : "Sign in to preview"}</button>
+        </form>
+        <p role="status" className="mt-3 text-sm text-slate-800">{message}</p>
+      </section>
     </main>
   );
 }
