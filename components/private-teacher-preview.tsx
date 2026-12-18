@@ -36,6 +36,47 @@ function PrivateInvitationPreview() {
   );
 }
 
+function PrivateSubscriptionPreview() {
+  const [step, setStep] = useState<"overview" | "review" | "active" | "confirm-cancel" | "ends-this-cycle">("overview");
+  const button = "min-h-11 rounded-lg bg-[#0B3268] px-4 py-2 font-semibold text-white";
+  return (
+    <details className="mx-4 my-8 rounded-xl border border-slate-200 bg-white p-4 text-slate-950 sm:mx-auto sm:max-w-3xl">
+      <summary className="cursor-pointer font-semibold text-[#0B3268]">Preview teacher subscription</summary>
+      <p className="mt-3 text-sm text-slate-700">Simulation only. No card is collected, there are no charges, and your account limits won’t change.</p>
+      {step === "overview" && <div className="mt-4 space-y-3">
+        <h2 className="text-lg font-semibold">Stay on free or review an upgrade</h2>
+        <p className="text-sm text-slate-700">The free workspace stays available. The proposed monthly plan is for independent teachers who need more lesson and assessment drafts. Price and allowances aren’t set yet. School access is separate.</p>
+        <button type="button" className={button} onClick={() => setStep("review")}>Review simulated upgrade</button>
+      </div>}
+      {step === "review" && <div className="mt-4 space-y-3">
+        <h2 className="text-lg font-semibold">Review the monthly plan</h2>
+        <p className="text-sm text-slate-700">Before any real subscription starts, this screen must show the full price, the renewal date and what the plan includes.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button} onClick={() => setStep("active")}>Simulate starting plan</button>
+          <button type="button" className="min-h-11 px-3 underline" onClick={() => setStep("overview")}>Stay on free</button>
+        </div>
+      </div>}
+      {step === "active" && <div className="mt-4 space-y-3">
+        <p role="status" className="font-semibold">Simulated plan is active</p>
+        <button type="button" className={button} onClick={() => setStep("confirm-cancel")}>Review cancellation</button>
+      </div>}
+      {step === "confirm-cancel" && <div className="mt-4 space-y-3">
+        <h2 className="text-lg font-semibold">Cancel at the end of the cycle?</h2>
+        <p className="text-sm text-slate-700">The plan would stop renewing. Your drafts would stay private and available.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button} onClick={() => setStep("ends-this-cycle")}>Simulate cancellation</button>
+          <button type="button" className="min-h-11 px-3 underline" onClick={() => setStep("active")}>Keep plan</button>
+        </div>
+      </div>}
+      {step === "ends-this-cycle" && <div className="mt-4 space-y-3">
+        <p role="status" className="font-semibold">Simulated renewal is off</p>
+        <p className="text-sm text-slate-700">Your plan would end after the current cycle. Your drafts stay in your workspace.</p>
+        <button type="button" className={button} onClick={() => setStep("overview")}>Reset preview</button>
+      </div>}
+    </details>
+  );
+}
+
 export function PrivateTeacherPreview({ url, publishableKey }: { url: string; publishableKey: string }) {
   const [client] = useState(() => createClient(url, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -111,7 +152,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} /><PrivateInvitationPreview /></>}
+      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview /></>}
     </>
   );
   return (
