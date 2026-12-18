@@ -23,3 +23,6 @@ To let entitled disposable teachers review the saved plan in the simulation, set
 
 ### Paystack sandbox checkout
 Apply `docs/sql/private-teacher-paystack-test-checkout.sql` to the disposable database. Configure server-only `KSI_PAYSTACK_TEST_SECRET`, `KSI_PAYSTACK_TEST_PLAN_CODE` (monthly NGN plan matching the admin draft price) and `KSI_PAYSTACK_TEST_CALLBACK` (an explicit local HTTP origin plus `/auth/private-teacher-preview`). Test from an entitled disposable account; after return, sign in again as that account and verify the receipt. No limits or access change. Never use a live key or expose credentials in chat.
+
+### Private resource-sharing drafts
+Apply `docs/sql/private-teacher-share-drafts.sql` after the independent-teacher schema in the disposable environment. An entitled teacher can create a separate reviewable copy of a lesson, assessment or activity. The draft is private to the teacher and never pulls in original drafts, answer keys or school records automatically. No publishing, discovery or actual sharing is enabled.

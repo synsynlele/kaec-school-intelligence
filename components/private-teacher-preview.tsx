@@ -222,6 +222,66 @@ function PrivatePlanAdmin({ token }: { token: string }) {
   </details>;
 }
 
+type ResourceShareDraft = { id: string; title: string; kind: "lesson" | "assessment" | "activity"; body: string };
+
+function PrivateResourceSharing({ token }: { token: string }) {
+  const [drafts, setDrafts] = useState<ResourceShareDraft[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const path = endpoint + "/sharing";
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetch(path, { cache: "no-store", signal: abort.signal, headers: { Authorization: "Bearer " + token } })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!abort.signal.aborted && Array.isArray(data.drafts)) setDrafts(data.drafts);
+      }).catch(() => undefined);
+    return () => abort.abort();
+  }, [token, path]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await fetch(path, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ title: values.get("title"), kind: values.get("kind"), body: values.get("body"), confirm: values.has("confirmed") }) });
+      if (!result.ok) { setNotice("Couldn’t save this sharing draft."); return; }
+      const { draft } = await result.json();
+      setDrafts(previous => [draft, ...(previous ?? [])].slice(0, 20));
+      form.reset();
+      setNotice("Saved privately. Nothing has been shared.");
+    } catch { setNotice("Couldn’t reach the draft workspace."); }
+    finally { setBusy(false); }
+  }
+
+  if (drafts === null) return null;
+  const field = "block w-full rounded-lg border border-slate-400 px-3 py-2";
+  return <details className="mx-4 my-8 rounded-xl border border-slate-200 bg-white p-4 text-slate-950 sm:mx-auto sm:max-w-3xl">
+    <summary className="cursor-pointer font-semibold text-[#0B3268]">Prepare a resource to share</summary>
+    <p className="mt-3 text-sm text-slate-700">Choose what another teacher would find useful. This copy stays private. KSI doesn’t copy your original drafts, answer keys or school records into it.</p>
+    <form className="mt-4 grid gap-3" onSubmit={save}>
+      <fieldset className="grid gap-3" disabled={busy}>
+        <label>Resource title<input className={field} name="title" maxLength={160} required /></label>
+        <label>Resource type<select className={field} name="kind"><option value="lesson">Lesson</option><option value="assessment">Assessment</option><option value="activity">Classroom activity</option></select></label>
+        <label>Content to include<textarea className={field} name="body" rows={5} maxLength={6000} required /></label>
+        <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" name="confirmed" required />I removed learner names, grades and other private details from this copy.</label>
+        <button type="submit" className="min-h-11 rounded-lg bg-[#0B3268] px-4 py-2 text-white">Save private sharing draft</button>
+      </fieldset>
+    </form>
+    <p className="mt-3" role="status">{notice}</p>
+    {drafts.length > 0 && <ul className="mt-3 space-y-2">{drafts.map(draft => <li key={draft.id}>
+      <details className="rounded-lg bg-slate-50 p-3"><summary className="cursor-pointer font-semibold">{draft.title}</summary>
+        <p className="mt-2 whitespace-pre-wrap break-words">{draft.body}</p>
+      </details>
+    </li>)}</ul>}
+  </details>;
+}
+
 export function PrivateTeacherPreview({ url, publishableKey }: { url: string; publishableKey: string }) {
   const [client] = useState(() => createClient(url, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -297,7 +357,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview token={session.token} /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /></>}
+      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview token={session.token} /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /><PrivateResourceSharing token={session.token} /></>}
     </>
   );
   return (

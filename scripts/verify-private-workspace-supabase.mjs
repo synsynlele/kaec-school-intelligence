@@ -102,3 +102,15 @@ assert.deepEqual(expectStatus(await readDraft(reentered,otherSavedId),200,"First
 const browserWrite = await rpc("ksi_reserve_personal_generation",{p_user:teacher.id,p_kind:"hqls",p_request_id:randomUUID()},token,anon);
 assert.ok(browserWrite.status >= 400 && browserWrite.status < 500, "Browser cannot reserve directly");
 console.log("Real local Supabase Auth/REST: verified sign-in, private saves, retry, full content after re-entry, and mutual isolation for two entitled teachers passed.");
+
+const sharePath = "/rest/v1/ksi_private_share_drafts";
+const share = {user_id:teacher.id,title:"Fraction strips",kind:"activity",body:"Compare strips cut into halves, quarters and eighths."};
+expectStatus(await request(sharePath,{key:service,method:"POST",body:share}),201,"Store a disposable teacher sharing draft");
+const ownShares=expectStatus(await request(sharePath+"?select=title,body",{token:reentered}),200,"Owner reopens sharing copy");
+assert.deepEqual(ownShares,[{title:share.title,body:share.body}]);
+assert.deepEqual(expectStatus(await request(sharePath+"?select=title,body",{token:otherToken}),200,"Other teacher cannot see sharing copy"),[]);
+const anonymousShare=await request(sharePath+"?select=title");
+assert.ok(anonymousShare.status>=400 && anonymousShare.status<500,"Guest cannot read sharing drafts");
+const bypass=await request(sharePath,{token:reentered,method:"POST",body:share});
+assert.ok(bypass.status>=400 && bypass.status<500,"Browser cannot bypass owner-authorized save");
+console.log("Private sharing drafts: owner readback, other-teacher denial, guest denial, and browser write denial passed.");
