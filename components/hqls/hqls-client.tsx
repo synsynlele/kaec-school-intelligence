@@ -1,6 +1,5 @@
 "use client";
 
-import { SchoolLessonReader } from "@/components/hqls/hqls-lesson-reader";
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
@@ -21,15 +20,10 @@ import {
 } from "@/lib/hqls/engine";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
-const schoolReaderPreview = process.env.NODE_ENV === "development" &&
-  process.env.NEXT_PUBLIC_KSI_SCHOOL_READER_PREVIEW === "true" &&
-  /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+\/?$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
-
 type Workspace = {
   id: string;
   name: string;
   workspace_type: "individual" | "school";
-  logo_url?: string | null;
 };
 
 type Subject = {
@@ -237,9 +231,11 @@ async function loadWorkspaceState(editorOnly = false): Promise<HqlsWorkspaceStat
     resourceResult,
     lessonResult,
   ] = await Promise.all([
-    schoolReaderPreview
-      ? supabase.from("workspaces").select("id,name,workspace_type,logo_url").eq("id", workspaceId).single()
-      : supabase.from("workspaces").select("id,name,workspace_type").eq("id", workspaceId).single(),
+    supabase
+      .from("workspaces")
+      .select("id,name,workspace_type")
+      .eq("id", workspaceId)
+      .single(),
     supabase
       .from("subjects")
       .select("id,name")
@@ -313,9 +309,6 @@ export function HqlsClient({ editorOnly = false }: { editorOnly?: boolean }) {
   const [selectedLesson, setSelectedLesson] = useState<LessonSummary | null>(
     null,
   );
-  const [readerEditLessonId, setReaderEditLessonId] = useState<string | null>(null);
-  const canShowSchoolReader = schoolReaderPreview && state?.workspace.workspace_type === "school";
-  const showSchoolReader = canShowSchoolReader && selectedLesson?.id !== readerEditLessonId && !editorOnly;
   const [editorStages, setEditorStages] = useState<HqlsStageContent[]>([]);
   const [validation, setValidation] = useState<ValidationView | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -1218,12 +1211,7 @@ const refreshLessons = useCallback(async () => {
               </div>
             ) : null}
 
-            {canShowSchoolReader && !editorOnly ? <button type="button" className="mt-4 min-h-11 rounded-lg border border-slate-300 px-4 font-semibold text-[#0D3D61]"
-              onClick={() => setReaderEditLessonId(showSchoolReader ? selectedLesson.id : null)}>
-              {showSchoolReader ? "Edit lesson" : "Read lesson"}
-            </button> : null}
-            {showSchoolReader && state ? <SchoolLessonReader id={selectedLesson.id} title={selectedLesson.title}
-              intent={selectedLesson.objective} stages={editorStages} brand={{ schoolName: state.workspace.name, logoDataUrl: state.workspace.logo_url }} /> : <div className="mt-5 space-y-5">
+            <div className="mt-5 space-y-5">
               {editorStages.map((stage) => {
                 const definition = hqlsStageDefinition(stage.stageNumber, stage.stageKey);
                 const labels = stageEditorLabels(stage.stageNumber === 6 && stage.stageKey === "integration" ? 7 : stage.stageNumber, stage.stageNumber === 6 && stage.stageKey === "integration");
@@ -1414,7 +1402,7 @@ const refreshLessons = useCallback(async () => {
                   </article>
                 );
               })}
-            </div>}
+            </div>
             <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
               <p className="mb-3 text-sm text-zinc-600">Teacher validation is manual. Review all stages and any suggestions before approving.</p>
               {lessonActionButtons("bottom")}

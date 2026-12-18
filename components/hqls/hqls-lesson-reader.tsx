@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { hqlsStageDefinitions, isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 
 export type LessonBrand = { schoolName: string; logoDataUrl?: string | null };
@@ -35,7 +36,7 @@ export function ReaderBrand({ brand }: { brand?: LessonBrand }) {
 }
 
 
-export function LessonReaderSections({ id, intent, stages }: { id: string; intent: unknown; stages: Record<string, unknown>[] }) {
+export function LessonReaderSections({ id, intent, stages, stageExtras }: { id: string; intent: unknown; stages: Record<string, unknown>[]; stageExtras?: (index: number) => ReactNode }) {
   const stageTitles = isCompleteHqlsStageCount(stages.length) ? hqlsStageDefinitions(stages.length).map(stage => stage.title) : [];
   const stageId = (index: number) => "hqls-" + id + "-stage-" + (index + 1);
   return <>
@@ -58,20 +59,21 @@ export function LessonReaderSections({ id, intent, stages }: { id: string; inten
           {index + 1}. {stageTitles[index] ?? (typeof stage.title === "string" ? stage.title : "Lesson stage")}
         </h3>
         <div className="grid gap-x-7 px-4 pb-4 leading-relaxed text-slate-800">
+          {stageExtras?.(index)}
           {lessonFields.map(([field, label]) => <DraftField key={field} label={label} value={stage[field]} />)}
         </div>
       </section>)}
   </>;
 }
 
-export function SchoolLessonReader({ id, title, intent, stages, brand }: {
-  id: string; title: string; intent: unknown; stages: Record<string, unknown>[]; brand: LessonBrand;
+export function SchoolLessonReader({ id, title, intent, stages, brand, stageExtras }: {
+  id: string; title: string; intent: unknown; stages: Record<string, unknown>[]; brand: LessonBrand; stageExtras?: (index: number) => ReactNode;
 }) {
   return <article className="mt-4 min-w-0 break-words rounded-2xl border border-slate-200 bg-white p-4 sm:p-6" aria-label="HQLS lesson reader">
     <header className="rounded-xl border-b-4 border-sky-500 bg-[#0D3D61] p-4 text-white sm:p-6">
       <ReaderBrand brand={brand} />
       <h3 className="mt-4 text-2xl font-bold sm:text-3xl">{title}</h3>
     </header>
-    <LessonReaderSections id={id} intent={intent} stages={stages} />
+    <LessonReaderSections id={id} intent={intent} stages={stages} stageExtras={stageExtras} />
   </article>;
 }

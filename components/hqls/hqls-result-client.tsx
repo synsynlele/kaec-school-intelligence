@@ -1,5 +1,6 @@
 "use client";
 
+import { SchoolLessonReader } from "./hqls-lesson-reader";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -11,6 +12,10 @@ import { hqlsTimingLabel, hqlsPacingNotes } from "@/lib/hqls/timing";
 import { hqlsStageDefinition, isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 import { parseHqlsStageContent, type HqlsStageContent } from "@/lib/hqls/engine";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
+
+const schoolReaderPreview = process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PUBLIC_KSI_SCHOOL_READER_PREVIEW === "true" &&
+  /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+\/?$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
 
 type Lesson = {
   id: string;
@@ -29,6 +34,7 @@ type Lesson = {
 
 type ResultState = {
   workspaceName: string;
+  workspaceBrand?: { schoolName: string; logoDataUrl?: string | null };
   lesson: Lesson;
   subjectName: string;
   className: string;
@@ -81,7 +87,9 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
       const workspaceId = profile.default_workspace_id;
 
       const [workspaceResult, lessonResult, stageResult, fidelityResult] = await Promise.all([
-        supabase.from("workspaces").select("name").eq("id", workspaceId).single(),
+        schoolReaderPreview
+          ? supabase.from("workspaces").select("name,workspace_type,logo_url").eq("id", workspaceId).single()
+          : supabase.from("workspaces").select("name").eq("id", workspaceId).single(),
         supabase
           .from("lessons")
           .select("id,workspace_id,title,topic,objective,status,age_range,duration_minutes,class_id,subject_id,source_context,updated_at")
@@ -134,6 +142,9 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
       if (!cancelled) {
         setState({
           workspaceName: workspaceResult.data.name,
+          workspaceBrand: schoolReaderPreview && "workspace_type" in workspaceResult.data && workspaceResult.data.workspace_type === "school"
+            ? { schoolName: workspaceResult.data.name, logoDataUrl: workspaceResult.data.logo_url }
+            : undefined,
           lesson: lessonResult.data as Lesson,
           subjectName,
           className,
@@ -291,7 +302,12 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
           <ul className="mt-2 list-disc pl-5">{pacingNotes.map((note, index) => <li key={index}>{note}</li>)}</ul>
         </aside>
       ) : null}
-      <div className="mt-5 grid gap-4">
+      {state.workspaceBrand ? <SchoolLessonReader id={state.lesson.id} title={state.lesson.title} intent={state.lesson.objective}
+        stages={state.stages} brand={state.workspaceBrand}
+        stageExtras={(index) => <>
+          <p className="mt-3 text-sm font-semibold text-[#0D3D61]">{hqlsTimingLabel(state.lesson.duration_minutes, index + 1, state.stages.length === 6 ? 6 : 7)}</p>
+          <StageContentAdvice advice={advice} stageNumber={index + 1} />
+        </>} /> : <div className="mt-5 grid gap-4">
         {state.stages.map((stage) => {
           const definition = hqlsStageDefinition(stage.stageNumber, stage.stageKey);
           return (
@@ -305,7 +321,7 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
             </article>
           );
         })}
-      </div>
+      </div>}
 
       <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
         <p className="mb-3 text-sm text-zinc-600">Teacher validation is manual. Check all stages and any suggestions before approving.</p>
