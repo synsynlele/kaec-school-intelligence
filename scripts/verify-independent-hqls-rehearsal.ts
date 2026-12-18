@@ -16,13 +16,29 @@ fixture[4]={...fixture[4],teachingContent:"Simple interest is the extra amount c
 fixture[5]={...fixture[5],experience:"Ask each learner to solve independently: A borrower takes ₦3,000 at 5% for one year. Calculate the extra amount paid. Remind learners that they are becoming careful financial decision-makers.",teacherPrompts:["Show your own working."],learnerActions:["Independently calculate the interest and explain the difference from the original amount."],evidenceToNotice:["Look for ₦150 with correct use of the rate."],respondsToFirstAttempt:"Check whether learners now separate the principal from interest and apply the rate correctly.",reflectionPrompt:"What did you misunderstand before the explanation, and what changed?",transferTask:"Invent two fictional loan offers and compare the interest amounts for one year. Explain which costs less."};
 fixture[0]={...fixture[0],experience:"Imagine a trader borrows ₦2,000 for stock and later returns ₦2,200.",teacherPrompts:["Why might the trader return more than was borrowed?"],learnerActions:["Imagine the situation and offer an initial thought if invited."]};
 fixture[5]={...fixture[5],transferTask:"Compare two fictional one-year offers for ₦5,000: Offer A at 8% and Offer B at 6%. Calculate the extra amount and total repayment for each, then explain your choice."};
-let calls=0;
-// This standalone process has no network path: intercept fetch before any generation.
-process.env.OPENAI_API_KEY="test-only-offline";
+let calls = 0;
+let usage: { input_tokens?: number; output_tokens?: number } | undefined;
+const providerTest = process.argv.includes("--one-provider-call");
+const testKey = process.env.KSI_ISOLATED_HQLS_TEST_KEY?.trim();
+if (providerTest && (process.env.CI || process.env.VERCEL || process.env.NODE_ENV === "production" || !testKey)) {
+  throw new Error("Provider mode requires a local, dedicated KSI_ISOLATED_HQLS_TEST_KEY. It is disabled in CI and production.");
+}
+// Never fall back to a standard or production credential.
+process.env.OPENAI_API_KEY = providerTest ? testKey : "test-only-offline";
+const originalFetch = globalThis.fetch;
 globalThis.fetch=async (request, options)=>{
  assert.equal(String(request),"https://api.openai.com/v1/responses");
  assert.equal(JSON.parse(String(options?.body)).text.format.name,"ksi_hqls_lesson");
+ assert.equal(calls, 0, "A second provider request is blocked");
  calls++;
+ if (providerTest) {
+   const response = await originalFetch(request, options);
+   if (response.ok) {
+     const meta = await response.clone().json();
+     usage = { input_tokens: meta.usage?.input_tokens, output_tokens: meta.usage?.output_tokens };
+   }
+   return response;
+ }
  return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({title:context.topic,lessonIntent:context.objective,stages:fixture})}]}]});
 };
 const db=new PGlite();
@@ -46,7 +62,9 @@ const a="00000000-0000-4000-8000-000000000001", b="00000000-0000-4000-8000-00000
   reserve: async (u,k,r) => (await db.query<{ status: Awaited<ReturnType<Parameters<typeof runPersonalGeneration>[1]["reserve"]>> }>("select public.ksi_reserve_personal_generation($1,$2,$3) as status",[u,k,r])).rows[0].status,
   save:async(d)=>(await db.query<{id:string}>("select public.ksi_save_personal_generation($1,$2,$3,$4,$5) as id",[d.userId,d.kind,d.requestId,d.title,JSON.stringify(d.content)])).rows[0].id
  };
+ const started = Date.now();
  assert.equal((await runPersonalGeneration(req,deps)).status,"saved");
+ const durationMs = Date.now() - started;
  assert.equal((await runPersonalGeneration(req,deps)).status,"duplicate");
  assert.equal((await runPersonalGeneration({...req,requestId:"00000000-0000-4000-8000-000000000004"},deps)).status,"pilot_limit");
  assert.equal(calls,1);
@@ -57,5 +75,6 @@ const a="00000000-0000-4000-8000-000000000001", b="00000000-0000-4000-8000-00000
  assert.equal(saved.content.lesson.stages.length,6);
  await db.exec(`set request.jwt.claim.sub = '${b}';`);
  assert.deepEqual((await db.query("select title from public.ksi_personal_resources")).rows,[]);
- console.log("Actual adapter and HQLS validator passed six stages; owner saved/reopened; second teacher denied. Retry and cap caused no extra calls to the simulated provider.");
+ console.log("Actual adapter and HQLS validator passed six stages; owner saved/reopened; second teacher denied.");
+ console.log(JSON.stringify({ mode: providerTest ? "provider" : "simulated", durationMs, calls, usage }));
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1});
