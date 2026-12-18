@@ -1,5 +1,12 @@
 name: KSI isolated teacher Auth
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - .github/workflows/private-teacher-auth.yml
+      - docs/sql/independent-teacher-storage.sql
+      - scripts/verify-private-workspace-supabase.mjs
   push:
     branches:
       - feat/operation-100x-independent-teacher
@@ -13,6 +20,7 @@ permissions:
 
 jobs:
   disposable-auth:
+    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/operation-100x-independent-teacher')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
