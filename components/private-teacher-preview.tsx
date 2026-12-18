@@ -98,7 +98,15 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
             Open my workspace
           </button>
         </main>
-      ) : <><PrivateTeacherWorkspace drafts={session.drafts} generate={async (request) => {
+      ) : <><PrivateTeacherWorkspace drafts={session.drafts} openDraft={async (id, signal) => {
+        const response = await fetch(endpoint + "?draft=" + encodeURIComponent(id), {
+          headers: { Authorization: "Bearer " + session.token }, cache: "no-store", signal,
+        });
+        if (!response.ok) throw new Error("Draft unavailable");
+        const state = await response.json();
+        if (state.status !== "ready" || state.draft?.id !== id) throw new Error("Draft unavailable");
+        return state.draft.content;
+      }} generate={async (request) => {
         const response = await fetch(endpoint, { method: "POST", headers: {
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });

@@ -29,6 +29,16 @@ export async function GET(request: Request) {
   const entitlement = await ctx.userClient.from("ksi_personal_entitlements").select("enabled").eq("user_id", data.user.id).maybeSingle();
   if (entitlement.error) return json({ status: "unavailable" }, 503);
   if (!entitlement.data?.enabled) return json({ status: "ineligible" }, 403);
+  const draftId = new URL(request.url).searchParams.get("draft");
+  if (draftId !== null) {
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(draftId)) return json({ status: "invalid" }, 400);
+    const { data: draft, error: lookupError } = await ctx.userClient.from("ksi_personal_resources")
+      .select("id,title,kind,content").eq("user_id", data.user.id).eq("id", draftId).maybeSingle();
+    if (lookupError) return json({ status: "unavailable" }, 503);
+    if (!draft) return json({ status: "not_found" }, 404);
+    const content = draft.kind === "hqls" ? draft.content?.lesson : draft.content?.assessment;
+    return json({ status: "ready", draft: { id: draft.id, title: draft.title, kind: draft.kind, content } });
+  }
   const drafts = await ctx.userClient.from("ksi_personal_resources").select("id,title,kind").order("created_at", { ascending: false }).limit(50);
   if (drafts.error) return json({ status: "unavailable" }, 503);
   return json({ status: "ready", drafts: drafts.data });

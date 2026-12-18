@@ -61,12 +61,16 @@ expectStatus(await request("/rest/v1/ksi_personal_pilot_limits?singleton=eq.true
   key: service, method:"PATCH",body:{enabled:true,monthly_hqls_cap:2,monthly_assessment_cap:2},
 }), 204, "Open isolated pilot only");
 
+const savedByKind = {};
 for (const [kind,title] of [["hqls","Fractions lesson"],["assessment","Fractions assessment"]]) {
   const id = randomUUID();
   assert.equal(expectStatus(await reserve(teacher.id,kind,id),200,"first reservation"), "reserved");
-  const saveArgs = {p_user:teacher.id,p_kind:kind,p_request_id:id,p_title:title,p_content:{fixture:true}};
+  const content = kind === "hqls" ? { lesson: { stages: [{ title: "Awakening" }] } } :
+    { assessment: { items: [{ prompt: "Which fraction equals one half?", correctAnswer: "2/4" }] } };
+  const saveArgs = {p_user:teacher.id,p_kind:kind,p_request_id:id,p_title:title,p_content:content};
   const saved = expectStatus(await rpc("ksi_save_personal_generation",saveArgs),200,"save fixed test output");
   assert.ok(saved);
+  savedByKind[kind] = { id: saved, content };
   assert.equal(expectStatus(await reserve(teacher.id,kind,id),200,"retry reservation"),"duplicate");
   assert.equal(expectStatus(await rpc("ksi_save_personal_generation",{...saveArgs,p_title:"Must not overwrite"}),200,"retry save"),saved);
   assert.equal(expectStatus(await reserve(other.id,kind,randomUUID()),200,"other account cannot reserve"),"ineligible");
@@ -76,6 +80,25 @@ assert.deepEqual(expectStatus(await list(token),200,"Teacher reads own drafts"),
 ]);
 assert.deepEqual(expectStatus(await list(await signIn(teacher)),200,"Re-sign-in retains both drafts"),expectStatus(await list(token),200,"Original view"));
 assert.deepEqual(expectStatus(await list(otherToken),200,"Second signed-in user sees no drafts"),[]);
+// Second teacher has their own entitlement, but that only opens their own records.
+expectStatus(await request("/rest/v1/ksi_personal_entitlements?user_id=eq." + other.id, {
+  key:service, method:"PATCH", body:{enabled:true},
+}), 204, "Enable second disposable teacher");
+const secondRequestId = randomUUID();
+assert.equal(expectStatus(await reserve(other.id,"hqls",secondRequestId),200,"second teacher reserves own draft"),"reserved");
+const otherContent = {lesson:{title:"Second teacher private fixture"}};
+const otherSavedId = expectStatus(await rpc("ksi_save_personal_generation",{
+  p_user:other.id,p_kind:"hqls",p_request_id:secondRequestId,p_title:"Second teacher draft",p_content:otherContent,
+}),200,"Second teacher saves own fixture");
+assert.ok(otherSavedId);
+const readDraft = (token, id) => request("/rest/v1/ksi_personal_resources?select=id,content&id=eq." + id, {token});
+const reentered = await signIn(teacher);
+for (const { id, content } of Object.values(savedByKind)) {
+  assert.deepEqual(expectStatus(await readDraft(reentered,id),200,"Owner reopens full draft"),[{id,content}]);
+  assert.deepEqual(expectStatus(await readDraft(otherToken,id),200,"Second entitled teacher cannot read draft"),[]);
+}
+assert.deepEqual(expectStatus(await readDraft(otherToken,otherSavedId),200,"Second teacher reopens own draft"),[{id:otherSavedId,content:otherContent}]);
+assert.deepEqual(expectStatus(await readDraft(reentered,otherSavedId),200,"First teacher cannot read other draft"),[]);
 const browserWrite = await rpc("ksi_reserve_personal_generation",{p_user:teacher.id,p_kind:"hqls",p_request_id:randomUUID()},token,anon);
 assert.ok(browserWrite.status >= 400 && browserWrite.status < 500, "Browser cannot reserve directly");
-console.log("Real local Supabase Auth/REST: verified sign-in, both private saves, retry, re-entry, and account isolation passed.");
+console.log("Real local Supabase Auth/REST: verified sign-in, private saves, retry, full content after re-entry, and mutual isolation for two entitled teachers passed.");

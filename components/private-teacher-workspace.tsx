@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type Kind = "hqls" | "assessment";
 type Input = Record<string, string | number>;
@@ -9,6 +9,7 @@ type SavedDraft = { id: string; title: string; kind: Kind };
 type Generation = { status: "saved"; draft: SavedDraft } | { status: "duplicate" | "unavailable" | "closed" | "ineligible" | "user_limit" | "pilot_limit" | "invalid" | "unauthenticated" };
 type Props = {
   drafts: SavedDraft[];
+  openDraft(id: string, signal: AbortSignal): Promise<unknown>;
   generate(request: Request): Promise<Generation>;
 };
 const guidance = {
@@ -23,9 +24,83 @@ const guidance = {
 };
 const fieldStyle = "mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950";
 
-export function PrivateTeacherWorkspace({ drafts, generate }: Props) {
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function DraftField({ label, value, ordered = false }: { label: string; value: unknown; ordered?: boolean }) {
+  const lines = Array.isArray(value) ? value.filter((line): line is string => typeof line === "string" && Boolean(line.trim())) : [];
+  const List = ordered ? "ol" : "ul";
+  return typeof value === "string" && value.trim() ? (
+    <div className="mt-3"><h4 className="font-semibold">{label}</h4><p className="whitespace-pre-wrap">{value}</p></div>
+  ) : lines.length ? (
+    <div className="mt-3"><h4 className="font-semibold">{label}</h4><List className={ordered ? "list-[upper-alpha] pl-5" : "list-disc pl-5"}>{lines.map((line, index) => <li className="whitespace-pre-wrap" key={index}>{line}</li>)}</List></div>
+  ) : null;
+}
+
+const lessonFields = [
+  ["purpose", "Purpose"], ["experience", "Activity and materials"], ["teacherPrompts", "Prompts to use"],
+  ["learnerActions", "Learner actions"], ["guideGuardrails", "Teacher guidance"], ["evidenceToNotice", "Evidence to notice"],
+  ["productiveStruggle", "Productive struggle"], ["teachingContent", "Teaching content"],
+  ["respondsToFirstAttempt", "Responding to the first attempt"], ["reflectionPrompt", "Reflection"],
+  ["transferTask", "Independent transfer task"],
+] as const;
+
+function OpenDraft({ draft, openDraft, onClose }: { draft: SavedDraft; openDraft: Props["openDraft"]; onClose(): void }) {
+  const [result, setResult] = useState<{ pending?: boolean; content?: Record<string, unknown> }>(() => ({ pending: true }));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const loader = useRef(openDraft);
+  useEffect(() => {
+    heading.current?.focus();
+    const abort = new AbortController();
+    void loader.current(draft.id, abort.signal).then((content) => {
+      if (!abort.signal.aborted) setResult({ content: record(content) ?? undefined });
+    }).catch(() => { if (!abort.signal.aborted) setResult({}); });
+    return () => abort.abort();
+  }, [draft.id]);
+  const content = result.content;
+  const rows = draft.kind === "hqls" ? content?.stages : content?.items;
+  const sections = Array.isArray(rows) ? rows.map(record).filter((row): row is Record<string, unknown> => row !== null) : [];
+  return <section aria-labelledby="opened-draft" className="min-w-0 break-words rounded-xl border border-slate-200 bg-white p-4 md:col-span-2">
+    <button type="button" onClick={onClose} className="min-h-11 text-[#0B3268] underline">Close draft</button>
+    <h2 ref={heading} tabIndex={-1} id="opened-draft" className="text-xl font-bold">{draft.title}</h2>
+    <p className="mt-2 text-sm text-slate-700">Private teacher copy. Review before using in class.</p>
+    {result.pending ? <p role="status" className="mt-3">Opening your draft…</p> : !sections.length ? (
+      <p role="status" className="mt-3">This draft couldn’t be opened. Close it and try again.</p>
+    ) : draft.kind === "hqls" ? <>
+      <DraftField label="Lesson intent" value={content?.lessonIntent} />
+      {sections.map((stage, index) => <section className="mt-5 border-t pt-4" key={index}>
+        <h3 className="text-lg font-semibold">{index + 1}. {typeof stage.title === "string" ? stage.title : "Lesson stage"}</h3>
+        {lessonFields.map(([field, label]) => <DraftField key={field} label={label} value={stage[field]} />)}
+      </section>)}
+    </> : <>
+      <DraftField label="Learner instructions" value={content?.studentInstructions} />
+      {sections.map((item, index) => <section className="mt-5 border-t pt-4" key={index}>
+        <h3 className="text-lg font-semibold">Question {index + 1}{typeof item.marks === "number" ? " · " + item.marks + " marks" : ""}</h3>
+        <DraftField label="Question" value={item.prompt} />
+        <DraftField label="Options" value={item.options} ordered />
+        <DraftField label="What to submit" value={item.deliverable} />
+        <DraftField label="Constraints" value={item.constraints} />
+      </section>)}
+      <details className="mt-6 rounded-lg border border-slate-300 p-3">
+        <summary className="cursor-pointer font-semibold">Teacher only: answers and marking guide</summary>
+        {sections.map((item, index) => <section className="mt-4 border-t pt-3" key={index}>
+          <h3 className="font-semibold">Question {index + 1}</h3>
+          <DraftField label="Answer" value={item.correctAnswer} />
+          <DraftField label="Why" value={item.answerRationale} />
+          <DraftField label="Expected evidence" value={item.expectedEvidence} />
+          <DraftField label="Marking guide" value={item.markingGuide} />
+        </section>)}
+      </details>
+    </>}
+  </section>;
+}
+
+export function PrivateTeacherWorkspace({ drafts, generate, openDraft }: Props) {
   const [kind, setKind] = useState<Kind>("hqls");
   const [saved, setSaved] = useState(drafts);
+  const [opened, setOpened] = useState<SavedDraft | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -106,8 +181,16 @@ export function PrivateTeacherWorkspace({ drafts, generate }: Props) {
         <h2 id="private-drafts" className="text-lg font-semibold">Your private drafts</h2>
         {saved.length ? <ul className="mt-3 grid gap-2">{saved.map((draft) => <li className="break-words rounded-lg bg-slate-50 p-3" key={draft.id}>
           <p className="font-medium">{draft.title}</p><p className="text-sm text-slate-700">{draft.kind === "hqls" ? "HQLS lesson" : "Assessment"}</p>
+          <button type="button" aria-label={"Open " + draft.title} className="min-h-11 text-[#0B3268] underline" onClick={(event) => {
+            opener.current = event.currentTarget;
+            setOpened(draft);
+          }}>Open draft</button>
         </li>)}</ul> : <p className="mt-3 text-sm text-slate-700">Your saved drafts will appear here.</p>}
       </section>
+      {opened && <OpenDraft key={opened.id} draft={opened} openDraft={openDraft} onClose={() => {
+        setOpened(null);
+        opener.current?.focus();
+      }} />}
     </main>
   );
 }
