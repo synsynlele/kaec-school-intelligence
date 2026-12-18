@@ -46,11 +46,14 @@ function PrivateSubscriptionPreview({ token }: { token: string }) {
     const params = new URLSearchParams(window.location.search);
     const reference = params.get("tx_ref");
     const transactionId = params.get("transaction_id");
-    if (reference && transactionId) setReturnParams({ reference, transactionId });
-    if (reference && !transactionId) setPaymentMessage("Checkout ended without a verifiable payment.");
     const abort = new AbortController();
     void fetch(endpoint + "/checkout", { signal: abort.signal, headers: { Authorization: "Bearer " + token }, cache: "no-store" })
-      .then((r) => { if (!abort.signal.aborted) setCanCheckout(r.ok); }).catch(() => undefined);
+      .then((r) => {
+        if (abort.signal.aborted || !r.ok) return;
+        setCanCheckout(true);
+        if (reference && transactionId) setReturnParams({ reference, transactionId });
+        if (reference && !transactionId) setPaymentMessage("Checkout ended without a verifiable payment.");
+      }).catch(() => undefined);
     return () => abort.abort();
   }, [token]);
 
