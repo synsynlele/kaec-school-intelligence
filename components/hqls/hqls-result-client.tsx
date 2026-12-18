@@ -143,7 +143,7 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
         setState({
           workspaceName: workspaceResult.data.name,
           workspaceBrand: schoolReaderPreview && "workspace_type" in workspaceResult.data && workspaceResult.data.workspace_type === "school"
-            ? { schoolName: workspaceResult.data.name, logoDataUrl: workspaceResult.data.logo_url }
+            ? { schoolName: workspaceResult.data.name, logoDataUrl: "logo_url" in workspaceResult.data && typeof workspaceResult.data.logo_url === "string" ? workspaceResult.data.logo_url : null }
             : undefined,
           lesson: lessonResult.data as Lesson,
           subjectName,
