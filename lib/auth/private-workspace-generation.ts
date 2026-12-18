@@ -15,8 +15,10 @@ type ServerDependencies = {
 
 const reservationStatuses = ["reserved", "duplicate", "closed", "ineligible", "user_limit", "pilot_limit", "invalid"] as const;
 
+const defaultEngines = { generatePersonalAssessment, generatePersonalHqls };
+
 /** Draft integration, deliberately not registered as an HTTP route. */
-export function generateForPrivateWorkspace(token: string, payload: unknown, server: ServerDependencies) {
+export function generateForPrivateWorkspace(token: string, payload: unknown, server: ServerDependencies, engines = defaultEngines) {
   return runPersonalGeneration(payload, {
     getVerifiedIdentity: async () => {
       if (!token) return null;
@@ -37,13 +39,13 @@ export function generateForPrivateWorkspace(token: string, payload: unknown, ser
       if (kind === "hqls") {
         const prepared = personalHqlsInput(input);
         return async () => {
-          const result = await generatePersonalHqls(prepared);
+          const result = await engines.generatePersonalHqls(prepared);
           return { title: prepared.topic, content: result };
         };
       }
       const prepared = parsePersonalAssessmentInput(input);
       return async () => {
-        const result = await generatePersonalAssessment(prepared);
+        const result = await engines.generatePersonalAssessment(prepared);
         return { title: prepared.title, content: result };
       };
     },
