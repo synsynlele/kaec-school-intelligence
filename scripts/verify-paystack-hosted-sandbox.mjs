@@ -8,7 +8,9 @@ const key = process.env.TEST_KEY;
 const planCode = process.env.PLAN_CODE;
 assert.match(key ?? "", /^sk_test_[A-Za-z0-9]+$/, "A test key must be configured.");
 assert.match(planCode ?? "", /^PLN_[A-Za-z0-9]+$/, "A test plan must be configured.");
-const { chromium } = createRequire(process.env.PLAYWRIGHT_PACKAGE)("playwright");
+const load = createRequire(process.env.PLAYWRIGHT_PACKAGE);
+const { chromium } = load("playwright");
+const bin = load("@sparticuz/chromium").default;
 const uid = randomUUID();
 const order = { reference: "ksi-test-" + uid, amountKobo: 500000, email: "ksi-sandbox-" + uid + "@example.com", planCode };
 const callbackPath = "/auth/private-teacher-preview";
@@ -20,7 +22,7 @@ const listener = createServer((req, res) => {
 });
 await new Promise(resolve => listener.listen(0, "127.0.0.1", resolve));
 const callback = "http://127.0.0.1:" + listener.address().port + callbackPath;
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, executablePath: await bin.executablePath(), args: bin.args });
 const page = await browser.newPage();
 const gateway = createPaystackTestCheckout(key);
 async function visible(selectors, timeout = 15000) {

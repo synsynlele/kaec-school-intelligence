@@ -23,8 +23,7 @@ jobs:
           node-version: 24
       - name: Set up Chromium without payment credentials
         run: |
-          npm install --prefix "$RUNNER_TEMP/ksi-browser" playwright@1.55.1 --ignore-scripts --no-audit --no-fund
-          "$RUNNER_TEMP/ksi-browser/node_modules/.bin/playwright" install chromium
+          npm install --prefix "$RUNNER_TEMP/ksi-browser" playwright@1.55.1 @sparticuz/chromium@149.0.0 --ignore-scripts --no-audit --no-fund
       - name: Verify one hosted sandbox payment
         env:
           TEST_KEY: ${{ secrets.KSI_PAYSTACK_TEST_SECRET }}
