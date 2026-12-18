@@ -18,3 +18,5 @@ Provider references: [Paystack hosted checkout](https://paystack.com/docs/v2/pay
 
 ### Local subscription admin
 Apply `docs/sql/private-teacher-plan-draft.sql` to the disposable database only. Set `KSI_PRIVATE_TEACHER_BILLING_ADMIN_ID` server-side to one entitled, confirmed disposable teacher’s Auth UUID. In the local preview, this account alone gets **KSI Admin: Subscriptions**. The monthly NGN draft is saved separately; it does not publish a plan, change usage limits, give school access, or contact Paystack. The plan table starts empty.
+
+To let entitled disposable teachers review the saved plan in the simulation, set `KSI_PRIVATE_TEACHER_SHOW_TEST_PLAN=true` in the isolated environment after saving a plan. Without an explicitly enabled test offer, the teacher has no Upgrade action. The offer contains only price, currency, monthly cadence and allowances. It never starts checkout, creates a subscription, or changes quotas.

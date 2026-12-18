@@ -36,7 +36,18 @@ function PrivateInvitationPreview() {
   );
 }
 
-function PrivateSubscriptionPreview() {
+function PrivateSubscriptionPreview({ token }: { token: string }) {
+  const [offer, setOffer] = useState<PlanDraft | null>(null);
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetch(endpoint + "/offer", { cache: "no-store", signal: abort.signal, headers: { Authorization: "Bearer " + token } })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { offer } = await response.json();
+        if (!abort.signal.aborted) setOffer(offer ?? null);
+      }).catch(() => undefined);
+    return () => abort.abort();
+  }, [token]);
   const [step, setStep] = useState<"overview" | "review" | "active" | "confirm-cancel" | "ends-this-cycle">("overview");
   const button = "min-h-11 rounded-lg bg-[#0B3268] px-4 py-2 font-semibold text-white";
   return (
@@ -45,12 +56,15 @@ function PrivateSubscriptionPreview() {
       <p className="mt-3 text-sm text-slate-700">Simulation only. No card is collected, there are no charges, and your account limits won’t change.</p>
       {step === "overview" && <div className="mt-4 space-y-3">
         <h2 className="text-lg font-semibold">Stay on free or review an upgrade</h2>
-        <p className="text-sm text-slate-700">The free workspace stays available. The proposed monthly plan is for independent teachers who need more lesson and assessment drafts. Price and allowances aren’t set yet. School access is separate.</p>
-        <button type="button" className={button} onClick={() => setStep("review")}>Review simulated upgrade</button>
+        <p className="text-sm text-slate-700">The free workspace stays available. School access is separate.</p>
+        {offer ? <button type="button" className={button} onClick={() => setStep("review")}>Review simulated upgrade</button> :
+          <p className="text-sm text-slate-700">No monthly plan is available to test yet.</p>}
       </div>}
-      {step === "review" && <div className="mt-4 space-y-3">
+      {step === "review" && offer && <div className="mt-4 space-y-3">
         <h2 className="text-lg font-semibold">Review the monthly plan</h2>
-        <p className="text-sm text-slate-700">Before any real subscription starts, this screen must show the full price, the renewal date and what the plan includes.</p>
+        <p className="font-semibold">{new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(offer.amount_kobo / 100)} per month</p>
+        <p className="text-sm text-slate-700">{offer.lesson_limit} lesson drafts and {offer.assessment_limit} assessment drafts per month.</p>
+        <p className="text-sm text-slate-700">The monthly plan would renew until cancelled. This preview will not charge or change your account.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={button} onClick={() => setStep("active")}>Simulate starting plan</button>
           <button type="button" className="min-h-11 px-3 underline" onClick={() => setStep("overview")}>Stay on free</button>
@@ -241,7 +255,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /></>}
+      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview token={session.token} /><PrivateGrowthPreview /><PrivatePlanAdmin token={session.token} /></>}
     </>
   );
   return (
