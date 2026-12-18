@@ -7,6 +7,35 @@ import { PrivateTeacherWorkspace } from "@/components/private-teacher-workspace"
 type WorkspaceProps = ComponentProps<typeof PrivateTeacherWorkspace>;
 const endpoint = "/api/private-teacher-preview";
 
+const invitationExamples = {
+  colleague: "I’ve been trying KSI for lesson planning. Would you like to try drafting an HQLS lesson for one of your own classes? You would have your own workspace, separate from mine.",
+  school: "I’ve been trying KSI for lesson planning. Could we look together at how an HQLS lesson might fit our school? A conversation doesn’t give anyone access to our school records or my private drafts.",
+};
+
+function PrivateInvitationPreview() {
+  const [audience, setAudience] = useState<keyof typeof invitationExamples>("colleague");
+  return (
+    <details className="mx-4 my-8 rounded-xl border border-slate-200 bg-white p-4 text-slate-950 sm:mx-auto sm:max-w-3xl">
+      <summary className="cursor-pointer font-semibold text-[#0B3268]">Preview an invitation</summary>
+      <p className="mt-3 text-sm text-slate-700">These are sample messages. Inviting is not open yet. Nothing is sent, and nobody gains access to your drafts.</p>
+      <fieldset className="mt-4">
+        <legend className="font-semibold">Who would you invite?</legend>
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="radio" name="invitation-audience" checked={audience === "colleague"} onChange={() => setAudience("colleague")} />
+            A colleague
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="radio" name="invitation-audience" checked={audience === "school"} onChange={() => setAudience("school")} />
+            A school leader
+          </label>
+        </div>
+      </fieldset>
+      <p aria-live="polite" className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{invitationExamples[audience]}</p>
+    </details>
+  );
+}
+
 export function PrivateTeacherPreview({ url, publishableKey }: { url: string; publishableKey: string }) {
   const [client] = useState(() => createClient(url, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -69,12 +98,12 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
             Open my workspace
           </button>
         </main>
-      ) : <PrivateTeacherWorkspace drafts={session.drafts} generate={async (request) => {
+      ) : <><PrivateTeacherWorkspace drafts={session.drafts} generate={async (request) => {
         const response = await fetch(endpoint, { method: "POST", headers: {
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} />}
+      }} /><PrivateInvitationPreview /></>}
     </>
   );
   return (
