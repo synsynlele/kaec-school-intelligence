@@ -77,6 +77,37 @@ function PrivateSubscriptionPreview() {
   );
 }
 
+const growthExamples = {
+  "7 days": { joined: 8, firstDraft: 5, eligibleToReturn: 4, returned: 2, schoolIntroductions: 1 },
+  "30 days": { joined: 24, firstDraft: 16, eligibleToReturn: 14, returned: 8, schoolIntroductions: 3 },
+} as const;
+
+function PrivateGrowthPreview() {
+  const [window, setWindow] = useState<keyof typeof growthExamples>("7 days");
+  const data = growthExamples[window];
+  const percentage = (value: number, denominator: number) => denominator ? Math.round(value / denominator * 100) + "%" : "Not enough data";
+  return (
+    <details className="mx-4 my-8 rounded-xl border border-slate-200 bg-white p-4 text-slate-950 sm:mx-auto sm:max-w-3xl">
+      <summary className="cursor-pointer font-semibold text-[#0B3268]">Preview growth dashboard</summary>
+      <p className="mt-3 text-sm text-slate-700">Sample data only. These are not live KSI results. The preview collects no activity.</p>
+      <label className="mt-4 block text-sm font-semibold">Example period
+        <select className="ml-2 min-h-11 rounded border border-slate-400 px-2" value={window}
+          onChange={(event) => setWindow(event.target.value === "30 days" ? "30 days" : "7 days")}>
+          <option>7 days</option><option>30 days</option>
+        </select>
+      </label>
+      <dl className="mt-4 grid gap-3 sm:grid-cols-2" aria-live="polite">
+        <div className="rounded-lg bg-slate-50 p-3"><dt>Independent teachers joined</dt><dd className="font-bold">{data.joined}</dd></div>
+        <div className="rounded-lg bg-slate-50 p-3"><dt>Saved a first draft</dt><dd className="font-bold">{data.firstDraft} of {data.joined} · {percentage(data.firstDraft, data.joined)}</dd></div>
+        <div className="rounded-lg bg-slate-50 p-3"><dt>Returned after a first draft</dt><dd className="font-bold">{data.returned} of {data.eligibleToReturn} · {percentage(data.returned, data.eligibleToReturn)}</dd>
+          <p className="mt-1 text-xs text-slate-700">Counts teachers who opened or saved a draft on another day within seven days. Excludes teachers whose seven days aren’t up.</p></div>
+        <div className="rounded-lg bg-slate-50 p-3"><dt>School introductions confirmed</dt><dd className="font-bold">{data.schoolIntroductions}</dd></div>
+      </dl>
+      <p className="mt-4 text-sm text-slate-700">Classroom use and generation cost aren’t measured in this preview. A saved draft doesn’t prove it was used in class.</p>
+    </details>
+  );
+}
+
 export function PrivateTeacherPreview({ url, publishableKey }: { url: string; publishableKey: string }) {
   const [client] = useState(() => createClient(url, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -152,7 +183,7 @@ export function PrivateTeacherPreview({ url, publishableKey }: { url: string; pu
           Authorization: "Bearer " + session.token, "Content-Type": "application/json",
         }, body: JSON.stringify(request) });
         return response.json();
-      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview /></>}
+      }} /><PrivateInvitationPreview /><PrivateSubscriptionPreview /><PrivateGrowthPreview /></>}
     </>
   );
   return (
