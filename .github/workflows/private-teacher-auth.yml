@@ -32,7 +32,7 @@ jobs:
           node-version: 22
       - uses: supabase/setup-cli@v1
         with:
-          version: 3.7.0
+          version: 2.72.7
       - name: Test against a fresh local Supabase stack
         shell: bash
         run: |
@@ -41,6 +41,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ksi-teacher-check"
           cd "$RUNNER_TEMP/ksi-teacher-check"
           supabase init
+          test -f supabase/config.toml || { echo 'Local Supabase config not found'; exit 1; }
           sed -i 's/^project_id = .*/project_id = "ksi-teacher-check"/' supabase/config.toml
           trap 'supabase stop --no-backup >/dev/null 2>&1 || true' EXIT
           supabase start > "$RUNNER_TEMP/ksi-teacher-start.log" 2>&1 || {
