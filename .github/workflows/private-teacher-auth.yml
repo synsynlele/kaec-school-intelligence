@@ -1,0 +1,65 @@
+name: KSI isolated teacher Auth
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - .github/workflows/private-teacher-auth.yml
+      - docs/sql/independent-teacher-storage.sql
+      - docs/sql/private-teacher-share-drafts.sql
+      - docs/sql/private-teacher-resource-copies.sql
+      - app/api/private-teacher-preview/sharing/copies/route.ts
+      - components/private-teacher-preview.tsx
+      - scripts/verify-private-workspace-supabase.mjs
+  push:
+    branches:
+      - feat/operation-100x-independent-teacher
+    paths:
+      - .github/workflows/private-teacher-auth.yml
+      - docs/sql/independent-teacher-storage.sql
+      - docs/sql/private-teacher-share-drafts.sql
+      - docs/sql/private-teacher-resource-copies.sql
+      - app/api/private-teacher-preview/sharing/copies/route.ts
+      - components/private-teacher-preview.tsx
+      - scripts/verify-private-workspace-supabase.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-auth:
+    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/operation-100x-independent-teacher')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.72.7
+      - name: Test against a fresh local Supabase stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$PWD"
+          mkdir -p "$RUNNER_TEMP/ksi-teacher-check"
+          cd "$RUNNER_TEMP/ksi-teacher-check"
+          supabase init
+          test -f supabase/config.toml || { echo 'Local Supabase config not found'; exit 1; }
+          sed -i 's/^project_id = .*/project_id = "ksi-teacher-check"/' supabase/config.toml
+          trap 'supabase stop --no-backup >/dev/null 2>&1 || true' EXIT
+          supabase start > "$RUNNER_TEMP/ksi-teacher-start.log" 2>&1 || {
+            echo "The disposable Supabase stack failed to start."
+            exit 1
+          }
+          docker exec -i supabase_db_ksi-teacher-check psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$repo/docs/sql/independent-teacher-storage.sql"
+          docker exec -i supabase_db_ksi-teacher-check psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$repo/docs/sql/private-teacher-share-drafts.sql"
+          docker exec -i supabase_db_ksi-teacher-check psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$repo/docs/sql/private-teacher-resource-copies.sql"
+          set -a
+          source <(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')
+          set +a
+          node "$repo/scripts/verify-private-workspace-supabase.mjs"
