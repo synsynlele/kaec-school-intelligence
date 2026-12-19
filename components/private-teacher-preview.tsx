@@ -432,6 +432,69 @@ export function PrivateTeacherPreview({ url, publishableKey, hostedPilot = false
   const [busy, setBusy] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
+  const [recoveryToken, setRecoveryToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hostedPilot) return;
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    if (hash.get("type") !== "recovery") return;
+    const accessToken = hash.get("access_token");
+    const refreshToken = hash.get("refresh_token");
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (!accessToken || !refreshToken) {
+      setMessage("This recovery link is incomplete or expired.");
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const response = await fetch(endpoint, { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
+        if (!active) return;
+        if (!response.ok) {
+          setMessage("This recovery link cannot open the private preview. Ask for a new link.");
+          return;
+        }
+        const { error } = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        if (!active) return;
+        if (error) {
+          setMessage("This recovery link has expired. Ask for a new link.");
+          return;
+        }
+        setRecoveryToken(accessToken);
+      } catch {
+        if (active) setMessage("The recovery link could not be checked. Ask for a new link.");
+      }
+    })();
+    return () => { active = false; };
+  }, [client, hostedPilot]);
+
+  async function changePilotPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!recoveryToken || busy) return;
+    const data = new FormData(event.currentTarget);
+    const password = String(data.get("new-password") ?? "");
+    if (password.length < 12 || password !== data.get("confirm-password")) {
+      setMessage("Use at least 12 characters and make sure both entries match.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await client.auth.updateUser({ password });
+      if (error) {
+        setMessage("Could not save the new password. Try a different password or ask for a fresh recovery link.");
+        return;
+      }
+      await client.auth.signOut({ scope: "local" });
+      setRecoveryToken(null);
+      setMessage("Password changed. Sign in with your new KSI pilot password.");
+    } catch {
+      setMessage("The password change couldn’t be confirmed. Try signing in with the new password before requesting another link.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -463,6 +526,18 @@ export function PrivateTeacherPreview({ url, publishableKey, hostedPilot = false
       setBusy(false);
     }
   }
+
+  if (recoveryToken) return (
+    <main className="mx-auto max-w-md px-4 py-8 text-slate-950">
+      <h1 className="text-2xl font-bold">Set a new KSI pilot password</h1>
+      <form className="mt-4 grid gap-4" onSubmit={changePilotPassword}>
+        <label>New password<input name="new-password" type="password" autoComplete="new-password" minLength={12} required className="mt-1 block w-full rounded border border-slate-400 p-2" /></label>
+        <label>Confirm new password<input name="confirm-password" type="password" autoComplete="new-password" minLength={12} required className="mt-1 block w-full rounded border border-slate-400 p-2" /></label>
+        <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-[#0B3268] px-4 font-semibold text-white">{busy ? "Saving…" : "Save new password"}</button>
+      </form>
+      <p role="status" className="mt-3 text-sm">{message}</p>
+    </main>
+  );
 
   if (session) return (
     <>
