@@ -431,6 +431,8 @@ export function PrivateTeacherPreview({ url, publishableKey, hostedPilot = false
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [showPassword, setShowPassword] = useState(false);
+
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -439,10 +441,10 @@ export function PrivateTeacherPreview({ url, publishableKey, hostedPilot = false
     setMessage("");
     try {
       const { data, error } = await client.auth.signInWithPassword({
-        email: String(form.get("email") ?? ""), password: String(form.get("password") ?? ""),
+        email: String(form.get("email") ?? "").trim().toLowerCase(), password: String(form.get("password") ?? ""),
       });
       if (error || !data.session) {
-        setMessage("Could not sign in with those local test credentials.");
+        setMessage("Sign-in didn’t work. Check the email and password you set up for this KSI preview.");
         return;
       }
       const token = data.session.access_token;
@@ -507,13 +509,21 @@ export function PrivateTeacherPreview({ url, publishableKey, hostedPilot = false
         <h1 id="teacher-landing-title" className="mt-2 text-3xl font-bold md:text-4xl">Plan tomorrow’s lesson with KSI</h1>
         <p className="mt-4 text-slate-700">Turn a topic into an HQLS lesson or draft an assessment. Review the result, then come back to your saved drafts when you need them.</p>
         <p className="mt-3 text-slate-700">Your workspace is private and separate from school records.</p>
-        <p className="mt-5 rounded-lg bg-blue-50 p-3 text-sm text-[#0B3268]"><strong>Test preview only.</strong> New registrations are closed. Use an existing local test account, not your school credentials.</p>
+        <p className="mt-5 rounded-lg bg-blue-50 p-3 text-sm text-[#0B3268]"><strong>Test preview only.</strong> New registrations are closed. Use the email and password you created for the KSI preview, not your school or Vercel credentials.</p>
       </section>
       <section aria-labelledby="teacher-sign-in-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
         <h2 id="teacher-sign-in-title" className="text-xl font-semibold">Sign in with a test account</h2>
         <form className="mt-4 grid gap-3" onSubmit={signIn}>
           <label>Email<input className="mt-1 block w-full rounded border border-slate-400 px-3 py-2" name="email" type="email" autoComplete="username" required /></label>
-          <label>Password<input className="mt-1 block w-full rounded border border-slate-400 px-3 py-2" name="password" type="password" autoComplete="current-password" required /></label>
+          <div>
+            <label htmlFor="teacher-preview-password">Password</label>
+            <div className="relative mt-1">
+              <input id="teacher-preview-password" className="block w-full rounded border border-slate-400 py-2 pl-3 pr-36" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required />
+              <button type="button" aria-controls="teacher-preview-password" className="absolute inset-y-0 right-0 min-h-11 px-3 text-sm font-semibold text-[#0B3268] focus-visible:outline focus-visible:outline-2" onClick={() => setShowPassword((shown) => !shown)}>
+                {showPassword ? "Hide password" : "Show password"}
+              </button>
+            </div>
+          </div>
           <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-[#0B3268] px-4 font-semibold text-white">{busy ? "Signing in…" : "Sign in to preview"}</button>
         </form>
         <p role="status" className="mt-3 text-sm text-slate-800">{message}</p>
