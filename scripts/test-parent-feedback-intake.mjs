@@ -10,7 +10,7 @@ const request = '30000000-0000-0000-0000-000000000003';
 const three = '40000000-0000-0000-0000-000000000004';
 try {
   await db.exec(`
-    create role authenticated; create role anon;
+    create role authenticated; create role anon; create role service_role;
     create schema private; create schema auth;
     grant usage on schema private to authenticated;
     create function auth.uid() returns uuid language sql stable as
@@ -28,6 +28,7 @@ try {
   await db.query("insert into private.learning_parent_accounts values ($1,$1,now(),null),($3,$1,now(),null),($2,$2,now(),null)",[one,two,three]);
   await db.exec('insert into private.family_directory select id,workspace_id,id,true from private.learning_parent_accounts');
   await db.exec(await readFile(new URL('../supabase/migrations/20261220130000_parent_feedback_intake.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261220130100_parent_feedback_bridge_source.sql',import.meta.url),'utf8'));
   async function actor(id) {
     await db.query("select set_config('test.actor',$1,false)",[id]);
   }
@@ -61,9 +62,31 @@ try {
   assert.equal((await submit()).status,'not_available');
   assert.deepEqual(await list(),{available:false});
   await assert.rejects(db.query('select * from private.parent_feedback_intake'),/permission denied/i);
+  await assert.rejects(db.query('select public.parent_feedback_bridge_export($1,$1,$1)',[one]),/permission denied/i);
+  await db.exec('reset role; set role service_role');
+  const pull = async (campus = one) => (await db.query('select public.parent_feedback_bridge_export($1,$1,$2) as result',[one,campus])).rows[0].result;
+  const ack = async (ids) => (await db.query('select public.parent_feedback_bridge_acknowledge($1,$1,$1,$2) as result',[one,ids])).rows[0].result;
+  await assert.rejects(pull(),/pairing unavailable/i);
+  await db.exec('reset role');
+  await db.query('insert into private.parent_feedback_bridge_pair values ($1,$1,$1,true)',[one]);
+  await db.exec('set role service_role');
+  await assert.rejects(pull(two),/pairing unavailable/i);
+  const pending = await pull();
+  assert.equal(pending.length,1);
+  assert.deepEqual(Object.keys(pending[0]).sort(),['body','category','createdAt','id']);
+  assert.deepEqual(await pull(),pending);
+  await assert.rejects(ack([receipt.id,two]),/does not match/i);
+  assert.deepEqual(await pull(),pending);
+  assert.equal(await ack([receipt.id]),1);
+  assert.equal(await ack([receipt.id]),0);
+  assert.deepEqual(await pull(),[]);
+  await db.exec('reset role');
+  await db.query("insert into private.parent_feedback_intake (workspace_id,parent_id,request_id,category,body,created_at) values ($1,$1,$2,'praise','Synthetic late commit',now()-interval '1 hour')",[one,two]);
+  await db.exec('set role service_role');
+  assert.equal((await pull())[0].body,'Synthetic late commit');
   await db.exec('reset role; set role anon');
   await assert.rejects(list(),/permission denied/i);
-  console.log('Passed: default-off, durable receipt, replay, conflict, ordinary categories, parent and campus isolation, revocation, direct access and anonymous denial.');
+  console.log('Passed: default-off, durable receipt, replay, conflict, ordinary categories, parent and campus isolation, revocation, direct access, anonymous denial, exact bridge pairing, acknowledgement replay and late arrivals.');
 } finally {
   await db.close();
 }
