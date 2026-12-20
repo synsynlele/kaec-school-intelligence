@@ -44,7 +44,9 @@ try {
   assert.deepEqual(await list(),{available:false});
   assert.equal((await submit()).status,'not_available');
   await db.exec('reset role');
-  await db.query('insert into private.parent_feedback_pilot values ($1,true,$3),($2,true,$3)',[one,two,'Synthetic safeguarding contact']);
+  await assert.rejects(db.query('insert into private.parent_feedback_pilot(workspace_id,enabled,urgent_contact) values ($1,true,$2)',[one,'Synthetic safeguarding contact']),/check constraint/i);
+  await db.query('insert into private.parent_feedback_pilot values ($1,true,$3,$4,now()),($2,true,$3,$4,now())',[one,two,'Synthetic safeguarding contact','Synthetic independent alternate']);
+
   await db.exec('set role authenticated');
   assert.equal((await submit('urgent')).status,'invalid');
   const receipt = await submit();
@@ -52,6 +54,8 @@ try {
   assert.deepEqual(await submit(),receipt);
   assert.equal((await submit('praise')).status,'request_conflict');
   assert.equal((await list()).items.length,1);
+  assert.equal((await list()).urgentContact,'Synthetic safeguarding contact');
+  assert.equal((await list()).alternateUrgentContact,'Synthetic independent alternate');
   await actor(three);
   assert.deepEqual((await list()).items,[]);
   await actor(two);
