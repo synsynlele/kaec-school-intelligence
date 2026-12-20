@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
-// Contract fixtures, not the full deployed parent registry or a live database.
+// Real registry and feedback functions over synthetic tables; no live database.
 const db = new PGlite();
 const one = '10000000-0000-0000-0000-000000000001';
 const two = '20000000-0000-0000-0000-000000000002';
@@ -15,14 +15,21 @@ try {
     grant usage on schema private to authenticated;
     create function auth.uid() returns uuid language sql stable as
       'select nullif(current_setting(''test.actor'',true),'''')::uuid';
-    create function public.get_my_parent_registry_context() returns jsonb language sql stable as $$
-      select case when auth.uid() is not null and current_setting('test.revoked',true) is distinct from 'true'
-        then jsonb_build_object('workspace',current_setting('test.school',true),'parentId',auth.uid()) end
-    $$;
+    create table public.workspaces(id uuid primary key, workspace_type text, access_status text);
+    create table public.students(id uuid, workspace_id uuid, active boolean);
+    create table private.learning_parent_accounts(id uuid primary key, workspace_id uuid, activated_at timestamptz, revoked_at timestamptz);
+    create table private.family_directory(id uuid, workspace_id uuid, account_id uuid, active boolean);
+    create table private.family_khpos_links(workspace_id uuid, school_id uuid, parent_id uuid, khpos_parent_id uuid);
+    create table private.learning_parent_links(parent_id uuid, learner_id uuid);
+    create table private.khpos_imported_learners(student_id uuid, workspace_id uuid, school_id uuid, khpos_learner_id uuid);
   `);
+  await db.exec(await readFile(new URL('../supabase/migrations/20261129190200_parent_registry_context.sql',import.meta.url),'utf8'));
+  await db.query("insert into public.workspaces values ($1,'school','active'),($2,'school','active')",[one,two]);
+  await db.query("insert into private.learning_parent_accounts values ($1,$1,now(),null),($3,$1,now(),null),($2,$2,now(),null)",[one,two,three]);
+  await db.exec('insert into private.family_directory select id,workspace_id,id,true from private.learning_parent_accounts');
   await db.exec(await readFile(new URL('../supabase/migrations/20261220130000_parent_feedback_intake.sql',import.meta.url),'utf8'));
-  async function actor(id, school = one) {
-    await db.query("select set_config('test.actor',$1,false),set_config('test.school',$2,false)",[id,school]);
+  async function actor(id) {
+    await db.query("select set_config('test.actor',$1,false)",[id]);
   }
   async function submit(category = 'suggestion', body = 'A synthetic school suggestion.') {
     return (await db.query('select public.submit_my_parent_feedback($1,$2,$3) as result',[request,category,body])).rows[0].result;
@@ -45,9 +52,12 @@ try {
   assert.equal((await list()).items.length,1);
   await actor(three);
   assert.deepEqual((await list()).items,[]);
-  await actor(one,two);
+  await actor(two);
   assert.deepEqual((await list()).items,[]);
-  await db.exec("select set_config('test.revoked','true',false)");
+  await db.exec("reset role");
+  await db.query("update private.learning_parent_accounts set revoked_at=now() where id=$1",[one]);
+  await actor(one);
+  await db.exec("set role authenticated");
   assert.equal((await submit()).status,'not_available');
   assert.deepEqual(await list(),{available:false});
   await assert.rejects(db.query('select * from private.parent_feedback_intake'),/permission denied/i);
