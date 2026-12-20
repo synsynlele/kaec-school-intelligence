@@ -6,6 +6,7 @@ import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 type History = {
   available: boolean;
   urgentContact?: string;
+  alternateUrgentContact?: string;
   items?: { id: string; category: string; body: string; created_at: string; reply?: string | null; repliedAt?: string | null }[];
 };
 
@@ -70,11 +71,15 @@ export function ParentFeedback() {
     }
   }
 
-  if (!history?.available || !history.urgentContact) return null;
+  if (!history?.available || !history.urgentContact || !history.alternateUrgentContact) return null;
   return (
     <section aria-labelledby="parent-feedback-heading" className="space-y-4 rounded-2xl border p-4">
       <h2 id="parent-feedback-heading" className="font-semibold">Give feedback</h2>
-      <p>For an urgent safety concern, contact {history.urgentContact} directly. Do not wait for a reply here.</p>
+      <aside className="space-y-1 rounded-lg border p-3" aria-label="Urgent and confidential concerns">
+        <p className="font-semibold">Urgent or confidential safeguarding concern?</p>
+        <p>Contact {history.urgentContact} directly. If that person is involved or unavailable, contact {history.alternateUrgentContact} instead.</p>
+        <p>Do not put safeguarding details in this form or wait for a reply here.</p>
+      </aside>
       <form onSubmit={send} className="space-y-3">
         <label className="block">
           Feedback type
