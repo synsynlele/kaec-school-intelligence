@@ -19,8 +19,8 @@ export async function POST(request: Request) {
   }
   try {
     const raw = await request.text();
-    if (raw.length > 4096) return json({ error: "Request too large." }, 413);
-    const { action, workspace, school, campus, ids } = JSON.parse(raw);
+    if (raw.length > 14000) return json({ error: "Request too large." }, 413);
+    const { action, workspace, school, campus, ids, feedback, reply } = JSON.parse(raw);
     if (!valid(workspace) || !valid(school) || !valid(campus)) return json({ error: "Invalid pairing." }, 400);
     const { url } = getSupabasePublicEnv();
     const db = createClient(url, admin, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -32,6 +32,10 @@ export async function POST(request: Request) {
     if (action === "ack" && Array.isArray(ids) && ids.length >= 1 && ids.length <= 25 && ids.every(valid)) {
       const { data, error } = await db.rpc("parent_feedback_bridge_acknowledge", { ...scope, p_ids: ids });
       return error ? json({ error: "Feedback receipt unavailable." }, error.code === "42501" ? 403 : 503) : json({ acknowledged: data });
+    }
+    if (action === "reply" && valid(feedback) && typeof reply === "string" && reply.trim().length >= 2 && reply.trim().length <= 2000) {
+      const { data, error } = await db.rpc("parent_feedback_bridge_reply", { ...scope, p_feedback: feedback, p_body: reply.trim() });
+      return error ? json({ error: "Feedback reply unavailable." }, error.code === "42501" ? 403 : error.code === "22023" ? 409 : 503) : json(data);
     }
     return json({ error: "Invalid feedback action." }, 400);
   } catch {
