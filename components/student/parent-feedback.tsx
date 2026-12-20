@@ -6,7 +6,7 @@ import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 type History = {
   available: boolean;
   urgentContact?: string;
-  items?: { id: string; category: string; body: string; created_at: string }[];
+  items?: { id: string; category: string; body: string; created_at: string; reply?: string | null; repliedAt?: string | null }[];
 };
 
 export function ParentFeedback() {
@@ -103,6 +103,11 @@ export function ParentFeedback() {
             <p className="capitalize">{item.category}</p>
             <p className="whitespace-pre-wrap break-words">{item.body}</p>
             <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString("en-NG")}</time>
+            {item.reply && item.repliedAt && <div className="mt-2 border-t pt-2">
+              <p className="font-medium">School reply</p>
+              <p className="whitespace-pre-wrap break-words">{item.reply}</p>
+              <time dateTime={item.repliedAt}>{new Date(item.repliedAt).toLocaleDateString("en-NG")}</time>
+            </div>}
           </li>)}
         </ul>
       </div>}
