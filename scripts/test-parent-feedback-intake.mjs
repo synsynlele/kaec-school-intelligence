@@ -29,6 +29,7 @@ try {
   await db.exec('insert into private.family_directory select id,workspace_id,id,true from private.learning_parent_accounts');
   await db.exec(await readFile(new URL('../supabase/migrations/20261220130000_parent_feedback_intake.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261220130100_parent_feedback_bridge_source.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261220130400_parent_feedback_replies.sql',import.meta.url),'utf8'));
   async function actor(id) {
     await db.query("select set_config('test.actor',$1,false)",[id]);
   }
@@ -84,9 +85,24 @@ try {
   await db.query("insert into private.parent_feedback_intake (workspace_id,parent_id,request_id,category,body,created_at) values ($1,$1,$2,'praise','Synthetic late commit',now()-interval '1 hour')",[one,two]);
   await db.exec('set role service_role');
   assert.equal((await pull())[0].body,'Synthetic late commit');
+  const sendReply=async (body,at=one)=>(await db.query('select public.parent_feedback_bridge_reply($1,$1,$2,$3,$4) as result',[one,at,receipt.id,body])).rows[0].result;
+  await assert.rejects(sendReply('Revoked parent'),/not available/i);
+  await db.exec('reset role');
+  await db.query('update private.learning_parent_accounts set revoked_at=null where id=$1',[one]);
+  await db.exec('set role service_role');
+  await assert.rejects(sendReply('Wrong-campus reply',two),/pairing unavailable/i);
+  const sent=await sendReply('Thank you for the suggestion.');
+  assert.ok(sent.sentAt);
+  assert.deepEqual(await sendReply('Thank you for the suggestion.'),sent);
+  await assert.rejects(sendReply('Changed attempted reply'),/already been recorded/i);
+  await db.exec('reset role; set role authenticated');
+  await actor(one);
+  assert.equal((await list()).items.find((item)=>item.id===receipt.id).reply,'Thank you for the suggestion.');
+  await actor(three);
+  assert.deepEqual((await list()).items,[]);
   await db.exec('reset role; set role anon');
   await assert.rejects(list(),/permission denied/i);
-  console.log('Passed: default-off, durable receipt, replay, conflict, ordinary categories, parent and campus isolation, revocation, direct access, anonymous denial, exact bridge pairing, acknowledgement replay and late arrivals.');
+  console.log('Passed: default-off, durable receipt, replay, conflict, ordinary categories, parent and campus isolation, revocation, direct access, anonymous denial, exact bridge pairing, acknowledgement replay, late arrivals and parent-only reply delivery.');
 } finally {
   await db.close();
 }
