@@ -2,7 +2,11 @@
 create table private.parent_feedback_pilot (
   workspace_id uuid primary key,
   enabled boolean not null default false,
-  urgent_contact text not null check (char_length(btrim(urgent_contact)) between 5 and 300)
+  urgent_contact text not null check (char_length(btrim(urgent_contact)) between 5 and 300),
+  alternate_urgent_contact text check (char_length(btrim(alternate_urgent_contact)) between 5 and 300),
+  safeguarding_verified_at timestamptz,
+  check (not enabled or (safeguarding_verified_at is not null and alternate_urgent_contact is not null
+    and lower(btrim(alternate_urgent_contact)) <> lower(btrim(urgent_contact))))
 );
 
 create table private.parent_feedback_intake (
@@ -25,14 +29,14 @@ revoke all on private.parent_feedback_pilot, private.parent_feedback_intake
 -- Derive both identifiers from the existing authenticated parent registry.
 -- No caller-supplied campus or parent IDs, and no direct table grants.
 create function private.parent_feedback_identity()
-returns table(workspace_id uuid, parent_id uuid, urgent_contact text)
+returns table(workspace_id uuid, parent_id uuid, urgent_contact text, alternate_urgent_contact text)
 language sql stable security definer set search_path = ''
 as $$
   with identity as (
     select public.get_my_parent_registry_context()::jsonb as context
     where auth.uid() is not null
   )
-  select pilot.workspace_id, (identity.context->>'parentId')::uuid, pilot.urgent_contact
+  select pilot.workspace_id, (identity.context->>'parentId')::uuid, pilot.urgent_contact, pilot.alternate_urgent_contact
     from identity
     join private.parent_feedback_pilot pilot
       on pilot.workspace_id = (identity.context->>'workspace')::uuid
@@ -47,6 +51,7 @@ as $$
     select jsonb_build_object(
       'available', true,
       'urgentContact', actor.urgent_contact,
+      'alternateUrgentContact', actor.alternate_urgent_contact,
       'items', coalesce((
         select jsonb_agg(to_jsonb(recent) order by recent.created_at desc, recent.id desc)
         from (
