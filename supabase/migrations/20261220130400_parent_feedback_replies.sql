@@ -42,6 +42,7 @@ returns jsonb language sql stable security definer set search_path='' as $$
     select jsonb_build_object(
       'available', true,
       'urgentContact', actor.urgent_contact,
+      'alternateUrgentContact', actor.alternate_urgent_contact,
       'items', coalesce((
         select jsonb_agg(to_jsonb(recent) order by recent.created_at desc, recent.id desc)
         from (
