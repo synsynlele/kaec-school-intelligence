@@ -1,7 +1,7 @@
 "use client";
 
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { FamilyDirectory, type DirectoryParent } from "@/components/workspace/family-directory";
 import { groupAccessLearners, LearnerAccessFilters } from "@/components/workspace/learner-access-filters";
@@ -46,7 +46,10 @@ export function FamilyAccessManager() {
   const [editingParent, setEditingParent] = useState<string | null>(null);
   const [directoryParent, setDirectoryParent] = useState<DirectoryParent | null>(null);
   const [directoryRevision, setDirectoryRevision] = useState(0);
-  const [issueOpen, setIssueOpen] = useState(false);
+  const [directoryRows, setDirectoryRows] = useState<DirectoryParent[] | null>(null);
+  const [directoryUnavailable, setDirectoryUnavailable] = useState(false);
+  const [replaceRevoked, setReplaceRevoked] = useState(false);
+  const credentialsRef = useRef<HTMLElement | null>(null);
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -78,14 +81,19 @@ export function FamilyAccessManager() {
     })();
   }, [load]);
 
+  useEffect(() => {
+    if (credentials) credentialsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [credentials]);
+
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
     setMessage("");
     try {
       await action();
-      await load(schoolId);
-      setDirectoryRevision(old => old + 1);
+      setDirectoryRows(null);
+      setDirectoryUnavailable(false);
+      try { await load(schoolId); } finally {setDirectoryRevision(old => old + 1);}
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The action could not be completed.");
     } finally {
@@ -113,6 +121,7 @@ export function FamilyAccessManager() {
   function resetParentForm() {
     setEditingParent(null);
     setDirectoryParent(null);
+    setReplaceRevoked(false);
     setName("");
     setHandle("");
     setSelected([]);
@@ -132,17 +141,19 @@ export function FamilyAccessManager() {
         setMessage("Parent details and learner links updated.");
         return;
       }
+      if (!directoryParent) throw new Error("Choose a registered parent from the directory first.");
       const { data: { session } } = await getBrowserSupabaseClient().auth.getSession();
       if (!session) throw new Error("Sign in again to issue an account.");
       const response = await fetch("/api/learning/parent-account", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ action: "issue", schoolId, parentName: name, handle: handle.trim().toLowerCase(), learnerIds: selected, directoryId: directoryParent?.id }),
+        body: JSON.stringify({ action: "issue", schoolId, parentName: name, handle: handle.trim().toLowerCase(), learnerIds: selected, directoryId: directoryParent.id, ...(replaceRevoked ? { replaceRevoked: true } : {}) }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       setCredentials(result);
       resetParentForm();
+      setMessage("Portal login issued. Share the new credentials privately.");
     });
   }
 
@@ -165,25 +176,57 @@ export function FamilyAccessManager() {
   const photoLearners = groups.find(([name]) => name === photoClass)?.[1] ?? [];
   const photoLearner = photoLearners.find(({ id }) => id === learnerId);
   const query = search.trim().toLowerCase();
+  const previouslyPermitted = new Set(setup.parents.find(parent => parent.id === editingParent)?.learner_ids ?? []);
   const visibleGroups = groups.filter(([name]) => !classFilter || classFilter === name)
-    .map(([name, learners]) => [name, learners.filter((learner) => learner.name.toLowerCase().includes(query) && (!directoryParent || directoryParent.links.some(link => link.learnerId === learner.id)))] as const)
+    .map(([name, learners]) => [name, learners.filter((learner) => learner.name.toLowerCase().includes(query) && (!directoryParent || directoryParent.links.some(link => link.learnerId === learner.id) || previouslyPermitted.has(learner.id)))] as const)
     .filter(([, learners]) => learners.length);
 
   const parentQuery = parentSearch.trim().toLowerCase();
   const activeLearnerNames = new Map(setup.learners.map(learner => [learner.id, learner.name]));
-  const activeParents = setup.parents.filter(parent => parent.status !== "Revoked").map(parent => ({
+  const portalAccounts = setup.parents.map(parent => ({
     ...parent,
     learners: parent.learner_ids?.flatMap(id => {
       const label = activeLearnerNames.get(id);
       return label ? [label] : [];
     }) ?? parent.learners,
   }));
-  const visibleParents = activeParents.filter((parent) =>
+  const unlinkedAccounts = directoryRows === null
+    ? directoryUnavailable ? portalAccounts.filter(parent=>parent.status!=="Revoked") : []
+    : portalAccounts.filter(parent => parent.status !== "Revoked" && !directoryRows.some(record => record.accountId === parent.id));
+  const visibleParents = unlinkedAccounts.filter((parent) =>
     [parent.name, schoolLoginUsername(parent.username, parentLoginDomain), ...parent.learners].some((value) => value.toLowerCase().includes(parentQuery))
   );
 
+  function beginIssue(parent: DirectoryParent, replacing = false) {
+    resetParentForm();
+    setDirectoryParent(parent);
+    setName(parent.name);
+    setSelected(parent.links.filter(link => setup?.learners.some(l => l.id === link.learnerId)).map(link => link.learnerId));
+    setReplaceRevoked(replacing);
+  }
+
+  function beginEditAccess(account: Parent, parent?: DirectoryParent) {
+    resetParentForm();
+    setEditingParent(account.id);
+    setDirectoryParent(parent ?? null);
+    setName(parent?.name ?? account.name);
+    setSelected(account.learner_ids ?? []);
+  }
+
+  function revokeParent(parent: Parent) {
+    if (!window.confirm(`Revoke portal access for ${parent.name}? The contact record will remain.`)) return;
+    void run(async () => {
+      const { error } = await getBrowserSupabaseClient().rpc("revoke_learning_parent", { school_id: schoolId, account_id: parent.id });
+      if (error) throw new Error(error.message);
+      if (editingParent === parent.id) resetParentForm();
+      setMessage("Parent portal access revoked. Contact details were preserved.");
+    });
+  }
+
   const parentForm = (
-        <form onSubmit={saveParent} className="space-y-3 p-4">
+        <form onSubmit={saveParent} className="mt-3 space-y-3 rounded-lg border border-zinc-200 bg-white p-3" aria-label={editingParent ? "Edit portal permissions" : "Issue parent portal login"}>
+          <h4 className="font-bold">{editingParent ? "Edit portal permissions" : replaceRevoked ? "Issue replacement login" : "Issue portal login"}</h4>
+          <p className="text-sm text-zinc-600">{replaceRevoked ? "The old login stays revoked. Choose a new username and confirm the learners." : "Only the learners selected here will be visible in the parent portal. Contact relationships are separate."}</p>
           <label className="block">Parent or guardian name
             <input required maxLength={120} value={name} readOnly={Boolean(directoryParent)} onChange={(e) => setName(e.target.value)} className="block w-full rounded border p-2" />
           </label>
@@ -196,6 +239,7 @@ export function FamilyAccessManager() {
             <LearnerAccessFilters search={search} className={classFilter} classes={groups.map(([name]) => name)}
               onSearch={setSearch} onClass={setClassFilter} />
             <p className="text-sm text-zinc-600">{selected.length} selected</p>
+            {directoryParent && editingParent && setup.parents.find(parent=>parent.id===editingParent)?.learner_ids?.some(id=>!directoryParent.links.some(link=>link.learnerId===id)) && <p className="text-sm text-amber-800">Some current portal permissions are not in the contact links. Review them explicitly; they are not removed automatically.</p>}
             {visibleGroups.length === 0 && <p className="py-2 text-sm text-zinc-600">No learners match these filters.</p>}
             <div className="max-h-64 overflow-auto">{visibleGroups.map(([name, learners]) => <section key={name}>
               <h3 className="bg-stone-100 px-2 py-1 text-sm font-semibold">{name}</h3>
@@ -210,17 +254,48 @@ export function FamilyAccessManager() {
             ))}</section>)}</div>
           </fieldset>
           <button type="submit" disabled={busy || selected.length === 0 || selected.length > 30 || (!editingParent && Boolean(credentials))}
-            className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-50">{editingParent ? "Save parent details" : "Issue login"}</button>
+            className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-50">{editingParent ? "Save portal access" : replaceRevoked ? "Issue replacement login" : "Issue login"}</button>
           {(editingParent || directoryParent) && <button type="button" disabled={busy} onClick={resetParentForm} className="ml-3 py-2 font-semibold underline">Cancel</button>}
         </form>
   );
+
+  function renderAccountActions(account: Parent, directory?: DirectoryParent) {
+    return <>
+      <p className="break-all"><strong>Username:</strong> {schoolLoginUsername(account.username, parentLoginDomain)}</p>
+      <p><strong>Portal status:</strong> {account.status}</p>
+      <p className="break-words"><strong>Permitted learners:</strong> {account.learners.join(", ") || "None"}</p>
+      {account.status !== "Revoked" && <>
+        {directory && !directory.active && <p className="text-amber-800">Archived contact. Portal access remains until explicitly revoked.</p>}
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {account.learner_ids && <button type="button" disabled={busy} className="min-h-11 font-semibold text-emerald-900 underline" onClick={()=>beginEditAccess(account,directory)}>Edit portal access</button>}
+          <button type="button" disabled={busy||Boolean(credentials)} className="min-h-11 font-semibold text-emerald-900 underline" onClick={()=>resetParentPassword(account)}>Reset school password</button>
+          <button type="button" disabled={busy} className="min-h-11 font-semibold text-red-800 underline" onClick={()=>revokeParent(account)}>Revoke portal access</button>
+        </div>
+        {editingParent===account.id && parentForm}
+      </>}
+    </>;
+  }
+
+  function renderDirectoryPortal(parent: DirectoryParent, account: Parent | undefined) {
+    const canIssue = directoryRows !== null && parent.active && parent.links.some(link=>setup?.learners.some(l=>l.id===link.learnerId));
+    const issuingHere = !editingParent && directoryParent?.id === parent.id;
+    if (account && account.status !== "Revoked") return renderAccountActions(account,parent);
+    if (parent.accountId && !account) return <p role="status">Portal status unavailable. Refresh before issuing a login.</p>;
+    return <>
+      <p>{account?.status === "Revoked" ? "Previous portal login revoked. No portal access." : "No portal login yet. This parent is registered as a contact only."}</p>
+      {canIssue ? <>
+        {!issuingHere && <button type="button" disabled={busy||Boolean(credentials)} className="min-h-11 font-semibold text-emerald-900 underline" onClick={()=>beginIssue(parent,account?.status==="Revoked")}>{account?.status==="Revoked"?"Issue replacement login":"Issue portal login"}</button>}
+        {issuingHere && parentForm}
+      </>:<p className="text-zinc-600">{directoryRows===null?"Refreshing family records.":parent.active?"Link an active learner in the contact record first.":"Restore the contact record first if portal access is needed."}</p>}
+    </>;
+  }
 
   return (
     <div className="space-y-6">
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-900">{error}</p>}
       {message && <p role="status">{message}</p>}
       {credentials && (
-        <section className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+        <section ref={credentialsRef} className="scroll-mt-4 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <h2 className="font-semibold"><KsiFeatureIcon feature="security" size="md" />Share these details privately</h2>
           <p className="break-all">Username <strong>{credentials.username}</strong></p>
           <p className="break-all">Temporary password <strong>{credentials.temporaryPassword}</strong></p>
@@ -234,19 +309,6 @@ export function FamilyAccessManager() {
           <button type="button" onClick={() => setCredentials(null)} className="font-semibold underline">Hide credentials</button>
         </section>
       )}
-      <FamilyDirectory schoolId={schoolId} learners={setup.learners} revision={directoryRevision} onChanged={() => void load(schoolId).catch(cause => setError(cause instanceof Error ? cause.message : "Could not refresh parent accounts."))}
-        onIssue={parent => {
-          resetParentForm();
-          setDirectoryParent(parent);
-          setName(parent.name);
-          setSelected(parent.links.filter(link => setup.learners.some(l => l.id === link.learnerId)).map(link => link.learnerId));
-          setIssueOpen(true);
-        }} />
-      {!editingParent && <details open={issueOpen} onToggle={event => setIssueOpen(event.currentTarget.open)} className="rounded-xl border border-stone-200 bg-white">
-        <summary className="cursor-pointer p-4 font-semibold text-emerald-900">{directoryParent ? `Issue login for ${directoryParent.name}` : "Issue a new parent login"}</summary>
-        {parentForm}
-      </details>}
-
       <details className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
         <summary className="cursor-pointer font-semibold text-emerald-900">Learner passport photo</summary>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -285,52 +347,20 @@ export function FamilyAccessManager() {
         </div>
       </details>
 
-      <section className="space-y-4 rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6">
-        <h2 className="text-lg font-bold text-zinc-950"><KsiFeatureIcon feature="family" size="md" />Parent accounts</h2>
-        {activeParents.length === 0 && <p>No current parent accounts.</p>}
-        <label className="block text-sm font-semibold">Search parents
-          <input type="search" value={parentSearch} onChange={(event) => setParentSearch(event.target.value)}
-            placeholder="Name, username or learner" className="mt-2 block min-h-11 w-full min-w-0 rounded-xl border border-zinc-300 px-3 py-2 font-normal" />
+      <FamilyDirectory schoolId={schoolId} learners={setup.learners} revision={directoryRevision} accounts={portalAccounts}
+        onDirectoryLoaded={setDirectoryRows}
+        onDirectoryUnavailable={setDirectoryUnavailable}
+        onChanged={() => { resetParentForm(); void load(schoolId).catch(cause => setError(cause instanceof Error ? cause.message : "Could not refresh parent accounts.")); }}
+        renderPortalAccess={renderDirectoryPortal} />
+
+      {unlinkedAccounts.length>0 && <details className="space-y-3 rounded-xl border border-amber-200 bg-white p-4">
+        <summary className="cursor-pointer font-semibold text-amber-900">{directoryUnavailable && directoryRows===null?"Portal accounts (directory temporarily unavailable)":"Older portal accounts without a directory link"} ({unlinkedAccounts.length})</summary>
+        <p className="text-sm text-zinc-600">These existing accounts remain usable. No parent identities have been matched or merged automatically.</p>
+        <label className="block text-sm font-semibold">Search older logins
+          <input type="search" value={parentSearch} onChange={event=>setParentSearch(event.target.value)} placeholder="Name, username or learner" className="mt-2 block min-h-11 w-full rounded-xl border border-zinc-300 px-3 py-2" />
         </label>
-        {activeParents.length > 0 && visibleParents.length === 0 && <p>No parents match your search.</p>}
-        {visibleParents.map((parent) => (
-          <div key={parent.id} className="border-t border-zinc-200 py-3">
-            <p className="font-semibold">{parent.name}</p>
-            <p className="text-sm text-zinc-600">{parent.status} · {parent.learners.length} linked</p>
-            <details className="mt-2 text-sm">
-              <summary className="min-h-11 w-fit cursor-pointer py-3 font-semibold text-emerald-900">Details and actions</summary>
-              <p className="break-all">Username {schoolLoginUsername(parent.username, parentLoginDomain)}</p>
-              <p className="mb-2">Linked learners {parent.learners.join(", ") || "None"}</p>
-              {parent.status !== "Revoked" && parent.learner_ids && (
-                <button type="button" disabled={busy} className="mb-2 mr-4 py-2 font-semibold text-emerald-900 underline"
-                  onClick={() => {
-                    resetParentForm();
-                    setEditingParent(parent.id);
-                    setName(parent.name);
-                    setSelected(parent.learner_ids ?? []);
-                  }}>Edit name and active learner links</button>
-              )}
-              {parent.status !== "Revoked" && <button type="button" disabled={busy || Boolean(credentials)}
-                className="mb-2 mr-4 py-2 font-semibold text-emerald-900 underline"
-                onClick={() => resetParentPassword(parent)}>Reset school password</button>}
-              {editingParent === parent.id && parentForm}
-              {parent.status !== "Revoked" && <button type="button" disabled={busy}
-                className="font-semibold text-red-800 underline" onClick={() => {
-                  if (!window.confirm(`Revoke access for ${parent.name}?`)) return;
-                  void run(async () => {
-                    const { error } = await getBrowserSupabaseClient().rpc("revoke_learning_parent", {
-                      school_id: schoolId, account_id: parent.id,
-                    });
-                    if (error) throw new Error(error.message);
-                    if (editingParent === parent.id) resetParentForm();
-                    setSetup(current => current && ({ ...current, parents: current.parents.filter(item => item.id !== parent.id) }));
-                    setMessage("Parent access revoked.");
-                  });
-                }}>Revoke access</button>}
-            </details>
-          </div>
-        ))}
-      </section>
+        {visibleParents.map(parent=><details key={parent.id} className="rounded-lg border border-zinc-200 p-3"><summary className="cursor-pointer font-bold">{parent.name} · {parent.status}</summary><div className="mt-2 space-y-2 text-sm">{renderAccountActions(parent)}</div></details>)}
+      </details>}
 
     </div>
   );
