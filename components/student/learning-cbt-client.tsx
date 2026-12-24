@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PortalLoading } from "@/components/student/portal-access-shell";
 import { LearningTimetable } from "@/components/student/learning-timetable";
-import { LearningPortalHeader } from "@/components/student/learning-portal-header";
+import { LearningPortalHeader, parsePortalIdentity, type PortalIdentity } from "@/components/student/learning-portal-header";
 import { LearningImprovementPlan } from "@/components/student/learning-improvement-plan";
 import { classWorkDate, classWorkLabels, LearningClassWork, useLearningClassWork } from "@/components/student/learning-class-work";
 import { LearningPublishedResults } from "@/components/student/learning-published-results";
@@ -40,6 +40,8 @@ type Cbt = {
   closesAt: string | null;
   availability: "scheduled" | "open" | "closed";
 };
+
+const activeLearnerRequired = "An active learner account is required.";
 
 export function LearningCbtClient() {
   const focusAssessmentHeading = useCallback((heading: HTMLHeadingElement | null) => {
@@ -87,43 +89,93 @@ export function LearningCbtClient() {
   const [error, setError] = useState("");
   const [needsCode, setNeedsCode] = useState(false);
   const [busy, setBusy] = useState(true);
+  const [identity, setIdentity] = useState<PortalIdentity | null>(null);
+  const [identityError, setIdentityError] = useState("");
+  const [identityAttempt, setIdentityAttempt] = useState(0);
+  const [cbtStatus, setCbtStatus] = useState<"loading" | "ready" | "error">("loading");
+  const retryCbt = useRef<(() => void) | null>(null);
+
+  const invalidateLearner = useCallback(() => {
+    learnerId.current = null;
+    setIdentity(null);
+    setNeedsCode(true);
+    setList([]);
+    setCurrent(null);
+    setAnswers({});
+    setError("");
+  }, []);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    let identityConfirmed = false;
+    let sessionUserId: string | null = null;
+    const client = getBrowserSupabaseClient();
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (sessionUserId && session?.user.id && session.user.id !== sessionUserId)) {
+        controller.abort();
+        invalidateLearner();
+        window.location.replace("/learner-sign-in");
+      }
+    });
     async function load() {
       try {
-        const client = getBrowserSupabaseClient();
         const { data: { session }, error: authError } = await client.auth.getSession();
         if (authError) throw new Error(authError.message);
-        if (!active) return;
+        if (controller.signal.aborted) return;
         if (!session) {
           window.location.replace("/learner-sign-in");
           return;
         }
-        learnerId.current = session.user.id;
-        const { data, error: failure } = await client.rpc("get_learning_cbts");
-        if (!active) return;
-        if (failure?.message === "An active learner account is required.") {
-          setNeedsCode(true);
+        sessionUserId = session.user.id;
+        // This existing identity RPC uses the same active learner, school and
+        // membership check as CBT. A browser session alone is not permission.
+        const { data: identityData, error: identityFailure } = await client
+          .rpc("get_my_learning_portal_identity", { viewer: "learner" })
+          .abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (identityFailure) throw new Error(identityFailure.message);
+        const verified = parsePortalIdentity(identityData);
+        if (identityData === null) {
+          invalidateLearner();
           return;
         }
-        if (failure) throw new Error(failure.message);
+        if (!verified || verified.learnerNames.length !== 1) throw new Error("Invalid school identity.");
+        learnerId.current = session.user.id;
+        identityConfirmed = true;
+        setIdentity(verified);
+        setClock(Date.now());
+        // Other learner panels can mount as soon as identity is verified.
+        const { data, error: failure } = await client.rpc("get_learning_cbts")
+          .abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (failure?.message === activeLearnerRequired) {
+          invalidateLearner();
+          return;
+        }
+        if (failure || !Array.isArray(data)) throw new Error("Assessments unavailable.");
         setList(data as unknown as Cbt[]);
         setClock(Date.now());
-      } catch (caught) {
-        if (active) setError(caught instanceof Error ? caught.message : "Unable to load assessments.");
+        setCbtStatus("ready");
+      } catch {
+        if (!controller.signal.aborted) {
+          if (identityConfirmed) setCbtStatus("error");
+          else setIdentityError("Could not verify your school access. Please retry.");
+        }
       } finally {
-        if (active) setBusy(false);
+        if (!controller.signal.aborted) setBusy(false);
       }
     }
     void load();
-    return () => { active = false; };
-  }, []);
+    return () => {
+      controller.abort();
+      subscription.unsubscribe();
+    };
+  }, [identityAttempt, invalidateLearner]);
 
   // Refresh the dashboard at schedule boundaries and when returning to the tab.
   // Never poll or replace an assessment while a learner is answering questions.
   useEffect(() => {
-    if (current || busy || needsCode || !learnerId.current) return;
+    if (current || busy || needsCode || !identity) return;
     const controller = new AbortController();
     let refreshing = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -139,36 +191,57 @@ export function LearningCbtClient() {
         const { data, error: failure } = await getBrowserSupabaseClient()
           .rpc("get_learning_cbts")
           .abortSignal(controller.signal);
-        if (!controller.signal.aborted && !failure && Array.isArray(data)) {
-          setList(data as unknown as Cbt[]);
-          setClock(Date.now());
+        if (controller.signal.aborted) return;
+        if (failure?.message === activeLearnerRequired) {
+          invalidateLearner();
+          return;
         }
+        if (failure || !Array.isArray(data)) {
+          setCbtStatus("error");
+          return;
+        }
+        setList(data as unknown as Cbt[]);
+        setClock(Date.now());
+        setCbtStatus("ready");
       } catch {
-        // Keep the last known list; local deadlines still hide expired cards.
+        if (!controller.signal.aborted) setCbtStatus("error");
       } finally {
         refreshing = false;
         schedule();
       }
     }
     function onVisible() { if (document.visibilityState === "visible") void refresh(); }
+    retryCbt.current = () => {
+      if (refreshing) return;
+      setCbtStatus("loading");
+      void refresh();
+    };
     const syncClock = setTimeout(() => setClock(Date.now()), 0);
     schedule();
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       controller.abort();
+      retryCbt.current = null;
       clearTimeout(syncClock);
       clearTimeout(timer);
       window.removeEventListener("focus", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [list, current, busy, needsCode]);
+  }, [list, current, busy, needsCode, identity, invalidateLearner]);
 
   async function open(id: string) {
+    const actor = learnerId.current;
+    if (!actor) return;
     setBusy(true);
     setError("");
     try {
       const { data, error: failure } = await getBrowserSupabaseClient().rpc("get_learning_cbts", { target_id: id });
+      if (learnerId.current !== actor) return;
+      if (failure?.message === activeLearnerRequired) {
+        invalidateLearner();
+        return;
+      }
       if (failure) throw new Error(failure.message);
       const [cbt] = data as unknown as Cbt[];
       if (!cbt) throw new Error("This assessment is unavailable.");
@@ -177,13 +250,15 @@ export function LearningCbtClient() {
       setAnswers(restoreAnswers(cbt));
       setCurrent(cbt);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to open the assessment.");
+      if (learnerId.current === actor) setError(caught instanceof Error ? caught.message : "Unable to open the assessment.");
     } finally {
       setBusy(false);
     }
   }
 
   async function submit(cbt: Cbt) {
+    const actor = learnerId.current;
+    if (!actor) return;
     if (!window.confirm("Submit your answers? Your objective score is available immediately.")) return;
     setBusy(true);
     setError("");
@@ -192,6 +267,11 @@ export function LearningCbtClient() {
         target_id: cbt.id,
         responses: answers,
       });
+      if (learnerId.current !== actor) return;
+      if (failure?.message === activeLearnerRequired) {
+        invalidateLearner();
+        return;
+      }
       if (failure) throw new Error(failure.message);
       const submitted = { ...cbt, feedback: data as unknown as Feedback, questions: null };
       setCurrent(submitted);
@@ -199,16 +279,17 @@ export function LearningCbtClient() {
       setAnswers({});
       saveAnswers(cbt.id, {});
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to submit. Please try again.");
+      if (learnerId.current === actor) setError(caught instanceof Error ? caught.message : "Unable to submit. Please try again.");
     } finally {
       setBusy(false);
     }
   }
 
   const button = "rounded-xl bg-emerald-900 px-4 py-3 font-semibold text-white disabled:opacity-60";
-  const { active: activeCbts, completed: completedCbts } = partitionLearnerCbts(list, clock);
-  const showDashboard = !current && !needsCode && (!busy || list.length > 0) && (!error || list.length > 0);
-  const classWork = useLearningClassWork(showDashboard && clock > 0);
+  const cbtReady = cbtStatus === "ready";
+  const { active: activeCbts, completed: completedCbts } = partitionLearnerCbts(cbtReady ? list : [], clock);
+  const showDashboard = !current && !needsCode && identity !== null;
+  const classWork = useLearningClassWork(showDashboard);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(clock);
   const dueNext = [
     ...(classWork.items ?? []).flatMap(item => item.due_on && item.due_on >= today ? [{
@@ -237,18 +318,26 @@ export function LearningCbtClient() {
   const historyPageSize = 10;
   const lastHistoryPage = Math.max(0, Math.ceil(submitted / historyPageSize) - 1);
   const visibleHistoryPage = Math.min(historyPage, lastHistoryPage);
-  if (busy && !list.length && !current && !needsCode && !error) return <PortalLoading viewer="learner" />;
+  if (busy && !identity && !needsCode && !identityError) return <PortalLoading viewer="learner" />;
   return (
     <main className="ksi-portal">
       <div className={current ? "ksi-exam-content space-y-5" : "ksi-portal-inner"}>
-      {!current && <LearningPortalHeader viewer="learner" onSignOut={async () => {
+      {!current && <LearningPortalHeader viewer="learner" verifiedIdentity={identity} onSignOut={async () => {
         await getBrowserSupabaseClient().auth.signOut({ scope: "local" });
         window.location.replace("/learner-sign-in");
       }} />}
       {current && <h1 tabIndex={-1} ref={focusAssessmentHeading} className="text-3xl font-bold tracking-tight">{current.title}</h1>}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">{error}</p>}
       {needsCode && <Link className={button} href="/learning/join">Enter your school access code</Link>}
-      {busy && <p role="status" className="text-sm font-medium text-slate-600">Loading…</p>}
+      {identityError && <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">
+        <p>{identityError}</p>
+        <button type="button" className="mt-2 font-semibold underline" onClick={() => {
+          setIdentityError("");
+          setBusy(true);
+          setIdentityAttempt(value => value + 1);
+        }}>Retry school access</button>
+      </div>}
+      {busy && current && <p role="status" className="text-sm font-medium text-slate-600">Loading…</p>}
       {showDashboard && (
         <>
           <div className="ksi-portal-grid ksi-portal-grid--learner">
@@ -257,7 +346,8 @@ export function LearningCbtClient() {
             <h2 id="due-next-heading" className="text-xl font-bold tracking-tight">What’s due next?</h2>
             {!classWork.items && !classWork.error && <p role="status" className="text-sm text-slate-600">Checking assignment and project dates…</p>}
             {classWork.error && <p className="text-sm text-slate-600">Assignment and project dates are temporarily unavailable.</p>}
-            {dueNext.length === 0 && classWork.items && !classWork.error && <p className="text-sm text-slate-600">No upcoming deadlines or scheduled CBTs.</p>}
+            {cbtStatus === "error" && <p className="text-sm text-slate-600">CBT dates are temporarily unavailable. Assignment and project dates below are separate.</p>}
+            {cbtReady && dueNext.length === 0 && classWork.items && !classWork.error && <p className="text-sm text-slate-600">No upcoming deadlines or scheduled CBTs.</p>}
             {dueNext.length > 0 && (
               <ul className="divide-y divide-slate-100">
                 {dueNext.slice(0, 5).map(item => {
@@ -283,16 +373,21 @@ export function LearningCbtClient() {
           <dl className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-indigo-100 bg-white p-4 sm:p-5">
               <dt className="text-sm font-semibold text-slate-600">Open to take</dt>
-              <dd className="mt-1 text-3xl font-bold text-indigo-900">{available}</dd>
+              <dd className="mt-1 text-3xl font-bold text-indigo-900">{cbtReady ? available : "—"}</dd>
             </div>
             <div className="rounded-2xl border border-indigo-100 bg-white p-4 sm:p-5">
               <dt className="text-sm font-semibold text-slate-600">Submitted</dt>
-              <dd className="mt-1 text-3xl font-bold text-indigo-900">{submitted}</dd>
+              <dd className="mt-1 text-3xl font-bold text-indigo-900">{cbtReady ? submitted : "—"}</dd>
             </div>
           </dl>
           <section id="assessments" className="scroll-mt-5 space-y-3 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
             <h2 className="text-xl font-bold tracking-tight"><KsiFeatureIcon feature="cbt" size="md" />Assessments</h2>
-            {activeCbts.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No open or upcoming assessments.</p>}
+            {cbtStatus === "loading" && <p role="status" className="text-sm text-slate-600">Loading assessments…</p>}
+            {cbtStatus === "error" && <div role="alert" className="rounded-xl bg-red-50 p-3 text-red-900">
+              <p>Assessments are temporarily unavailable. Your other school work is still available.</p>
+              <button type="button" onClick={() => retryCbt.current?.()} className="mt-2 font-semibold underline">Retry assessments</button>
+            </div>}
+            {cbtReady && activeCbts.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No open or upcoming assessments.</p>}
             {activeCbts.map((item) => (
               <button key={item.id} disabled={busy} onClick={() => void open(item.id)}
                 className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-4 text-left hover:bg-indigo-50 disabled:opacity-60">

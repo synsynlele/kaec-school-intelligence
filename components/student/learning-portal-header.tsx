@@ -9,7 +9,7 @@ import { FiLogOut } from "react-icons/fi";
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
-type PortalIdentity = { schoolName: string; schoolLogoUrl: string | null; learnerNames: string[] };
+export type PortalIdentity = { schoolName: string; schoolLogoUrl: string | null; learnerNames: string[] };
 
 function schoolLogoSource(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -17,6 +17,17 @@ function schoolLogoSource(value: unknown): string | null {
   // Academic Setup normalizes uploaded logos to JPEG data URLs. Accept only
   // bounded raster image data, not external tracking URLs or active content.
   return source.length <= 900_000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(source) ? source : null;
+}
+
+export function parsePortalIdentity(data: unknown): PortalIdentity | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const identity = data as Record<string, unknown>;
+  if (typeof identity.schoolName !== "string" || !Array.isArray(identity.learnerNames)) return null;
+  return {
+    schoolName: identity.schoolName,
+    schoolLogoUrl: schoolLogoSource(identity.schoolLogoUrl),
+    learnerNames: identity.learnerNames.filter((name): name is string => typeof name === "string" && name.trim().length > 0),
+  };
 }
 
 function PortalSchoolLogo({ identity }: { identity: PortalIdentity | null }) {
@@ -45,30 +56,28 @@ const learnerLinks = [
   { href: "#improvement-plan", label: "Improvement plan" },
 ];
 
-export function LearningPortalHeader({ viewer, onSignOut }: {
+export function LearningPortalHeader({ viewer, onSignOut, verifiedIdentity }: {
   viewer: "parent" | "learner";
   onSignOut: () => Promise<void>;
+  verifiedIdentity?: PortalIdentity | null;
 }) {
   const parent = viewer === "parent";
-  const [identity, setIdentity] = useState<PortalIdentity | null>(null);
+  const [loadedIdentity, setLoadedIdentity] = useState<PortalIdentity | null>(null);
+  const identity = verifiedIdentity === undefined ? loadedIdentity : verifiedIdentity;
 
   useEffect(() => {
+    if (verifiedIdentity !== undefined) return;
     const controller = new AbortController();
     async function loadIdentity() {
       const { data, error } = await getBrowserSupabaseClient()
         .rpc("get_my_learning_portal_identity", { viewer })
         .abortSignal(controller.signal);
-      if (controller.signal.aborted || error || !data || typeof data !== "object" || Array.isArray(data)) return;
-      if (typeof data.schoolName !== "string" || !Array.isArray(data.learnerNames)) return;
-      setIdentity({
-        schoolName: data.schoolName,
-        schoolLogoUrl: schoolLogoSource(data.schoolLogoUrl),
-        learnerNames: data.learnerNames.filter((name): name is string => typeof name === "string" && name.trim().length > 0),
-      });
+      if (controller.signal.aborted || error) return;
+      setLoadedIdentity(parsePortalIdentity(data));
     }
     void loadIdentity();
     return () => controller.abort();
-  }, [viewer]);
+  }, [viewer, verifiedIdentity]);
 
   return (
     <header className="ksi-portal-header space-y-4">

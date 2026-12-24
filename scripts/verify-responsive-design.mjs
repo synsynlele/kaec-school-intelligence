@@ -69,7 +69,9 @@ console.log("Responsive design regression checks passed: role shortcuts, initial
 
 assert(header.includes("<KsiBrand compact />"),"Preserve the KSI masthead");
 assert(header.includes("<PortalSchoolLogo identity={identity} />"),"Show the assigned school logo beside identity");
-assert(header.includes("schoolLogoSource(data.schoolLogoUrl)"),"Use authorized school identity only");
+assert(header.includes("schoolLogoSource(identity.schoolLogoUrl)") && header.includes('rpc("get_my_learning_portal_identity", { viewer })'),"Use authorized school identity only");
+const learnerPortal=read("components/student/learning-cbt-client.tsx");
+assert(learnerPortal.includes('rpc("get_my_learning_portal_identity", { viewer: "learner" })') && learnerPortal.includes("verifiedIdentity={identity}"),"Learner header must reuse the authorized learner identity");
 assert(css.includes(".ksi-portal-school-logo"),"Reserve a stable school-logo slot");
 assert(css.includes('cursor: pointer;') && css.includes('cursor: text;') && /cursor:\s*not-allowed(?:\s*!important)?;/.test(css));
 const logoMigration=read("supabase/migrations/20261201100000_learning_portal_school_logo.sql");

@@ -59,7 +59,7 @@ try{
   if(location.origin!==${JSON.stringify(origin)})return;
   const mode=new URL(location.href).searchParams.get("fixture");
   const parent=location.pathname==="/parent";
-  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo";
+  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error";
   localStorage.removeItem("sb-example-auth-token");
   const id="00000000-0000-4000-8000-000000000001";
   const name="Alex Example Learner With A Long Name";
@@ -81,13 +81,27 @@ try{
   const expired={...cbt,id:"expired",title:"Expired unsubmitted assessment",availability:"closed",closesAt:past};
   const upcoming={...cbt,id:"upcoming",title:"Future scheduled assessment",availability:"scheduled",opensAt:future,closesAt:new Date(Date.now()+7_200_000).toISOString()};
   let deadline=null;
+  window.__ksiCbtUnavailable=mode==="cbt-error";
+  window.__ksiIdentityUnavailable=mode==="identity-error";
+  window.__ksiRevoked=mode==="revoked-learner";
+  window.__ksiPanelCalls=[];
+  const classWork={id:"fixture-project",kind:"project",title:"Build a useful cardboard holder",subject:"Creative skills",due_on:future.slice(0,10),instructions:"Make and test a useful holder.",tasks:[{id:"task-1",prompt:"Show how your holder works.",marks:null,options:null,deliverable:"Working holder",constraints:null}]};
+  const plan={learner_id:id,learner_name:name,priority:"Check your measurement",progress:"Measured the first version",action:"Test it twice"};
+  const policy={id:"fixture-policy",school:schoolName,title:"Workshop safety",version:1,effectiveDate:null,purpose:"Protect learners",scope:"Workshop",principles:[],statements:[],rules:[],exceptions:[],acknowledgementRequired:false,acknowledgedAt:null};
+
   window.fetch=async(input,init)=>{
    const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.href);
    if(url.hostname.endsWith(".supabase.co")){
     const rpc=url.pathname.split("/").pop();
     if(rpc==="get_my_learning_parent_status"){await new Promise(r=>setTimeout(r,750));return json(active?"active":null);}
-    if(rpc==="get_my_learning_portal_identity")return json({schoolName,learnerNames:[name],schoolLogoUrl:mode==="no-logo"?null:mode==="invalid-logo"?"https://example.invalid/untrusted-logo.png":mode==="broken-logo"?"data:image/png;base64,AAAA":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII="});
+    if(rpc==="get_my_learning_portal_identity"){
+     if(window.__ksiIdentityUnavailable)return json({message:"Identity temporarily unavailable"},503);
+     if(window.__ksiRevoked)return json(null);
+     return json({schoolName,learnerNames:[name],schoolLogoUrl:mode==="no-logo"?null:mode==="invalid-logo"?"https://example.invalid/untrusted-logo.png":mode==="broken-logo"?"data:image/png;base64,AAAA":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII="});
+    }
     if(rpc==="get_learning_cbts"){
+     if(window.__ksiRevoked)return json({message:"An active learner account is required."},400);
+     if(window.__ksiCbtUnavailable)return json({message:"Temporary CBT failure"},503);
      let params={};try{params=JSON.parse(init?.body??"{}");}catch{}
      if(mode==="cbt-deadline"){
        if(!deadline)deadline=new Date(Date.now()+5000).toISOString();
@@ -100,13 +114,17 @@ try{
      }
      return json([cbt,expired,upcoming,...completed]);
     }
+    if(rpc==="get_my_learning_class_work"){window.__ksiPanelCalls.push(rpc);return json([classWork]);}
+    if(rpc==="get_my_learning_improvement_plans"){window.__ksiPanelCalls.push(rpc);return json([plan]);}
+    if(rpc==="get_my_published_learning_results"){window.__ksiPanelCalls.push(rpc);return json([]);}
     if(rpc==="user")return json(user);
     return json([]);
    }
    if(url.pathname==="/api/learning/parent-fees")return json({fees:[{id,name,total:8000000,paid:5000000,outstanding:3000000}]});
    if(url.pathname==="/api/learning/parent-messages")return json({messages:[]});
    if(url.pathname==="/api/learning/parent-attendance-history")return json({today:"2026-11-27",anchor:"2026-11-27",learners:[{id,name,history:{from:"2026-11-23",to:"2026-11-27",term:{name:"First Term",session:"2026/2027"},fallback:false,days:[{day:"2026-11-27",status:"present"},{day:"2026-11-26",status:"excused"}]}}]});
-   if(url.pathname==="/api/learning/timetable")return json({entries:[{id,kind:"lesson",subject:"Mathematics",weekday:1,start:"08:00",end:"09:30",status:"Published"}]});
+   if(url.pathname==="/api/learning/timetable"){window.__ksiPanelCalls.push("timetable");return json({entries:[{id,kind:"lesson",subject:"Mathematics",weekday:1,start:"08:00",end:"09:30",status:"Published"}]});}
+   if(url.pathname==="/api/learning/school-policies"){window.__ksiPanelCalls.push("policies");return json({policies:[policy]});}
    return original(input,init);
   };
  })();`});
@@ -224,6 +242,33 @@ try{
  await size(1440);await navigate("/learning?fixture=cbt-deadline");
  await until(()=>evaluate("document.querySelector('#assessments')?.textContent.includes('Expires while dashboard is open')"),"Active assessment before deadline");
  await until(()=>evaluate("document.querySelector('#assessments')?.textContent.includes('No open or upcoming assessments.')"),"Expired card disappears without reload",15000);
+ // An unavailable CBT list is not a revoked learner. All independently authorised panels remain usable.
+ await size(375,667);await navigate("/learning?fixture=cbt-error");
+ await until(()=>evaluate("document.querySelector('#assessments')?.textContent.includes('Assessments are temporarily unavailable')"),"First CBT RPC failure");
+ assert(await evaluate("['#class-work','#published-results','#my-timetable','#school-policies','#improvement-plan'].every(id=>!!document.querySelector(id))"));
+ assert(await evaluate("!document.body.textContent.includes('No upcoming deadlines or scheduled CBTs.')"),"An unavailable CBT list must not masquerade as empty");
+ assert(await evaluate("!document.querySelector('#assessments').textContent.includes('No open or upcoming assessments.')"));
+ await until(()=>evaluate("document.querySelector('#class-work')?.textContent.includes('Build a useful cardboard holder') && document.querySelector('#school-policies')?.textContent.includes('Workshop safety') && document.querySelector('#improvement-plan')?.textContent.includes('Check your measurement')"),"Independent school panels render data");
+ await evaluate("document.querySelector('#class-work button').click()");
+ await until(()=>evaluate("document.querySelector('#class-work')?.textContent.includes('Show how your holder works.')"),"Open class project while CBT is unavailable");
+ await evaluate("Array.from(document.querySelectorAll('#published-results button')).find(b=>b.textContent==='View published results').click()");
+ await until(()=>evaluate("document.querySelector('#published-results')?.textContent.includes('No official results have been published')"),"Read published results separately");
+ await evaluate("Array.from(document.querySelectorAll('#my-timetable button')).find(b=>b.textContent==='Show timetable').click()");
+ await until(()=>evaluate("document.querySelector('#my-timetable')?.textContent.includes('Monday · 08:00')"),"Load timetable while CBT is unavailable");
+ await evaluate("window.__ksiCbtUnavailable=false;Array.from(document.querySelectorAll('#assessments button')).find(b=>b.textContent==='Retry assessments').click()");
+ await until(()=>evaluate("document.querySelector('#assessments')?.textContent.includes('Mathematics practice assessment')"),"Recover the assessment list without reloading");
+ assert(await evaluate("document.querySelector('#class-work')?.textContent.includes('Show how your holder works.')"),"Retry must not reset opened project");
+ await evaluate("window.__ksiRevoked=true;window.dispatchEvent(new Event('focus'))");
+ await until(()=>evaluate("document.body.textContent.includes('Enter your school access code')"),"Revocation after dashboard load");
+ assert(await evaluate("!document.querySelector('.ksi-portal-grid--learner')&&!document.body.textContent.includes('Build a useful cardboard holder')"),"Revocation removes protected panels and data");
+ await navigate("/learning?fixture=revoked-learner");
+ await until(()=>evaluate("document.body.textContent.includes('Enter your school access code')"),"Revoked identity cannot enter");
+ assert(await evaluate("window.__ksiPanelCalls.length===0&&!document.querySelector('.ksi-portal-grid--learner')"),"Blocked identity must not request protected school panels");
+ await navigate("/learning?fixture=identity-error");
+ await until(()=>evaluate("document.body.textContent.includes('Could not verify your school access')"),"Identity transport error fails closed");
+ assert(await evaluate("window.__ksiPanelCalls.length===0&&!document.querySelector('.ksi-portal-grid--learner')"));
+ await evaluate("window.__ksiIdentityUnavailable=false;Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Retry school access').click()");
+ await until(()=>evaluate("document.querySelector('#assessments')?.textContent.includes('Mathematics practice assessment')"),"Recover identity transport failure");
  for(const mode of ["no-logo","invalid-logo","broken-logo"]){
   await size(1440);await navigate("/parent?fixture="+mode);
   await until(()=>evaluate("document.body.textContent.includes(\"Alex Example Learner\")"),"Fallback identity");
@@ -233,7 +278,7 @@ try{
  await until(()=>evaluate("!!document.querySelector('.ksi-auth-content')"),"Learner sign-in");
  await layout(1440,"Learner sign-in",false);
  await layout(320,"Learner sign-in",false);
- console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts.");
+ console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry.");
 }finally{
  ws?.close();chrome?.kill("SIGTERM");
  try{process.kill(-server.pid,"SIGTERM");}catch{}

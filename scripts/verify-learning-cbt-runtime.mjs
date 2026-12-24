@@ -704,5 +704,24 @@ assert.ok(objectiveExamRows.some(({id: assessment}) => assessment === source));
 assert.ok(!objectiveExamRows.some(({id: assessment}) => assessment === id(7)));
 await db.exec(`set app.uid = '${id(3)}'`);
 assert.deepEqual(await objectiveExams(), []);
+// The identity RPC used before rendering learner panels must enforce the actual
+// active school/learner/member predicate independently of fetching CBTs.
+await db.exec("reset role;");
+await db.exec(readFileSync(new URL('../supabase/migrations/20261201100000_learning_portal_school_logo.sql', import.meta.url), 'utf8'));
+const portalIdentity = () => scalar("select get_my_learning_portal_identity('learner') as value");
+await db.exec(`set role authenticated; set app.uid = '${id(2)}'`);
+assert.equal((await portalIdentity()).schoolName, 'School A');
+assert.equal((await portalIdentity()).learnerNames.length,1);
+await db.exec(`set app.uid = '${id(1)}'`);
+assert.equal(await portalIdentity(), null, 'staff session is not a learner identity');
+await db.exec(`reset role; update workspace_members set status='inactive' where user_id='${id(2)}'; set role authenticated; set app.uid = '${id(2)}'`);
+assert.equal(await portalIdentity(), null, 'revoked membership denies learner identity');
+await db.exec(`reset role; update workspace_members set status='active' where user_id='${id(2)}'; update workspaces set access_status='suspended' where id='${id(4)}'; set role authenticated`);
+assert.equal(await portalIdentity(), null, 'suspended school denies learner identity');
+await db.exec(`reset role; update workspaces set access_status='active' where id='${id(4)}'; update student_accounts set active=false where user_id='${id(2)}'; set role authenticated`);
+assert.equal(await portalIdentity(), null, 'disabled learner account denies identity');
+await db.exec("reset role; set role anon;");
+await assert.rejects(portalIdentity(), /permission denied/);
 await db.close();
+console.log('Learner portal identity check passed: active learner, staff denied, revoked membership, suspended school, disabled account, anonymous denied.');
 console.log('CBT migration passed PostgreSQL checks for assignment, school isolation, answer visibility, grading and submission retries.');
