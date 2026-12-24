@@ -485,6 +485,72 @@ await db.exec(`reset role; update students set active=false where id='${id(89)}'
 await db.exec(`set app.uid = '${id(2)}'`);
 await assert.rejects(gradebook(), /School staff access/);
 
+{
+// January same-session rehearsal: production role predicate, actual gradebook and report functions.
+await db.exec('reset role; begin');
+const actualRole = readFileSync(new URL('../supabase/migrations/069_school_context_only_access.sql', import.meta.url),'utf8').match(/create or replace function private.has_workspace_role\([\s\S]*?\$function\$;/i)[0];
+await db.exec(actualRole);
+await db.exec(`alter table students add column external_reference text;
+  update students set external_reference='SYNTHETIC-A1' where id='${id(6)}';
+  insert into classes(id,workspace_id,name,academic_session) values ('${id(91)}','${id(11)}','JSS1','2026/2027');
+  update students set class_id='${id(91)}' where id='${id(10)}';
+  insert into subjects values ('${id(92)}','${id(11)}','English');
+  insert into teaching_assignments values ('${id(11)}','${id(91)}','${id(92)}',true,'${id(32)}');
+  update workspace_members set role='owner' where user_id='${id(32)}' and workspace_id='${id(11)}';
+  update private.learning_parent_accounts set revoked_at=null where id='${id(31)}';`);
+await db.exec(readFileSync(new URL('../supabase/migrations/20261124143000_learning_report_resumption.sql', import.meta.url),'utf8'));
+const rejectWithin = async (fn, matcher) => {
+  await db.exec('savepoint expected_denial');
+  await assert.rejects(fn, matcher);
+  await db.exec('rollback to savepoint expected_denial; release savepoint expected_denial');
+};
+const first = [id(4),id(5),'2026/2027','First Term','term'];
+const second = [id(4),id(5),'2026/2027','Second Term','term'];
+const campusB = [id(11),id(91),'2026/2027','Second Term','term'];
+const grade = scope=>scalar('select get_learning_subject_gradebook($1,$2,$3,$4,$5) as value',scope);
+const published = scope=>scalar('select get_published_learning_class_reports($1,$2,$3,$4,$5) as value',scope);
+const writeMarks=(scope,subject,learner,score,prev)=>db.query('select save_learning_subject_gradebook($1,$2,$3,$4,$5,$6,$7,$8)',[...scope,subject,JSON.stringify({maxima:{objective:25,subjective:25,critical_thinking:25,project:25},marks:{[learner]:{objective:score,subjective:score,critical_thinking:score,project:score}}}),JSON.stringify(prev)]);
+const release=async(scope,date)=>scalar('select approve_learning_subject_gradebook_with_resumption($1,$2,$3,$4,$5,$6,$7) as value',[...scope,JSON.stringify(await grade(scope)),date]);
+await db.exec(`set role authenticated; set app.uid='${id(17)}';`);
+const orig=(await published(first)).find(r=>r.learner_id===id(6));
+assert.ok(orig);assert.equal(orig.assessments[0].scores.subjective,80);
+const secondEmpty=await grade(second);
+assert.deepEqual(secondEmpty.learners.map(({id,subjects})=>({id,subjects})),[{id:id(6),subjects:[id(80)]}]);
+assert.ok(secondEmpty.subjects.every(s=>s.sheet===null));
+assert.deepEqual(await published(second),[]);
+await rejectWithin(()=>grade(campusB),/School staff access/);
+await rejectWithin(()=>grade([id(4),id(5),'2027/2028','Second Term','term']),/academic session/);
+await rejectWithin(()=>writeMarks(second,id(80),id(10),15,null),/Invalid learner/);
+await writeMarks(second,id(80),id(6),19,null);
+assert.equal((await published(first)).find(r=>r.learner_id===id(6)).id,orig.id);
+assert.deepEqual(await published(second),[]);
+await db.exec(`set app.uid='${id(2)}';`);
+const learnerById=reportId=>scalar('select get_my_learner_term_reports($1) as value',[reportId]);
+assert.equal((await learnerById(orig.id))[0].assessments[0].scores.subjective,80);
+await db.exec(`set app.uid='${id(31)}';set app.session='${id(35)}';`);
+assert.equal((await parentTermReports(orig.id))[0].assessments[0].scores.subjective,80);
+assert.equal((await parentTermReports()).filter(r=>r.term==='Second Term').length,0);
+await db.exec(`set app.uid='${id(17)}';`);
+assert.equal(await release(second,'2027-04-19'),1);
+const secondSaved=(await published(second))[0];assert.equal(secondSaved.assessments[0].scores.subjective,19); assert.equal(secondSaved.resumption_date,'2027-04-19');assert.equal(secondSaved.admission_reference,'SYNTHETIC-A1');
+assert.deepEqual((await published(first)).find(r=>r.learner_id===id(6)),orig);
+await db.exec(`set app.uid='${id(32)}';`);
+await rejectWithin(()=>grade(first),/School staff access/);
+await db.query('select save_learning_subject_enrolment($1,$2,$3,$4,$5)',[id(11),id(91),'2026/2027',[id(10)],[id(92)]]);
+await writeMarks(campusB,id(92),id(10),13,null);assert.equal(await release(campusB,null),1);
+const foreign=(await published(campusB))[0];
+await db.exec(`set app.uid='${id(3)}';`);
+assert.deepEqual(await learnerById(orig.id),[]);assert.deepEqual(await learnerById(secondSaved.id),[]);assert.equal((await learnerById(foreign.id))[0].assessments[0].scores.subjective,13);
+await db.exec(`set app.uid='${id(2)}';`);
+assert.deepEqual(await learnerById(foreign.id),[]);assert.equal((await learnerById(secondSaved.id))[0].assessments[0].scores.subjective,19);assert.equal((await learnerById(orig.id))[0].assessments[0].scores.subjective,80);
+await db.exec(`set app.uid='${id(31)}';`);
+assert.deepEqual(await parentTermReports(foreign.id),[]);assert.equal((await parentTermReports(secondSaved.id))[0].assessments[0].scores.subjective,19);assert.equal((await parentTermReports(orig.id))[0].assessments[0].scores.subjective,80);
+await db.exec(`reset role; update private.learning_parent_accounts set revoked_at=now() where id='${id(31)}';set role authenticated;`);
+assert.deepEqual(await parentTermReports(orig.id),[]);
+console.log('JAN11 TERM REHEARSAL PASS: session roster/subject enrolment unchanged, second term blank, drafted marks private, two campus gradebooks and approved reports separate, first terminal snapshot preserved, parent and learner isolation, wrong session rejected, resumption+admission included, revocation hides old report.');
+await db.exec(`rollback; set role authenticated; set app.uid = '${id(2)}'`);
+}
+
 // Scheduled delivery uses PostgreSQL time and withholds item-level feedback until closing.
 await db.exec(`reset role;
   update classes set workspace_id = '${id(4)}', name = 'JSS1';

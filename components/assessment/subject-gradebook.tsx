@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ImprovementPlanEditor } from "@/components/assessment/improvement-plan-editor";
 import { LearningSubjectEnrolment } from "@/components/assessment/learning-subject-enrolment";
+import { academicTerms, isAcademicTerm, reportingScope } from "@/lib/learning/academic-term";
 import { resultSections } from "@/lib/learning/result-report";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { SubjectGradebookScope } from "@/lib/supabase/database";
@@ -33,6 +34,7 @@ export function SubjectGradebook() {
   const router = useRouter();
   const [school, setSchool] = useState("");
   const [classes, setClasses] = useState<Class[]>([]);
+  const [selectionChanged, setSelectionChanged] = useState(false);
   const [scope, setScope] = useState<SubjectGradebookScope | null>(null);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
@@ -86,13 +88,19 @@ export function SubjectGradebook() {
     if (dirty && !window.confirm("Discard unsaved marks?")) return;
     const form = new FormData(event.currentTarget);
     const selected = classes.find(({ id }) => id === form.get("class"));
+    const term = form.get("term");
+    if (!isAcademicTerm(term)) {
+      setFeedback({ error: true, text: "Choose the academic term explicitly." });
+      return;
+    }
     if (!selected?.academic_session) {
       setFeedback({ error: true, text: "Set the academic session for this class in Academic Setup first." });
       return;
     }
     void perform(async () => {
       await open({ school_id: school, target_class: selected.id, school_session: selected.academic_session!,
-        school_term: String(form.get("term")), report_period: String(form.get("period")) });
+        school_term: term, report_period: String(form.get("period")) });
+      setSelectionChanged(false);
       setResumptionDate("");
       select(null);
     });
@@ -100,7 +108,7 @@ export function SubjectGradebook() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scope || !subject || !roster) return;
+    if (!scope || !subject || !roster || selectionChanged) return;
     const marks = Object.fromEntries(roster.learners.filter(item => enrolled(item, subject) && scores.marks[item.id])
       .map(item => [item.id, scores.marks[item.id]]));
     void perform(async () => {
@@ -115,7 +123,7 @@ export function SubjectGradebook() {
   }
 
   function publish() {
-    if (!scope || !roster || !window.confirm("Approve and publish the whole class for this period? Previously published reports for these learners will be replaced.")) return;
+    if (!scope || !roster || selectionChanged || dirty || !window.confirm(`Approve and publish ${reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)}? Previously published reports for these learners in this exact period will be replaced.`)) return;
     void perform(async () => {
       const { data, error } = await getBrowserSupabaseClient().rpc("approve_learning_subject_gradebook_with_resumption", { ...scope, next_resumption_date: resumptionDate || null, reviewed_sheet: { ...roster, subjects: roster.subjects.map(item => ({ ...item })), learners: roster.learners.map(item => ({ ...item })) } });
       if (error) throw new Error(error.message);
@@ -124,8 +132,8 @@ export function SubjectGradebook() {
   }
 
   function withdraw() {
-    if (!scope || !roster?.can_publish) return;
-    const reason = window.prompt("Unpublish this class report from both portals? Enter the reason for withdrawal.")?.trim();
+    if (!scope || !roster?.can_publish || selectionChanged) return;
+    const reason = window.prompt(`Unpublish ${reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)} from both portals? Enter the reason for withdrawal.`)?.trim();
     if (!reason) return;
     void perform(async () => {
       const { report_period, ...period } = scope;
@@ -161,16 +169,17 @@ export function SubjectGradebook() {
     <main className="mx-auto ksi-workspace-width space-y-5 px-4 py-6 sm:px-8">
       <nav className="flex gap-4 text-sm font-semibold text-emerald-900"><Link href="/assessment">Assess</Link><Link href="/assessment/cbt">Manage CBT</Link><Link href="/setup/teaching-map">Class subjects and enrolment</Link></nav>
       <h1 className="text-3xl font-bold">Class scores and results</h1>
-      <form onSubmit={loadClass} className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1">Class<select name="class" required className={field}><option value="">Choose a class</option>{classes.map(item =>
+      <form onSubmit={loadClass} onChange={(event) => { if (scope) { const selected = new FormData(event.currentTarget); setSelectionChanged(selected.get("class") !== scope.target_class || selected.get("term") !== scope.school_term || selected.get("period") !== scope.report_period); } }} className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1">Class<select name="class" required disabled={busy} className={field}><option value="">Choose a class</option>{classes.map(item =>
           <option key={item.id} value={item.id}>{item.name}{item.academic_session ? ` · ${item.academic_session}` : ""}</option>)}</select></label>
-        <label className="grid gap-1">Term<select name="term" className={field}>{["First Term", "Second Term", "Third Term"].map(item => <option key={item}>{item}</option>)}</select></label>
-        <label className="grid gap-1">Period<select name="period" className={field}><option value="midterm">Mid-Term</option><option value="term">Terminal</option></select></label>
+        <label className="grid gap-1">Term<select name="term" required defaultValue="" disabled={busy} className={field}><option value="">Choose term</option>{academicTerms.map(item => <option key={item}>{item}</option>)}</select></label>
+        <label className="grid gap-1">Period<select name="period" disabled={busy} className={field}><option value="midterm">Mid-Term</option><option value="term">Terminal</option></select></label>
         <button className={button} disabled={!school || busy}>Open class</button>
       </form>
       {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
-      {roster && scope && <>
-        <h2 className="text-xl font-semibold">{classes.find(({ id }) => id === scope.target_class)?.name} · {scope.school_term} · {scope.report_period === "midterm" ? "Mid-Term" : "Terminal"}</h2>
+      {selectionChanged && <p role="status">Selection changed. Open the class again before saving or publishing. Return to the loaded selection to recover unsaved marks, or confirm a reload.</p>}
+      {roster && scope && !selectionChanged && <>
+        <h2 className="text-xl font-semibold">{reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)}</h2>
         {roster.can_publish && <>
           <Link href={`/setup/teaching-map?class=${encodeURIComponent(scope.target_class)}`} className="font-semibold text-emerald-900 underline">Assign subjects and teachers</Link>
           <LearningSubjectEnrolment key={scope.target_class} schoolId={school} classes={classes.filter(item => item.id === scope.target_class)} />

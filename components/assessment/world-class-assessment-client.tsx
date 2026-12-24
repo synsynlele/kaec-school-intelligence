@@ -1,5 +1,6 @@
 "use client";
 
+import { isAcademicTerm } from "@/lib/learning/academic-term";
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
@@ -370,7 +371,7 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
   const [ageRange, setAgeRange] = useState("");
   const [title, setTitle] = useState("");
   const [assessmentKind, setAssessmentKind] = useState<AssessmentKind>("test");
-  const [term, setTerm] = useState("First Term");
+  const [term, setTerm] = useState("");
   const [overallDifficulty, setOverallDifficulty] =
     useState<AssessmentOverallDifficulty>("medium");
   const [assessmentMode, setAssessmentMode] = useState<AssessmentMode>("mixed");
@@ -768,6 +769,7 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
   async function generateAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!state || generationInFlight.current) return;
+    if (!isAcademicTerm(term)) { setError("Choose the academic term before generating."); return; }
     generationInFlight.current = true;
     setGenerating(true);
     setError(null);
@@ -1186,7 +1188,8 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
                 label="Academic term"
                 value={term}
                 onChange={setTerm}
-                options={[...TERMS]}
+                options={[{ value: "", label: "Choose academic term" }, ...TERMS]}
+                required
               />
               <SelectInput
                 label="Overall difficulty"
@@ -1523,7 +1526,7 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
 
             <button
               type="submit"
-              disabled={generating}
+              disabled={generating || !isAcademicTerm(term)}
               className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {generating
@@ -1937,17 +1940,20 @@ function SelectInput({
   value,
   onChange,
   options,
+  required = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: ReadonlyArray<{ value: string; label: string }>;
+  required?: boolean;
 }) {
   return (
     <label className="grid gap-1.5 text-sm">
       <span className="font-medium text-zinc-800">{label}</span>
       <select
         value={value}
+        required={required}
         onChange={(event) => onChange(event.target.value)}
         className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 py-2.5 outline-none transition focus:border-emerald-800"
       >

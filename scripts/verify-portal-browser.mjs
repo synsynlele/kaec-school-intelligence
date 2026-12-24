@@ -60,7 +60,7 @@ try{
   if(location.origin!==${JSON.stringify(origin)})return;
   const mode=new URL(location.href).searchParams.get("fixture");
   const parent=location.pathname==="/parent";
-  const schoolFixture=mode?.startsWith("hqls-")||mode==="manual-sync";
+  const schoolFixture=mode?.startsWith("hqls-")||mode==="manual-sync"||mode?.startsWith("term-");
   const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error"||mode==="feedback-pilot"||mode==="feedback-disabled"||schoolFixture;
   localStorage.removeItem("sb-example-auth-token");
   const id="00000000-0000-4000-8000-000000000001";
@@ -91,19 +91,20 @@ try{
   const plan={learner_id:id,learner_name:name,priority:"Check your measurement",progress:"Measured the first version",action:"Test it twice"};
   const policy={id:"fixture-policy",school:schoolName,title:"Workshop safety",version:1,effectiveDate:null,purpose:"Protect learners",scope:"Workshop",principles:[],statements:[],rules:[],exceptions:[],acknowledgementRequired:false,acknowledgedAt:null};
 
-  const schoolId="00000000-0000-4000-8000-000000000090";
+  const schoolId=mode==="term-campus-b"?"00000000-0000-4000-8000-000000000190":"00000000-0000-4000-8000-000000000090";
   const lessonId="00000000-0000-4000-8000-000000000091";
-  const role=mode==="manual-sync"?"owner":mode==="hqls-legacy"?"leader":"teacher";
+  const role=mode==="manual-sync"||mode?.startsWith("term-")?"owner":mode==="hqls-legacy"?"leader":"teacher";
   const sample=${JSON.stringify(hqlsReaderFixture)};
   const lessonFixture=mode==="hqls-legacy"?sample.legacy:sample.current;
   const schoolLogo=mode==="hqls-untrusted-logo"?"https://example.invalid/untrusted-school-logo.png":mode==="hqls-legacy"?null:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII=";
   const school={id:schoolId,name:schoolName,workspace_type:"school",access_status:"active",logo_url:schoolLogo};
   const lesson={id:lessonId,workspace_id:schoolId,title:lessonFixture.title,topic:"Simple interest",objective:lessonFixture.lessonIntent,status:mode==="hqls-draft"?"draft":"validated",age_range:"12–13",duration_minutes:90,class_id:"00000000-0000-4000-8000-000000000092",subject_id:"00000000-0000-4000-8000-000000000093",source_context:[{kind:"hqls_pacing_notes",notes:["Check understanding before moving forward."]},{kind:"hqls_content_advice",reviewStatus:"available",attempts:1,teacherReview:mode==="hqls-draft"?null:{userId:id,reviewedAt:"2026-12-01T10:00:00Z"},suggestions:[{stageNumber:5,priority:"suggestion",correction:"Compare the teacher example with the learners’ first attempt."}],stale:false}],updated_at:"2026-12-01T10:00:00Z"};
   window.__ksiReaderRequests=[];
+  window.__ksiTermRequests=[];window.__ksiConfirmations=[];
   window.__ksiPrintChecked=false;
   window.__ksiPrintRestored=false;
   if(schoolFixture){
-    window.confirm=()=>true;
+    window.confirm=message=>{window.__ksiConfirmations.push(message);return true;};
     window.print=()=>{
       window.dispatchEvent(new Event("beforeprint"));
       window.__ksiPrintChecked=Array.from(document.querySelectorAll(".ksi-hqls-result-document details")).every(d=>d.open);
@@ -133,9 +134,27 @@ try{
      }
      if(rpc==="lesson_stages")return json(deny?[]:lessonFixture.stages.map(stage=>({stage_number:stage.stageNumber,content:stage})));
      if(rpc==="hqls_fidelity_checks")return json({passed:true,score:100});
-     if(rpc==="subjects")return json(mode==="manual-sync"?[]:{name:"Mathematics"});
-     if(rpc==="classes")return json(mode==="manual-sync"?[{id:"00000000-0000-4000-8000-000000000092",workspace_id:schoolId,name:"JSS 2",academic_session:"2026/2027",active:true}]:{name:"JSS 2"});
+     if(rpc==="subjects")return json(mode==="manual-sync"?[]:mode?.startsWith("term-")?[{id:"00000000-0000-4000-8000-000000000093",name:"Mathematics"}]:{name:"Mathematics"});
+     if(rpc==="classes")return json(mode==="manual-sync"||mode?.startsWith("term-")?[{id:"00000000-0000-4000-8000-000000000092",workspace_id:schoolId,name:"JSS 2",academic_session:"2026/2027",active:true}]:{name:"JSS 2"});
      if(rpc==="students"&&mode==="manual-sync")return json([]);
+     if(mode?.startsWith("term-")&&rpc==="get_learning_subject_gradebook"){
+      const body=JSON.parse(init?.body??"{}");
+      window.__ksiTermRequests.push([rpc,body]);
+      if(body.school_id!==schoolId)return json({message:"Denied school scope"},403);
+      const subject="00000000-0000-4000-8000-000000000093",learner="00000000-0000-4000-8000-000000000117";
+      return json({can_publish:true,subjects:[{id:subject,name:"Mathematics",sheet:{maxima:{objective:25,subjective:25,critical_thinking:25,project:25},marks:{[learner]:{objective:15,subjective:15,critical_thinking:15,project:15}}}}],learners:[{id:learner,name:"Synthetic learner",subjects:[subject]}]});
+     }
+     if(mode?.startsWith("term-")&&rpc==="approve_learning_subject_gradebook_with_resumption"){
+       const body=JSON.parse(init?.body??"{}");window.__ksiTermRequests.push([rpc,body]);return json(1);
+     }
+     if(mode==="term-resource"&&rpc==="get_academic_resource_catalog"){
+      const body=JSON.parse(init?.body??"{}");
+      window.__ksiTermRequests.push([rpc,body]);
+      const term=body.target_term;
+      if(term==="First Term")await new Promise(r=>setTimeout(r,1600));
+      const entries=term?[{id:"synthetic-"+term,document_id:"synthetic",filename:"Synthetic source",class_level:"JSS 2",term,week_label:"Week 1",week_number:1,subject:"Mathematics",component:null,topic:term+" synthetic topic",learning_objectives:["Practise"],learning_activities:[],embedded_core_skills:[],learning_resources:[],source_page:null,source_reference:null,review_status:"approved",promoted:true,provenance_status:"verified"}]:[];
+      return json({classes:["JSS 2"],subjects:["Mathematics"],documents:[],entries,provenance_notice:"Synthetic reference"});
+     }
     }
     if(rpc==="get_my_parent_feedback"){
       if(mode!=="feedback-pilot")return json({available:false});
@@ -176,6 +195,10 @@ try{
     if(rpc==="get_my_published_learning_results"){window.__ksiPanelCalls.push(rpc);return json([]);}
     if(rpc==="user")return json(user);
     return json([]);
+   }
+   if(mode==="term-assessment"&&url.pathname==="/api/assessment-v11"){
+     window.__ksiTermRequests.push(["assessment-generate",JSON.parse(init?.body??"{}")]);
+     return json({error:"Synthetic generation intentionally disabled"},403);
    }
    if(mode==="manual-sync"&&url.pathname==="/api/integrations/khpos/roster"){
     const input=JSON.parse(init?.body??"{}");
@@ -438,6 +461,43 @@ try{
  await evaluate(`Array.from((${feedbackSection}).querySelectorAll('button')).find(b=>b.textContent==='Check for replies').click()`);
  await until(()=>evaluate(`(${feedbackSection}).textContent.includes('Synthetic school reply')`),"Parent explicitly checks reply in KSI");
  assert(await evaluate("document.documentElement.scrollWidth<=window.innerWidth"),"Parent feedback fits phone");
+ // Assessment creation starts without a term; no paid or real AI request is made.
+ await size(390,667);await navigate("/assessment?fixture=term-assessment");
+ await until(()=>evaluate("document.body.textContent.includes('Assessment Blueprint')"),"Actual new assessment form");
+ const assessmentTerm="Array.from(document.querySelectorAll('label')).find(l=>l.textContent.startsWith('Academic term'))?.querySelector('select')";
+ assert(await evaluate(`(${assessmentTerm}).value===''&&(${assessmentTerm}).required`),"New assessment requires explicit term");
+ assert(await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Generate World-Class Assessment')).disabled"),"Unselected term prevents generation");
+ assert(await evaluate("!window.__ksiTermRequests.some(c=>c[0]==='assessment-generate')"),"No generation API request while unselected");
+ await evaluate(`(()=>{const sel=(${assessmentTerm});sel.value='Second Term';sel.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await until(()=>evaluate("!Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Generate World-Class Assessment')).disabled"),"Intentional second term unlocks assessment form");
+ // Explicit term selection is required on actual gradebook; loaded scope is never silently reused.
+ for(const mode of ["term-campus-a","term-campus-b"]){
+   await size(390,667);await navigate("/assessment/class-results?fixture="+mode);
+   await until(()=>evaluate("document.querySelector('select[name=class]')?.options.length>1"),"Academic gradebook class options "+mode);
+   const form="document.querySelector('form')";
+   assert(await evaluate(`(${form}).querySelector('select[name=term]').value===''&&(${form}).querySelector('select[name=term]').required`));
+   await evaluate(`(()=>{const sel=(${form}).querySelector('select[name=class]');sel.selectedIndex=1;sel.dispatchEvent(new Event('change',{bubbles:true}));(${form}).querySelector('button').click();})()`);
+   assert(await evaluate("!window.__ksiTermRequests.some(c=>c[0]==='get_learning_subject_gradebook')"),"Unselected term causes no gradebook RPC");
+   await evaluate(`(()=>{const sel=(${form}).querySelector('select[name=term]');sel.value='Second Term';sel.dispatchEvent(new Event('change',{bubbles:true}));(${form}).querySelector('button').click();})()`);
+   await until(()=>evaluate("document.body.textContent.includes('Review and publish class results')"),"Explicit second term gradebook");
+   const expectedSchool=mode==="term-campus-b"?"00000000-0000-4000-8000-000000000190":"00000000-0000-4000-8000-000000000090";
+   assert(await evaluate(`window.__ksiTermRequests.some(c=>c[0]==='get_learning_subject_gradebook'&&c[1].school_term==='Second Term'&&c[1].school_id==='${expectedSchool}')`),"Exact school/term scope");
+   await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Approve and publish whole class').click()");
+   await until(()=>evaluate("window.__ksiConfirmations.some(c=>c.includes('JSS 2')&&c.includes('2026/2027')&&c.includes('Second Term')&&c.includes('Mid-Term'))"),"Official publish confirmation exact scope");
+   await until(()=>evaluate("document.body.textContent.includes('1 class reports published')"),"Second term release approved");
+   await evaluate(`(()=>{const sel=(${form}).querySelector('select[name=term]');sel.value='First Term';sel.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   assert(await evaluate("!document.body.textContent.includes('Approve and publish whole class')"),"Changing selector hides stale release controls");
+ }
+ await size(390,667);await navigate("/teacher/resources?fixture=term-resource");
+ await until(()=>evaluate("document.body.textContent.includes('Choose the term to see its weekly scheme')"),"Resource term starts unselected");
+ assert(await evaluate("window.__ksiTermRequests.every(c=>c[1].target_subject==='__catalog_only__'&&c[1].target_term===null)"),"No automatic first-term resource data");
+ const termSelector="Array.from(document.querySelectorAll('select')).find(s=>Array.from(s.options).some(o=>o.value==='Second Term'))";
+ await evaluate(`(()=>{const s=(${termSelector});s.value='First Term';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await until(()=>evaluate("window.__ksiTermRequests.some(c=>c[1].target_term==='First Term')"),"First-term request in flight");
+ await evaluate(`(()=>{const s=(${termSelector});s.value='Second Term';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await until(()=>evaluate("document.body.textContent.includes('Second Term synthetic topic')"),"Second term resources selected");
+ await delay(1800);
+ assert(await evaluate("!document.body.textContent.includes('First Term synthetic topic')&&document.body.textContent.includes('Second Term synthetic topic')"),"Late first-term response cannot overwrite selected resources");
  // Exercise the actual Academic Setup owner UI against receipt-aware synthetic routes.
  await size(390,667);await navigate("/setup?fixture=manual-sync");
  await until(()=>evaluate("Array.from(document.querySelectorAll('section h2')).some(h=>h.textContent==='Import learners from KHP-OS')"),"Manual roster owner setup");
@@ -463,7 +523,7 @@ try{
  await evaluate(`Array.from((${rosterSection}).querySelectorAll('button')).find(b=>b.textContent==='Resume import').click()`);
  await until(()=>evaluate(`(${rosterSection}).textContent.includes('51 records checked across 2 saved batches')&&(${rosterSection}).textContent.includes('Completed')`),"Resume remaining record using durable cursor");
  assert(await evaluate("JSON.parse(sessionStorage.getItem('ksi-fixture-manual-calls')).filter(c=>c.batch===0).length===1"),"Do not rerun committed first page");
- console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening; paired parent feedback, fail-closed intake, receipt retry and explicit reply refresh.");
+ console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening; paired parent feedback, fail-closed intake, receipt retry and explicit reply refresh; explicit academic term, per-campus gradebook scope, stale selection protection and resource request ordering.");
 }finally{
  ws?.close();chrome?.kill("SIGTERM");
  try{process.kill(-server.pid,"SIGTERM");}catch{}
