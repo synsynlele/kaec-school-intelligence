@@ -1,7 +1,8 @@
 "use client";
 import { SchoolConnectionIds } from "./school-connection-ids";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
+import type { ManualSyncReceipt } from "@/lib/integrations/manual-sync-receipt";
 type Parent = {id:string;name:string;active:boolean;email?:string|null;phone?:string|null};
 type Remote = {id:string;name:string;email:string|null;phone:string|null;linkedParentId:string|null;links:{learnerId:string;linkedLearnerId:string|null;learnerName?:string}[]};
 const field="block w-full min-w-0 rounded-lg border border-zinc-300 p-2 text-sm";
@@ -17,6 +18,8 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
  const [notice,setNotice]=useState("");
  const [error,setError]=useState("");
  const [results,setResults]=useState<Record<string,string>>({});
+ const [receipts,setReceipts]=useState<ManualSyncReceipt[]>([]);
+ const requests=useRef<Record<string,string>>({});
  async function api(action:string,input:Record<string,unknown>={}){
   const {data:session}=await getBrowserSupabaseClient().auth.getSession();
   if(!session.session) throw new Error("Sign in to continue.");
@@ -30,7 +33,7 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
   try {
    const data=await api(action,input);
    if(action==="settings")setEnabled(data.enabled);
-   else {setRows(data.rows);setAfter(data.after);setChecked([]);setTargets({});setResults({});setNotice(data.rows.length?"Review the source families before importing.":"No shared parent records found.");}
+   else {setRows(data.rows);setAfter(data.after);setChecked([]);setTargets({});setResults({});setReceipts(data.receipts??[]);setNotice(data.rows.length?"Review the source families before importing.":"No shared parent records found.");}
   } catch(cause){setError(cause instanceof Error?cause.message:"Family synchronisation failed.");}
   finally{setBusy(false);}
  }
@@ -39,17 +42,25 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
   setBusy(true);setError("");setNotice("");
   let success=0;const outcome:Record<string,string>={};
   for(const id of checked){
-   try{await api("import",{parent:id,target:targets[id]||null});outcome[id]="Synced";success++;}
-   catch(cause){outcome[id]=cause instanceof Error?cause.message:"Needs review.";}
+   const target=targets[id]||null,key=[scope,id,target].join("/");
+   const requestId=requests.current[key]??crypto.randomUUID();requests.current[key]=requestId;
+   try{
+    const data=await api("import",{parent:id,target,requestId});
+    if(!data.receipt)throw new Error("Could not confirm the saved receipt. Retry.");
+    const saved=data.receipt as ManualSyncReceipt;
+    setReceipts(old=>[saved,...old.filter(r=>r.scope.parent!==saved.scope.parent)].slice(0,50));
+    delete requests.current[key];
+    outcome[id]=data.synced?"Synced":"Needs local review";if(data.synced)success++;
+   }catch(cause){outcome[id]=cause instanceof Error?cause.message:"Could not confirm receipt. Retry this selection.";}
   }
-  setResults(outcome);setChecked(checked.filter(id=>outcome[id]!=="Synced"));setNotice(success+" of "+checked.length+" records synced. Review any remaining records.");setBusy(false);onChanged();
+  setResults(outcome);setChecked(checked.filter(id=>outcome[id]!=="Synced"));setNotice(success+" of "+checked.length+" records synced. Confirmed results are saved; reopen Preview parents to see recent receipts.");setBusy(false);onChanged();
  }
  return <details className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-white p-3">
   <summary className="cursor-pointer font-bold">Synchronise with KHP-OS</summary>
   <p className="text-sm text-zinc-600">Pair the same school, sync learners first, and approve family sharing on the source platform. Existing contact details and relationships are not overwritten. Imported family links do not grant portal access.</p>
-  <SchoolConnectionIds key={workspace} workspace={workspace} onSelect={id=>{if(busy)return;setScope(id);setEnabled(null);setRows([]);setChecked([]);setAfter(null);setResults({});}} />
+  <SchoolConnectionIds key={workspace} workspace={workspace} onSelect={id=>{if(busy)return;setScope(id);setEnabled(null);setRows([]);setChecked([]);setAfter(null);setResults({});setReceipts([]);}} />
   <label className="block text-sm font-semibold">Paired KHP-OS school ID
-   <input className={field} value={scope} disabled={busy} onChange={e=>{setScope(e.target.value.trim());setEnabled(null);setRows([]);setChecked([]);setAfter(null);setResults({});}} placeholder="School ID from KHP-OS" />
+   <input className={field} value={scope} disabled={busy} onChange={e=>{setScope(e.target.value.trim());setEnabled(null);setRows([]);setChecked([]);setAfter(null);setResults({});setReceipts([]);}} placeholder="School ID from KHP-OS" />
   </label>
   <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("settings")}>Check sharing</button>
   <button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("settings",{enabled:true})}>Enable sharing</button>
@@ -65,6 +76,7 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
     <p className="break-words text-xs">{row.links.map(l=>l.learnerName||l.learnerId).join(", ")||"No active learners"}</p>
     <label className="block text-sm">Link to existing parent (optional)<select className={field} disabled={busy||Boolean(row.linkedParentId)} value={row.linkedParentId||targets[row.id]||""} onChange={e=>setTargets(old=>({...old,[row.id]:e.target.value}))}><option value="">Create or use existing sync link</option>{parents.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} · {p.email||p.phone||p.id.slice(0,8)}</option>)}</select></label>
     {results[row.id]&&<p className="break-words text-sm">{results[row.id]}</p>}
+    {receipts.find(r=>r.scope.parent===row.id)?.complete&&<p className="text-xs text-emerald-900">Saved receipt: {receipts.find(r=>r.scope.parent===row.id)?.synced?"Synced":"Review needed"} · {new Date(receipts.find(r=>r.scope.parent===row.id)!.updatedAt).toLocaleString("en-NG")}</p>}
    </div>)}
    <button type="button" className={button} disabled={busy||!checked.length} onClick={()=>void importSelected()}>Sync selected ({checked.length})</button>
    {after&&<button type="button" className={button} disabled={busy} onClick={()=>void run("preview",{after})}>Next page</button>}

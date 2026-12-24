@@ -60,7 +60,7 @@ try{
   if(location.origin!==${JSON.stringify(origin)})return;
   const mode=new URL(location.href).searchParams.get("fixture");
   const parent=location.pathname==="/parent";
-  const schoolFixture=mode?.startsWith("hqls-");
+  const schoolFixture=mode?.startsWith("hqls-")||mode==="manual-sync";
   const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error"||schoolFixture;
   localStorage.removeItem("sb-example-auth-token");
   const id="00000000-0000-4000-8000-000000000001";
@@ -93,7 +93,7 @@ try{
 
   const schoolId="00000000-0000-4000-8000-000000000090";
   const lessonId="00000000-0000-4000-8000-000000000091";
-  const role=mode==="hqls-legacy"?"leader":"teacher";
+  const role=mode==="manual-sync"?"owner":mode==="hqls-legacy"?"leader":"teacher";
   const sample=${JSON.stringify(hqlsReaderFixture)};
   const lessonFixture=mode==="hqls-legacy"?sample.legacy:sample.current;
   const schoolLogo=mode==="hqls-untrusted-logo"?"https://example.invalid/untrusted-school-logo.png":mode==="hqls-legacy"?null:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII=";
@@ -133,8 +133,9 @@ try{
      }
      if(rpc==="lesson_stages")return json(deny?[]:lessonFixture.stages.map(stage=>({stage_number:stage.stageNumber,content:stage})));
      if(rpc==="hqls_fidelity_checks")return json({passed:true,score:100});
-     if(rpc==="subjects")return json({name:"Mathematics"});
-     if(rpc==="classes")return json({name:"JSS 2"});
+     if(rpc==="subjects")return json(mode==="manual-sync"?[]:{name:"Mathematics"});
+     if(rpc==="classes")return json(mode==="manual-sync"?[{id:"00000000-0000-4000-8000-000000000092",workspace_id:schoolId,name:"JSS 2",academic_session:"2026/2027",active:true}]:{name:"JSS 2"});
+     if(rpc==="students"&&mode==="manual-sync")return json([]);
     }
     if(rpc==="get_my_learning_parent_status"){await new Promise(r=>setTimeout(r,750));return json(active?"active":null);}
     if(rpc==="get_my_learning_portal_identity"){
@@ -162,6 +163,30 @@ try{
     if(rpc==="get_my_published_learning_results"){window.__ksiPanelCalls.push(rpc);return json([]);}
     if(rpc==="user")return json(user);
     return json([]);
+   }
+   if(mode==="manual-sync"&&url.pathname==="/api/integrations/khpos/roster"){
+    const input=JSON.parse(init?.body??"{}");
+    const sourceClass="00000000-0000-4000-8000-000000000094",term="00000000-0000-4000-8000-000000000095",campus="00000000-0000-4000-8000-000000000096";
+    const remoteSchool="00000000-0000-4000-8000-000000000097",cursor="00000000-0000-4000-8000-000000000098";
+    const receiptKey="ksi-fixture-manual-receipt";
+    let receipt=JSON.parse(sessionStorage.getItem(receiptKey)||"null");
+    if(input.action==="khposClasses")return json({classes:[{id:sourceClass,term,campus,name:"Source JSS 2",termName:"Second Term",session:"2026/2027"}]});
+    if(input.action==="manualRosterReceipt")return json({receipt});
+    if(input.action==="manualRosterStart"){
+      if(!receipt){receipt={runId:input.requestId,kind:"roster",scope:{campus,sourceClass,term,classId:input.classId,session:"2026/27"},after:null,complete:false,batches:0,processed:0,synced:0,review:0,updatedAt:"2026-12-24T00:00:00Z"};sessionStorage.setItem(receiptKey,JSON.stringify(receipt));}
+      return json({receipt});
+    }
+    if(input.action==="manualRosterPage"){
+      const calls=JSON.parse(sessionStorage.getItem("ksi-fixture-manual-calls")||"[]");
+      calls.push({batch:input.batch,after:input.after,runId:input.runId,school:input.school});
+      sessionStorage.setItem("ksi-fixture-manual-calls",JSON.stringify(calls));
+      if(input.school!==remoteSchool||input.runId!==receipt?.runId||input.batch!==receipt.batches||input.after!==receipt.after)return json({error:"Receipt cursor mismatch"},409);
+      if(input.batch===0){receipt={...receipt,batches:1,after:cursor,processed:50,synced:49,review:1,reviewCode:"NEEDS_REVIEW"};sessionStorage.setItem(receiptKey,JSON.stringify(receipt));return json({receipt});}
+      if(!sessionStorage.getItem("ksi-fixture-manual-interrupted")){sessionStorage.setItem("ksi-fixture-manual-interrupted","yes");return json({error:"Synthetic connection interrupted"},503);}
+      receipt={...receipt,batches:2,after:null,processed:51,synced:50,review:1,complete:true};
+      sessionStorage.setItem(receiptKey,JSON.stringify(receipt));return json({receipt});
+    }
+    return json({enabled:false});
    }
    if(schoolFixture&&url.pathname==="/api/hqls"){
     const body=JSON.parse(init?.body??"{}");
@@ -381,7 +406,32 @@ try{
    await until(()=>evaluate("document.body.textContent.includes('This HQLS lesson is unavailable')"),"Denied lesson "+mode);
    assert(await evaluate("!document.querySelector('.ksi-hqls-reader-brand')&&!document.querySelector('.ksi-hqls-reader-stages')&&!document.body.textContent.includes('I = P × R × T')"),"Unauthorised lesson cannot render reader or school logo");
  }
- console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, and denied access.");
+ // Exercise the actual Academic Setup owner UI against receipt-aware synthetic routes.
+ await size(390,667);await navigate("/setup?fixture=manual-sync");
+ await until(()=>evaluate("Array.from(document.querySelectorAll('section h2')).some(h=>h.textContent==='Import learners from KHP-OS')"),"Manual roster owner setup");
+ const rosterSection="Array.from(document.querySelectorAll('section')).find(s=>s.querySelector('h2')?.textContent==='Import learners from KHP-OS')";
+ const remoteSchool="00000000-0000-4000-8000-000000000097";
+ async function chooseRoster(){
+  await evaluate(`(()=>{const input=(${rosterSection}).querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"${remoteSchool}");input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await evaluate(`Array.from((${rosterSection}).querySelectorAll('button')).find(b=>b.textContent.includes('Load shared classes')).click()`);
+  await until(()=>evaluate(`(${rosterSection}).querySelectorAll('select').length===2`),"Source and destination choices");
+  await evaluate(`(()=>{for(const select of (${rosterSection}).querySelectorAll('select')){select.selectedIndex=1;select.dispatchEvent(new Event('change',{bubbles:true}));}})()`);
+ }
+ await chooseRoster();
+ await evaluate(`Array.from((${rosterSection}).querySelectorAll('button')).find(b=>b.textContent==='Import or resume').click()`);
+ await until(()=>evaluate(`(${rosterSection}).textContent.includes('49 imported or matched')&&(${rosterSection}).textContent.includes('Synthetic connection interrupted')`),"Interrupted first-page receipt shown");
+ assert(await evaluate(`(${rosterSection}).textContent.includes('50 records checked across 1 saved batches')`));
+ // Refresh the page and select again; the receipt is fetched from storage by
+ // the synthetic server, not recreated from the component's old local state.
+ await navigate("/setup?fixture=manual-sync");
+ await until(()=>evaluate("Array.from(document.querySelectorAll('section h2')).some(h=>h.textContent==='Import learners from KHP-OS')"),"Reopen academic setup");
+ await chooseRoster();
+ await evaluate(`Array.from((${rosterSection}).querySelectorAll('button')).find(b=>b.textContent==='Check last import').click()`);
+ await until(()=>evaluate(`(${rosterSection}).textContent.includes('50 records checked across 1 saved batches')`),"Recover saved first page after navigation");
+ await evaluate(`Array.from((${rosterSection}).querySelectorAll('button')).find(b=>b.textContent==='Resume import').click()`);
+ await until(()=>evaluate(`(${rosterSection}).textContent.includes('51 records checked across 2 saved batches')&&(${rosterSection}).textContent.includes('Completed')`),"Resume remaining record using durable cursor");
+ assert(await evaluate("JSON.parse(sessionStorage.getItem('ksi-fixture-manual-calls')).filter(c=>c.batch===0).length===1"),"Do not rerun committed first page");
+ console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening.");
 }finally{
  ws?.close();chrome?.kill("SIGTERM");
  try{process.kill(-server.pid,"SIGTERM");}catch{}

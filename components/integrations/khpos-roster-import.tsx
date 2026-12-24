@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
+import type { ManualSyncReceipt } from "@/lib/integrations/manual-sync-receipt";
 
 type Choice = { id: string; campus: string; name: string; term: string; session: string; termName: string };
 type Result = { result: "synced" | "review"; name?: string; admission?: string; message?: string };
@@ -16,7 +17,8 @@ export function KhposRosterImport({workspace,classes,refresh}: {
   const [destination,setDestination]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [count,setCount]=useState<number>();
+  const [receipt,setReceipt]=useState<ManualSyncReceipt|null>(null);
+  const [notice,setNotice]=useState("");
   const [review,setReview]=useState<Result[]>([]);
   const control="min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900";
   const button="min-h-11 rounded-xl bg-emerald-800 px-4 text-sm font-semibold text-white disabled:opacity-50";
@@ -34,33 +36,64 @@ export function KhposRosterImport({workspace,classes,refresh}: {
   }
 
   async function load() {
-    setBusy(true);setError("");setCount(undefined);setReview([]);setSource("");
+    setBusy(true);setError("");setReceipt(null);setReview([]);setSource("");setDestination("");setNotice("");
     try {setChoices((await request({action:"khposClasses"})).classes);}
     catch(cause) {setError(cause instanceof Error?cause.message:"Could not load classes.");}
     finally {setBusy(false);}
   }
 
+  function selection() {
+    const choice=choices?.find(item=>item.id+"/"+item.term===source);
+    return choice&&destination?{campus:choice.campus,term:choice.term,sourceClass:choice.id,classId:destination,session:choice.session}:null;
+  }
+
+  async function checkReceipt() {
+    const scope=selection();
+    if(busy||!scope)return;
+    setBusy(true);setError("");setNotice("");setReview([]);
+    try{
+      const result=await request({action:"manualRosterReceipt",...scope});
+      setReceipt(result.receipt??null);
+      if(!result.receipt)setNotice("No saved import receipt for this selection yet.");
+    }catch(cause){setError(cause instanceof Error?cause.message:"Could not load the saved receipt.");}
+    finally{setBusy(false);}
+  }
+
   async function importClass(event:FormEvent) {
     event.preventDefault();
-    const choice=choices?.find(item=>item.id+"/"+item.term===source);
-    if(busy || !choice || !destination) return;
-    setBusy(true);setError("");setCount(undefined);setReview([]);
-    let synced=0;
-    let after:string|null=null;
+    const scope=selection();
+    if(busy||!scope)return;
+    setBusy(true);setError("");setNotice("");setReview([]);
     const conflicts:Result[]=[];
+    let latest:ManualSyncReceipt|null=null;
     try {
-      do {
-        const page=await request({action:"importKhpos",campus:choice.campus,term:choice.term,
-          sourceClass:choice.id,classId:destination,after}) as {results:Result[];after:string|null};
-        synced+=page.results.filter(item=>item.result==="synced").length;
-        conflicts.push(...page.results.filter(item=>item.result==="review"));
-        after=page.after;
-      } while(after);
+      latest=(await request({action:"manualRosterReceipt",...scope})).receipt??null;
+      if(latest?.complete&&(!receipt?.complete||receipt.runId!==latest.runId)){
+        setReceipt(latest);
+        setNotice("The previous import is complete. Choose Import again only if you need to resync.");
+        return;
+      }
+      if(!latest||latest.complete){
+        latest=(await request({action:"manualRosterStart",...scope,requestId:crypto.randomUUID()})).receipt as ManualSyncReceipt;
+      }
+      setReceipt(latest);
+      while(!latest.complete){
+        const page=await request({action:"manualRosterPage",...scope,runId:latest.runId,batch:latest.batches,after:latest.after});
+        const updated=page.receipt as ManualSyncReceipt&{batchResults?:Result[]};
+        if(updated.batches<=latest.batches&&!updated.complete)throw new Error("Receipt cursor did not advance. Retry safely.");
+        conflicts.push(...(updated.batchResults||[]).filter(item=>item.result==="review"));
+        latest=updated;
+        setReceipt(latest);setReview([...conflicts]);
+      }
+      setNotice("Import completed. The receipt is saved.");
     } catch(cause) {
-      setError(cause instanceof Error?cause.message:"Import stopped. Retry to continue.");
+      setError(cause instanceof Error?cause.message:"Import interrupted. Resume from the saved receipt.");
+      // A response may be lost after committing the page; recover the durable
+      // outcome rather than reporting zero or starting over.
+      try{latest=(await request({action:"manualRosterReceipt",...scope})).receipt??latest;setReceipt(latest);if(latest?.complete){setError("");setNotice("Import completed. Recovered its saved receipt.");}}catch{}
     } finally {
-      setCount(synced);setReview(conflicts);setBusy(false);
-      if(synced) await refresh();
+      setBusy(false);
+      if(latest?.synced)await refresh();
     }
   }
 
@@ -69,7 +102,7 @@ export function KhposRosterImport({workspace,classes,refresh}: {
     <p className="text-sm text-zinc-700">Enable campus sharing under Learners in KHP-OS, then copy the school ID shown there. Import one class and term at a time.</p>
     <label className="block space-y-1 text-sm font-semibold">KHP-OS school ID
       <input className={control} value={school} disabled={busy} onChange={event=>{
-        setSchool(event.target.value);setChoices(undefined);setCount(undefined);setReview([]);setError("");
+        setSchool(event.target.value);setSource("");setDestination("");setChoices(undefined);setReceipt(null);setReview([]);setError("");setNotice("");
       }} />
     </label>
     <button className={button} type="button" disabled={busy || !school.trim()} onClick={()=>void load()}>
@@ -78,7 +111,7 @@ export function KhposRosterImport({workspace,classes,refresh}: {
     {choices?.length===0 && <p className="text-sm">No shared classes with an available term were found.</p>}
     {!!choices?.length && <form className="space-y-3" onSubmit={importClass}>
       <label className="block space-y-1 text-sm font-semibold">KHP-OS class and term
-        <select className={control} required value={source} disabled={busy} onChange={event=>setSource(event.target.value)}>
+        <select className={control} required value={source} disabled={busy} onChange={event=>{setSource(event.target.value);setReceipt(null);setReview([]);setNotice("");}}>
           <option value="">Choose class and term</option>
           {choices.map(item=><option key={item.id+"/"+item.term} value={item.id+"/"+item.term}>
             {[item.name,item.termName,item.session,"Campus "+item.campus.slice(0,8)].join(" · ")}
@@ -86,17 +119,25 @@ export function KhposRosterImport({workspace,classes,refresh}: {
         </select>
       </label>
       <label className="block space-y-1 text-sm font-semibold">KSI class
-        <select className={control} required value={destination} disabled={busy} onChange={event=>setDestination(event.target.value)}>
+        <select className={control} required value={destination} disabled={busy} onChange={event=>{setDestination(event.target.value);setReceipt(null);setReview([]);setNotice("");}}>
           <option value="">Choose KSI class</option>
           {classes.filter(item=>item.active).map(item=><option key={item.id} value={item.id}>
             {[item.name,item.academic_session].filter(Boolean).join(" · ")}
           </option>)}
         </select>
       </label>
-      <button className={button} disabled={busy || !source || !destination}>{busy?"Working…":"Import now"}</button>
+      <div className="flex flex-wrap gap-2">
+        <button className={button} disabled={busy||!source||!destination}>{busy?"Working…":receipt?.complete?"Import again":receipt?"Resume import":"Import or resume"}</button>
+        <button type="button" className={button} disabled={busy||!source||!destination} onClick={()=>void checkReceipt()}>Check last import</button>
+      </div>
     </form>}
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
-    {count!==undefined && <p role="status" className="text-sm font-semibold">{count} imported or matched · {review.length} to review</p>}
+    {notice&&<p role="status" className="text-sm text-emerald-900">{notice}</p>}
+    {receipt&&<div aria-label="Saved import receipt" className="rounded-xl bg-emerald-50 p-3 text-sm">
+      <p className="font-semibold">{receipt.complete?"Completed":"Paused / ready to continue"} · {receipt.synced} imported or matched · {receipt.review} to review</p>
+      <p>{receipt.processed} records checked across {receipt.batches} saved batches · {new Date(receipt.updatedAt).toLocaleString("en-NG")}</p>
+      {receipt.review>review.length&&<p>Review unmatched learner records in the source and KSI directories. The saved receipt retains counts, not personal details.</p>}
+    </div>}
     {!!review.length && <ul className="max-h-64 space-y-2 overflow-auto">
       {review.map((item,index)=><li key={index} className="break-words rounded-lg border p-2 text-sm">
         <strong>{[item.name,item.admission].filter(Boolean).join(" · ") || "Learner record"}</strong> {item.message}
