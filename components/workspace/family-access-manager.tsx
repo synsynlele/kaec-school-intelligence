@@ -3,6 +3,7 @@
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
+import { LoginRegister } from "@/components/workspace/login-register";
 import { FamilyDirectory, type DirectoryParent, type DirectoryLink } from "@/components/workspace/family-directory";
 import { groupAccessLearners, LearnerAccessFilters } from "@/components/workspace/learner-access-filters";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -119,7 +120,7 @@ export function FamilyAccessManager() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not reset the parent password.");
       setCredentials(result);
-      setMessage("Parent password reset. Copy the new login details above.");
+      setMessage(result.registerSaved===false?"Password reset. The register could not retain it; copy the temporary password now.":"Parent password reset. Copy the new login details above.");
     });
   }
 
@@ -158,7 +159,7 @@ export function FamilyAccessManager() {
       if (!response.ok) throw new Error(result.error);
       setCredentials(result);
       resetParentForm();
-      setMessage("Portal login issued. Share the new credentials privately.");
+      setMessage(result.registerSaved===false?"Login issued. The register could not retain it; copy the temporary password now.":"Portal login issued. Share the new credentials privately.");
     });
   }
 
@@ -174,7 +175,7 @@ export function FamilyAccessManager() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not register the parent.");
-      setCredentials(result); resetParentForm(); setMessage("Parent registered and portal login issued. Share the credentials privately.");
+      setCredentials(result); resetParentForm(); setMessage(result.registerSaved===false?"Parent registered. The register could not retain the password; copy it now.":"Parent registered and portal login issued. Share the credentials privately.");
       setDirectoryRows(null);
       try { await load(schoolId); } catch { setError("Login created. Copy the credentials, then refresh the parent directory."); }
       finally {setDirectoryRevision(old=>old+1);}
@@ -375,6 +376,12 @@ export function FamilyAccessManager() {
         </div>
       </details>
 
+      <LoginRegister key={schoolId} kind="parent" schoolId={schoolId}
+        rows={[
+          ...portalAccounts.filter(parent=>parent.status!=="Revoked").map(parent=>({id:parent.id,name:parent.name,detail:parent.learners.join(", "),username:schoolLoginUsername(parent.username,parentLoginDomain),status:parent.status,canReset:true})),
+          ...(directoryRows??[]).filter(parent=>parent.active&&(!parent.accountId||portalAccounts.some(account=>account.id===parent.accountId&&account.status==="Revoked"))).map(parent=>({id:parent.id,name:parent.name,detail:parent.links.flatMap(link=>activeLearnerNames.has(link.learnerId)?[activeLearnerNames.get(link.learnerId)!]:[]).join(", "),username:null,status:"No active portal login",canReset:false})),
+        ]}
+        disabled={busy||Boolean(credentials)}/>
       <FamilyDirectory schoolId={schoolId} learners={setup.learners} revision={directoryRevision} accounts={portalAccounts}
         onDirectoryLoaded={setDirectoryRows}
         onDirectoryUnavailable={setDirectoryUnavailable}

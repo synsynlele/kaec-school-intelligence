@@ -6,6 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { LoginRegister } from "@/components/workspace/login-register";
+import { learnerLoginDomain, schoolLoginUsername } from "@/lib/learning/school-login";
+import type { LoginRegisterRow } from "@/lib/learning/login-register";
 import { groupAccessLearners, LearnerAccessFilters } from "@/components/workspace/learner-access-filters";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -26,6 +29,7 @@ type AccessContext = {
   students: StudentRow[];
   classes: ClassRow[];
   accounts: StudentAccountRow[];
+  loginRegister: LoginRegisterRow[] | null;
 };
 
 type IssuedCode = {
@@ -56,7 +60,7 @@ async function loadAccessContext(
   }
 
   const workspaceId = profile.default_workspace_id;
-  const [workspaceResult, membershipResult, studentResult, classResult, accountResult] =
+  const [workspaceResult, membershipResult, studentResult, classResult, accountResult, registerResult] =
     await Promise.all([
       supabase.from("workspaces").select("name,workspace_type").eq("id", workspaceId).single(),
       supabase
@@ -75,6 +79,7 @@ async function loadAccessContext(
         .from("student_accounts")
         .select("student_id,active,password_change_pending")
         .eq("workspace_id", workspaceId),
+      supabase.rpc("get_school_learner_login_register",{school_id:workspaceId}),
     ]);
 
   const firstError =
@@ -94,7 +99,7 @@ async function loadAccessContext(
   if (workspace.workspace_type !== "school") {
     throw new Error("Student access is available only inside a school workspace.");
   }
-  if (!["owner", "admin"].includes(membership.role)) {
+  if (membership.status !== "active" || !["owner", "admin"].includes(membership.role)) {
     throw new Error("Only a school owner or admin can issue Student KSI access.");
   }
 
@@ -105,6 +110,10 @@ async function loadAccessContext(
     students: (studentResult.data ?? []) as StudentRow[],
     classes: (classResult.data ?? []) as ClassRow[],
     accounts: (accountResult.data ?? []) as StudentAccountRow[],
+    loginRegister: registerResult.error || !Array.isArray(registerResult.data) ? null :
+      registerResult.data.map((row:{id:string;name:string;className:string|null;username:string|null;status:string;canReset:boolean})=>({
+        id:row.id,name:row.name,detail:row.className??"No class assigned",username:row.username?schoolLoginUsername(row.username,learnerLoginDomain):null,status:row.status,canReset:row.canReset,
+      })),
   };
 }
 
@@ -208,10 +217,8 @@ export function StudentAccessManager() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not issue a learner login.");
       setIssuedLogin({ studentName: student.display_name, username: data.username, password: data.password });
-      if (action === "issue") setContext((current) => current && {
-        ...current,
-        accounts: [...current.accounts, { student_id: student.id, active: true }],
-      });
+      if(data.registerSaved===false)setError("Login issued. The register could not retain the password; copy it now.");
+      try{setContext(await loadAccessContext(supabase));}catch{setError("Login created. Copy credentials, then refresh the register.");}
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not issue a learner login.");
     } finally {
@@ -232,9 +239,7 @@ export function StudentAccessManager() {
         .update({ active: !archived }).eq("workspace_id", context.workspaceId)
         .eq("id", student.id).eq("active", archived).select("id").single();
       if (error) throw error;
-      setContext(current => current && ({
-        ...current, students: current.students.map(item => item.id === student.id ? { ...item, active: !archived } : item),
-      }));
+      setContext(await loadAccessContext(getBrowserSupabaseClient()));
       setIssued(null);
       setIssuedLogin(null);
       setNotice(archived ? "Learner archived. Their records are kept." : "Learner restored to the active list.");
@@ -320,6 +325,11 @@ export function StudentAccessManager() {
         </section>
       ) : null}
 
+      <div className="mt-6">
+        {context.loginRegister ? <LoginRegister key={context.workspaceId} kind="student" schoolId={context.workspaceId} rows={context.loginRegister}
+          disabled={busyId!==null||Boolean(issuedLogin)||Boolean(issued)}/> :
+          <p role="status" className="text-sm text-zinc-600">Student login register unavailable. Refresh to try again.</p>}
+      </div>
       <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
         <div className="border-b border-zinc-200 px-6 py-5">
           <h2 className="text-lg font-bold text-zinc-950">{showArchived ? "Archived learners" : "Active learners"}</h2>

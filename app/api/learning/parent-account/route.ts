@@ -1,3 +1,4 @@
+import { rememberAssignedLogin } from "@/lib/learning/remember-assigned-login";
 import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
     const reset = await admin.rpc("restart_learning_parent_activation", { school_id: schoolId, account_id: accountId });
     if (reset.error || !reset.data) return failure("Could not finish the reset. Try again or contact KSI support.", 409);
     return Response.json({
-      username: schoolLoginUsername(account.username, parentLoginDomain), temporaryPassword,
+      username: schoolLoginUsername(account.username, parentLoginDomain), temporaryPassword, registerSaved:await rememberAssignedLogin(admin,schoolId,"parent",accountId,temporaryPassword),
     }, { headers: noStore });
   }
 
@@ -136,5 +137,5 @@ export async function POST(request: Request) {
     return failure(newDirectory && /matching (family contact|parent) already exists/i.test(registered.error.message) ? "A matching parent already exists. Open their existing card instead." : "Could not complete this account. Please retry.", 409);
   }
 
-  return Response.json({ username, temporaryPassword }, { headers: noStore });
+  return Response.json({ username, temporaryPassword, registerSaved:await rememberAssignedLogin(admin,schoolId,"parent",created.data.user.id,temporaryPassword) }, { headers: noStore });
 }

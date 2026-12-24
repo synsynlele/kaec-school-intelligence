@@ -13,6 +13,7 @@ globalThis.fetch=async(input,init)=>{
  assert.equal(url.hostname,"example.supabase.co");
  const method=init?.method??"GET";const body=JSON.parse(typeof init?.body==="string"?init.body:"{}");
  calls.push({path:url.pathname,method,body});
+ if(url.pathname.endsWith("/rpc/remember_school_assigned_login")){assert.equal(body.school_id,school);assert.equal(body.p_kind,"parent");assert.equal(body.p_account,user);assert.equal(typeof body.temporary_password,"string");return json(true);}
  if(url.pathname.endsWith("/rpc/get_learning_family_setup"))return json({learners:[{id:learner}],parents:[]});
  if(url.pathname.endsWith("/auth/v1/admin/users")&&method==="POST"){
   assert.equal(body.app_metadata.ksi_parent_school,school);
@@ -51,7 +52,7 @@ try{
  assert.equal((await post({...newCmd,directoryId:contact})).status,400);
  assert.equal((await post({...newCmd,learnerIds:[id(99)]})).status,400);
  assert.equal(calls.length,0);
- const issued=await post(newCmd);assert.equal(issued.status,200);assert.equal(issued.headers.get("cache-control"),"private, no-store");assert.ok((await issued.json()).temporaryPassword);
+ const issued=await post(newCmd);assert.equal(issued.status,200);assert.equal(issued.headers.get("cache-control"),"private, no-store");const issuedBody=await issued.json();assert.ok(issuedBody.temporaryPassword);assert.equal(issuedBody.registerSaved,true);
  assert.ok(calls.some(c=>c.path.endsWith("/register_learning_parent_with_directory")));
  calls.length=0;registrationFails=true;
  const duplicate=await post(newCmd);assert.equal(duplicate.status,409);assert.match((await duplicate.json()).error,/matching parent already exists/i);
