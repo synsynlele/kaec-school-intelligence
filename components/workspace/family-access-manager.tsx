@@ -3,7 +3,7 @@
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import { FamilyDirectory, type DirectoryParent } from "@/components/workspace/family-directory";
+import { FamilyDirectory, type DirectoryParent, type DirectoryLink } from "@/components/workspace/family-directory";
 import { groupAccessLearners, LearnerAccessFilters } from "@/components/workspace/learner-access-filters";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import { resolveKsiRuntimeAccess } from "@/lib/supabase/runtime-access";
@@ -160,6 +160,25 @@ export function FamilyAccessManager() {
       resetParentForm();
       setMessage("Portal login issued. Share the new credentials privately.");
     });
+  }
+
+  async function issueNewParent(parent: {id:string;name:string;email:string;phone:string;alternatePhone:string;preferredChannel:string;active:boolean;links:DirectoryLink[]}, username:string) {
+    if (credentials) throw new Error("Copy and hide the previous credentials first.");
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const { data: { session } } = await getBrowserSupabaseClient().auth.getSession();
+      if (!session) throw new Error("Sign in again to issue an account.");
+      const response = await fetch("/api/learning/parent-account", {
+        method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},
+        body:JSON.stringify({action:"issue",schoolId,parentName:parent.name,handle:username,learnerIds:parent.links.map(link=>link.learnerId),newDirectory:parent}),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not register the parent.");
+      setCredentials(result); resetParentForm(); setMessage("Parent registered and portal login issued. Share the credentials privately.");
+      setDirectoryRows(null);
+      try { await load(schoolId); } catch { setError("Login created. Copy the credentials, then refresh the parent directory."); }
+      finally {setDirectoryRevision(old=>old+1);}
+    } finally {setBusy(false);}
   }
 
   function updatePhoto(remove: boolean) {
@@ -360,7 +379,7 @@ export function FamilyAccessManager() {
         onDirectoryLoaded={setDirectoryRows}
         onDirectoryUnavailable={setDirectoryUnavailable}
         onChanged={() => { resetParentForm(); void load(schoolId).catch(cause => setError(cause instanceof Error ? cause.message : "Could not refresh parent accounts.")); }}
-        onIssue={beginIssue} renderPortalAccess={renderDirectoryPortal} />
+        onNewLogin={issueNewParent} credentialsVisible={Boolean(credentials)} renderPortalAccess={renderDirectoryPortal} />
 
       {unlinkedAccounts.length>0 && <details className="space-y-3 rounded-xl border border-amber-200 bg-white p-4">
         <summary className="cursor-pointer font-semibold text-amber-900">{directoryUnavailable && directoryRows===null?"Portal accounts (directory temporarily unavailable)":"Older portal accounts without a directory link"} ({unlinkedAccounts.length})</summary>
