@@ -18,6 +18,10 @@ globalThis.fetch=async(input,init)=>{
   assert.equal(body.app_metadata.ksi_parent_school,school);
   return json({id:user,email:body.email,aud:"authenticated",role:"authenticated",app_metadata:body.app_metadata,user_metadata:{},created_at:"2026-01-01T00:00:00Z"});
  }
+ if(url.pathname.endsWith("/rpc/register_learning_parent_with_directory")){
+   assert.equal(body.school_id,school);assert.equal(body.parent_id,user);assert.deepEqual(body.learner_ids,[learner]);assert.ok(body.p_input);
+   return registrationFails?json({message:"A matching family contact already exists.",code:"22023"},400):json(null);
+ }
  if(url.pathname.endsWith("/rpc/register_learning_parent_from_directory")||url.pathname.endsWith("/rpc/register_learning_parent_replacement_from_directory")){
   assert.equal(body.school_id,school);assert.equal(body.directory_id,contact);assert.equal(body.parent_id,user);assert.deepEqual(body.learner_ids,[learner]);
   return registrationFails?json({message:"Contact changed",code:"22023"},400):json(null);
@@ -41,6 +45,16 @@ try{
  assert.ok(!calls.some(c=>c.path.endsWith("/register_learning_parent_from_directory")));
  calls.length=0;registrationFails=true;
  assert.equal((await post({...cmd,replaceRevoked:true})).status,409);
+ assert.ok(calls.some(c=>c.method==="DELETE"&&c.path.endsWith("/"+user)));
+ calls.length=0;registrationFails=false;
+ const newCmd={...cmd,directoryId:undefined,newDirectory:{id:"",name:cmd.parentName,active:true,links:[{learnerId:learner,relationship:"mother"}]}};
+ assert.equal((await post({...newCmd,directoryId:contact})).status,400);
+ assert.equal((await post({...newCmd,learnerIds:[id(99)]})).status,400);
+ assert.equal(calls.length,0);
+ const issued=await post(newCmd);assert.equal(issued.status,200);assert.equal(issued.headers.get("cache-control"),"private, no-store");assert.ok((await issued.json()).temporaryPassword);
+ assert.ok(calls.some(c=>c.path.endsWith("/register_learning_parent_with_directory")));
+ calls.length=0;registrationFails=true;
+ const duplicate=await post(newCmd);assert.equal(duplicate.status,409);assert.match((await duplicate.json()).error,/matching parent already exists/i);
  assert.ok(calls.some(c=>c.method==="DELETE"&&c.path.endsWith("/"+user)));
  console.log("Parent login route: normal issue vs explicit verified-contact replacement, rejects missing/incorrect replacement flag, no-store credentials, provisional identity cleanup on failed registration.");
 }finally{globalThis.fetch=original;}

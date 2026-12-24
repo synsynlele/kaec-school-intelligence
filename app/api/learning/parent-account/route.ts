@@ -52,7 +52,15 @@ export async function POST(request: Request) {
   if (input?.action !== "issue" && input?.action !== "reset") return failure("Choose an account action.");
   const authorization = request.headers.get("authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) return failure("Sign in as an administrator.", 401);
-  const { schoolId, parentName, learnerIds, handle, accountId, directoryId, replaceRevoked } = input;
+  const { schoolId, parentName, learnerIds, handle, accountId, directoryId, replaceRevoked, newDirectory } = input;
+  if (newDirectory !== undefined && (input.action !== "issue" || directoryId != null || replaceRevoked !== undefined ||
+    !newDirectory || typeof newDirectory !== "object" || Array.isArray(newDirectory) || newDirectory.id ||
+    newDirectory.active !== true || newDirectory.name !== parentName || !Array.isArray(newDirectory.links) ||
+    newDirectory.links.length < 1 || newDirectory.links.length > 30 || JSON.stringify(newDirectory).length > 30000 ||
+    !Array.isArray(learnerIds) || learnerIds.length !== newDirectory.links.length ||
+    newDirectory.links.some((link: {learnerId?: string} | null) => !link || !learnerIds.includes(link.learnerId)))) {
+    return failure("Confirm the new parent details and exact learner access.");
+  }
   if (replaceRevoked !== undefined && (replaceRevoked !== true || input.action !== "issue" || !directoryId)) return failure("Choose a registered contact with a revoked login.");
   if (directoryId != null && (typeof directoryId !== "string" || !uuid.test(directoryId))) return failure("Choose a valid parent directory record.");
   if (typeof schoolId !== "string" || !uuid.test(schoolId)) {
@@ -116,13 +124,16 @@ export async function POST(request: Request) {
   }
 
   const registration = { school_id: schoolId, parent_id: created.data.user.id, parent_name: parentName, learner_ids: learnerIds };
-  const registered = directoryId
+  const registered = newDirectory
+    ? await createClient(url, publishableKey, { auth: authOptions, global: { headers: { Authorization: authorization } } })
+        .rpc("register_learning_parent_with_directory", { ...registration, p_input: newDirectory })
+    : directoryId
     ? await createClient(url, publishableKey, { auth: authOptions, global: { headers: { Authorization: authorization } } })
         .rpc(replaceRevoked === true ? "register_learning_parent_replacement_from_directory" : "register_learning_parent_from_directory", { ...registration, directory_id: directoryId })
     : await staff.rpc("register_learning_parent", registration);
   if (registered.error) {
     await admin.auth.admin.deleteUser(created.data.user.id);
-    return failure("Could not complete this account. Please retry.", 409);
+    return failure(newDirectory && /matching (family contact|parent) already exists/i.test(registered.error.message) ? "A matching parent already exists. Open their existing card instead." : "Could not complete this account. Please retry.", 409);
   }
 
   return Response.json({ username, temporaryPassword }, { headers: noStore });
