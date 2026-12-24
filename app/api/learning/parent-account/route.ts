@@ -52,7 +52,8 @@ export async function POST(request: Request) {
   if (input?.action !== "issue" && input?.action !== "reset") return failure("Choose an account action.");
   const authorization = request.headers.get("authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) return failure("Sign in as an administrator.", 401);
-  const { schoolId, parentName, learnerIds, handle, accountId, directoryId } = input;
+  const { schoolId, parentName, learnerIds, handle, accountId, directoryId, replaceRevoked } = input;
+  if (replaceRevoked !== undefined && (replaceRevoked !== true || input.action !== "issue" || !directoryId)) return failure("Choose a registered contact with a revoked login.");
   if (directoryId != null && (typeof directoryId !== "string" || !uuid.test(directoryId))) return failure("Choose a valid parent directory record.");
   if (typeof schoolId !== "string" || !uuid.test(schoolId)) {
     return failure("Select a school.");
@@ -117,7 +118,7 @@ export async function POST(request: Request) {
   const registration = { school_id: schoolId, parent_id: created.data.user.id, parent_name: parentName, learner_ids: learnerIds };
   const registered = directoryId
     ? await createClient(url, publishableKey, { auth: authOptions, global: { headers: { Authorization: authorization } } })
-        .rpc("register_learning_parent_from_directory", { ...registration, directory_id: directoryId })
+        .rpc(replaceRevoked === true ? "register_learning_parent_replacement_from_directory" : "register_learning_parent_from_directory", { ...registration, directory_id: directoryId })
     : await staff.rpc("register_learning_parent", registration);
   if (registered.error) {
     await admin.auth.admin.deleteUser(created.data.user.id);

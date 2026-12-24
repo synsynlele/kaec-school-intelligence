@@ -1,7 +1,7 @@
 "use client";
 import { FamilySync } from "./family-sync";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 export type DirectoryLink = { learnerId: string; relationship: string; primaryContact: boolean; emergencyContact: boolean };
 export type DirectoryParent = {
@@ -10,6 +10,7 @@ export type DirectoryParent = {
   preferredChannel: string; links: DirectoryLink[];
 };
 type Learner = { id: string; name: string; class_name: string | null };
+export type DirectoryPortalAccount = { id: string; name: string; username: string; status: string; learners: string[]; learner_ids?: string[] };
 const blank = () => ({ id: "", name: "", email: "", phone: "", alternatePhone: "", preferredChannel: "phone", active: true, links: [] as DirectoryLink[] });
 const field = "mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-zinc-300 px-3 py-2";
 const button = "min-h-11 rounded-xl bg-emerald-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -24,13 +25,18 @@ async function request(schoolId: string, action: "list" | "save", parent?: unkno
   if (!response.ok) throw new Error(result.error ?? "Parent directory unavailable.");
   return result.parents as DirectoryParent[];
 }
-export function FamilyDirectory({ schoolId, learners, revision, onIssue, onChanged }: {
+export function FamilyDirectory({ schoolId, learners, revision, accounts, onDirectoryLoaded, onDirectoryUnavailable, renderPortalAccess, onChanged }: {
   schoolId: string; learners: Learner[]; revision: number;
-  onIssue: (parent: DirectoryParent) => void; onChanged: () => void;
+  accounts: DirectoryPortalAccount[];
+  onDirectoryLoaded: (parents: DirectoryParent[]) => void;
+  onDirectoryUnavailable: (unavailable: boolean) => void;
+  renderPortalAccess: (parent: DirectoryParent, account: DirectoryPortalAccount | undefined) => ReactNode;
+  onChanged: () => void;
 }) {
   const [parents, setParents] = useState<DirectoryParent[] | null>(null);
   const [form, setForm] = useState(blank);
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [learnerSearch, setLearnerSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
@@ -40,12 +46,13 @@ export function FamilyDirectory({ schoolId, learners, revision, onIssue, onChang
   useEffect(() => {
     if (!schoolId) return;
     let current = true;
-    void request(schoolId, "list").then(rows => { if (current) setParents(rows); }).catch(cause => { if (current) setError(cause instanceof Error ? cause.message : "Parent directory unavailable."); });
+    void request(schoolId, "list").then(rows => { if (current) { setParents(rows); onDirectoryLoaded(rows); onDirectoryUnavailable(false); setError(""); } }).catch(cause => { if (current) {onDirectoryUnavailable(true);setError(cause instanceof Error ? cause.message : "Parent directory unavailable.");} });
     return () => { current = false; };
-  }, [schoolId, revision]);
+  }, [schoolId, revision, onDirectoryLoaded, onDirectoryUnavailable]);
   const names = new Map(learners.map(l => [l.id,l.name]));
   const classes = [...new Set(learners.map(l => l.class_name || "No class assigned"))].sort();
-  const matches = (parents ?? []).filter(p => p.active !== archived && [p.name,p.email,p.phone,...p.links.map(l => names.get(l.learnerId))].some(s => s?.toLowerCase().includes(search.trim().toLowerCase())));
+  const accountMap = new Map(accounts.map(account => [account.id, account]));
+  const matches = (parents ?? []).filter(p => p.active !== archived && [p.name,p.email,p.phone,p.alternatePhone,p.accountId ? accountMap.get(p.accountId)?.username : null,...p.links.map(l => names.get(l.learnerId)),...(p.accountId ? accountMap.get(p.accountId)?.learners ?? [] : [])].some(s => s?.toLowerCase().includes(search.trim().toLowerCase())));
   const visibleLearners = learners.filter(l => (!classFilter || (l.class_name || "No class assigned") === classFilter) && l.name.toLowerCase().includes(learnerSearch.trim().toLowerCase()));
   function edit(parent?: DirectoryParent) {
     setForm(parent ? { ...parent, email: parent.email ?? "", phone: parent.phone ?? "", alternatePhone: parent.alternatePhone ?? "", links: parent.links.filter(l => names.has(l.learnerId)) } : blank());
@@ -59,18 +66,26 @@ export function FamilyDirectory({ schoolId, learners, revision, onIssue, onChang
   }
   async function save(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
-    try { setParents(await request(schoolId,"save",form)); setForm(blank()); setOpen(false); onChanged(); }
+    try {
+      const previousIds = new Set((parents ?? []).map(parent => parent.id));
+      const rows = await request(schoolId,"save",form);
+      setParents(rows); onDirectoryLoaded(rows);
+      const added = rows.filter(parent => !previousIds.has(parent.id));
+      const target = form.id || (added.length === 1 && added[0].name === form.name.trim() ? added[0].id : "");
+      if (target) setExpanded(previous => previous.includes(target) ? previous : [...previous,target]);
+      setSearch(""); setArchived(!form.active); setForm(blank()); setOpen(false); onChanged();
+    }
     catch(cause) { setError(cause instanceof Error ? cause.message : "Unable to save parent."); }
     finally { setBusy(false); }
   }
-  return <details className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-6">
-    <summary className="cursor-pointer font-bold text-emerald-900">Parent directory ({parents?.filter(p => p.active).length ?? 0} active)</summary>
-    <p className="mt-2 text-sm text-zinc-600">Register and manage family contacts independently from portal access. Changing directory relationships never grants access to results.</p>
+  return <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-6" aria-label="Parent directory">
+    <h2 className="text-lg font-bold text-emerald-900">Parent directory {parents && <span className="text-sm font-semibold text-zinc-600">({parents.filter(p=>p.active).length} active)</span>}</h2>
+    <p className="mt-2 text-sm text-zinc-600">Register a parent once, then manage their contact details and portal login from the same record. Contact links alone never grant access to results.</p>
     {error && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-900">{error}</p>}
     {!parents && !error && <p className="mt-3 text-sm">Loading directory…</p>}
     {parents && <div className="mt-3 space-y-3">
-      <FamilySync workspace={schoolId} parents={parents} onChanged={()=>void request(schoolId,"list").then(setParents).catch(cause=>setError(cause.message))}/>
-      <button type="button" className={button} disabled={busy} onClick={() => edit()}>Register parent</button>
+      <FamilySync workspace={schoolId} parents={parents} onChanged={()=>void request(schoolId,"list").then(rows=>{setParents(rows);onDirectoryLoaded(rows);onChanged();}).catch(cause=>setError(cause.message))}/>
+      <button type="button" className={button} disabled={busy} onClick={() => edit()}>Register new parent</button>
       {open && <form onSubmit={save} className="grid gap-3 rounded-xl border border-zinc-200 p-3">
         <h3 className="font-bold">{form.id ? "Edit parent" : "New parent"}</h3>
         <label className="text-sm font-semibold">Name<input className={field} required maxLength={120} value={form.name} onChange={e => setForm(old => ({ ...old,name:e.target.value }))} /></label>
@@ -96,17 +111,30 @@ export function FamilyDirectory({ schoolId, learners, revision, onIssue, onChang
         {form.id && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={e=>setForm(old=>({...old,active:e.target.checked}))}/>Active family record (does not revoke portal access)</label>}
         <div className="flex flex-wrap gap-3"><button disabled={busy || !form.name.trim()} className={button}>Save parent</button><button type="button" disabled={busy} className="min-h-11 underline" onClick={()=>setOpen(false)}>Cancel</button></div>
       </form>}
-      <label className="text-sm font-semibold">Search parents<input className={field} type="search" placeholder="Name, contact or learner" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      <label className="text-sm font-semibold">Search parents<input className={field} type="search" placeholder="Name, contact, username or learner" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <button type="button" className="min-h-11 text-sm font-semibold text-emerald-900 underline" onClick={()=>setArchived(old=>!old)}>{archived?"Show active records":"Show archived records"}</button>
-      {matches.map(p => <details key={p.id} className="rounded-lg border border-zinc-200 p-3">
-        <summary className="cursor-pointer break-words font-semibold">{p.name} · {p.links.length} learners</summary>
-        <div className="mt-2 space-y-2 text-sm"><p className="break-all">{p.email || "No email"} · {p.phone || "No phone"}</p>{p.alternatePhone && <p>Alternative: {p.alternatePhone}</p>}
-          {p.links.map(l=><p key={l.learnerId}>{names.get(l.learnerId) || "Inactive learner"} · {l.relationship}{l.primaryContact?" · Primary":""}{l.emergencyContact?" · Emergency":""}</p>)}
-          <div className="flex flex-wrap gap-3"><button type="button" className="min-h-11 font-semibold text-emerald-900 underline" disabled={busy} onClick={()=>edit(p)}>Edit parent</button>
-          {p.active && !p.accountId && p.links.some(l=>names.has(l.learnerId)) && <button type="button" className="min-h-11 font-semibold text-emerald-900 underline" disabled={busy} onClick={()=>onIssue(p)}>Issue portal login</button>}</div>
+      {matches.map(p => {
+        const account=p.accountId ? accountMap.get(p.accountId) : undefined;
+        const portalStatus=account?.status ?? (p.accountId?"Status unavailable":"No login");
+        return <details key={p.id} open={expanded.includes(p.id)} onToggle={e=>{
+          const isOpen=e.currentTarget.open;
+          setExpanded(old=>isOpen?(old.includes(p.id)?old:[...old,p.id]):old.filter(id=>id!==p.id));
+        }} className="rounded-xl border border-zinc-200 p-3">
+        <summary className="cursor-pointer break-words font-semibold"><span>{p.name}</span><span className="ml-2 inline-block rounded-full bg-stone-100 px-2 py-1 text-xs font-medium text-zinc-700">{portalStatus}</span></summary>
+        <div className="mt-3 space-y-3 text-sm">
+          <section aria-label="Family contact details" className="space-y-2">
+            <h3 className="font-bold">Contact and family relationships ({p.links.length})</h3>
+            <p className="break-all">{p.email || "No email"} · {p.phone || "No phone"}</p>{p.alternatePhone && <p>Alternative: {p.alternatePhone}</p>}
+            {p.links.map(l=><p key={l.learnerId}>{names.get(l.learnerId) || "Inactive learner"} · {l.relationship}{l.primaryContact?" · Primary":""}{l.emergencyContact?" · Emergency":""}</p>)}
+            <button type="button" className="min-h-11 font-semibold text-emerald-900 underline" disabled={busy} onClick={()=>edit(p)}>Edit contact and family links</button>
+          </section>
+          <section aria-label="Parent portal access" className="space-y-2 rounded-lg border border-zinc-200 bg-stone-50 p-3">
+            <h3 className="font-bold">Parent portal access</h3>
+            {renderPortalAccess(p,account)}
+          </section>
         </div>
-      </details>)}
+      </details>})}
       {!matches.length && <p className="text-sm text-zinc-600">No matching parent records.</p>}
     </div>}
-  </details>;
+  </section>;
 }
