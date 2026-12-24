@@ -61,7 +61,7 @@ try{
   const mode=new URL(location.href).searchParams.get("fixture");
   const parent=location.pathname==="/parent";
   const schoolFixture=mode?.startsWith("hqls-")||mode==="manual-sync";
-  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error"||schoolFixture;
+  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error"||mode==="feedback-pilot"||mode==="feedback-disabled"||schoolFixture;
   localStorage.removeItem("sb-example-auth-token");
   const id="00000000-0000-4000-8000-000000000001";
   const name="Alex Example Learner With A Long Name";
@@ -136,6 +136,19 @@ try{
      if(rpc==="subjects")return json(mode==="manual-sync"?[]:{name:"Mathematics"});
      if(rpc==="classes")return json(mode==="manual-sync"?[{id:"00000000-0000-4000-8000-000000000092",workspace_id:schoolId,name:"JSS 2",academic_session:"2026/2027",active:true}]:{name:"JSS 2"});
      if(rpc==="students"&&mode==="manual-sync")return json([]);
+    }
+    if(rpc==="get_my_parent_feedback"){
+      if(mode!=="feedback-pilot")return json({available:false});
+      return json({available:true,urgentContact:"Synthetic safeguarding lead",alternateUrgentContact:"Synthetic independent alternate",items:window.__ksiFeedbackHistory??[]});
+    }
+    if(rpc==="submit_my_parent_feedback"&&mode==="feedback-pilot"){
+      const body=JSON.parse(init?.body??"{}");
+      window.__ksiFeedbackAttempts??=[];
+      window.__ksiFeedbackAttempts.push(body);
+      const receivedAt="2026-12-24T00:00:00Z",id="00000000-0000-4000-8000-000000000115";
+      window.__ksiFeedbackHistory??=[{id,category:body.p_category,body:body.p_body,created_at:receivedAt}];
+      if(window.__ksiFeedbackAttempts.length===1)return json({message:"Simulated lost response"},503);
+      return json({status:"received",id,receivedAt});
     }
     if(rpc==="get_my_learning_parent_status"){await new Promise(r=>setTimeout(r,750));return json(active?"active":null);}
     if(rpc==="get_my_learning_portal_identity"){
@@ -406,6 +419,25 @@ try{
    await until(()=>evaluate("document.body.textContent.includes('This HQLS lesson is unavailable')"),"Denied lesson "+mode);
    assert(await evaluate("!document.querySelector('.ksi-hqls-reader-brand')&&!document.querySelector('.ksi-hqls-reader-stages')&&!document.body.textContent.includes('I = P × R × T')"),"Unauthorised lesson cannot render reader or school logo");
  }
+ // Parent feedback is separate from school messages, and default-off until paired.
+ await size(320,667);await navigate("/parent?fixture=feedback-disabled");
+ await until(()=>evaluate("document.body.textContent.includes('Example International Learning Academy')"),"Active parent without enabled pilot");
+ assert(await evaluate("!document.querySelector('#parent-feedback-heading')"),"No intake in unpaired pilot");
+ await size(390,667);await navigate("/parent?fixture=feedback-pilot");
+ await until(()=>evaluate("!!document.querySelector('#parent-feedback-heading')"),"Enabled paired parent feedback");
+ const feedbackSection="document.querySelector('section[aria-labelledby=parent-feedback-heading]')";
+ assert(await evaluate(`(${feedbackSection}).textContent.includes('Synthetic safeguarding lead')&&(${feedbackSection}).textContent.includes('Synthetic independent alternate')&&(${feedbackSection}).textContent.includes('Do not put safeguarding details')`));
+ assert(await evaluate(`Array.from((${feedbackSection}).querySelectorAll('option')).map(o=>o.value).join(',')==='suggestion,praise,concern'`));
+ await evaluate(`(()=>{const field=(${feedbackSection}).querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,'Synthetic parent feedback on school operations.');field.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+ await evaluate(`(${feedbackSection}).querySelector('button[type=submit]').click()`);
+ await until(()=>evaluate(`(${feedbackSection}).textContent.includes('couldn’t confirm receipt')`),"Parent receipt lost-response prompt");
+ await evaluate(`(${feedbackSection}).querySelector('button[type=submit]').click()`);
+ await until(()=>evaluate(`(${feedbackSection}).textContent.includes('Feedback received')`),"Parent receipt recovered");
+ assert(await evaluate("window.__ksiFeedbackAttempts.length===2&&window.__ksiFeedbackAttempts[0].p_request_id===window.__ksiFeedbackAttempts[1].p_request_id"),"Retry retains same request ID");
+ await evaluate("window.__ksiFeedbackHistory[0].reply='Synthetic school reply';window.__ksiFeedbackHistory[0].repliedAt='2026-12-24T01:00:00Z'");
+ await evaluate(`Array.from((${feedbackSection}).querySelectorAll('button')).find(b=>b.textContent==='Check for replies').click()`);
+ await until(()=>evaluate(`(${feedbackSection}).textContent.includes('Synthetic school reply')`),"Parent explicitly checks reply in KSI");
+ assert(await evaluate("document.documentElement.scrollWidth<=window.innerWidth"),"Parent feedback fits phone");
  // Exercise the actual Academic Setup owner UI against receipt-aware synthetic routes.
  await size(390,667);await navigate("/setup?fixture=manual-sync");
  await until(()=>evaluate("Array.from(document.querySelectorAll('section h2')).some(h=>h.textContent==='Import learners from KHP-OS')"),"Manual roster owner setup");
@@ -431,7 +463,7 @@ try{
  await evaluate(`Array.from((${rosterSection}).querySelectorAll('button')).find(b=>b.textContent==='Resume import').click()`);
  await until(()=>evaluate(`(${rosterSection}).textContent.includes('51 records checked across 2 saved batches')&&(${rosterSection}).textContent.includes('Completed')`),"Resume remaining record using durable cursor");
  assert(await evaluate("JSON.parse(sessionStorage.getItem('ksi-fixture-manual-calls')).filter(c=>c.batch===0).length===1"),"Do not rerun committed first page");
- console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening.");
+ console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening; paired parent feedback, fail-closed intake, receipt retry and explicit reply refresh.");
 }finally{
  ws?.close();chrome?.kill("SIGTERM");
  try{process.kill(-server.pid,"SIGTERM");}catch{}
