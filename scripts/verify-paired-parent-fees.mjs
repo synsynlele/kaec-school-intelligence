@@ -89,6 +89,13 @@ try{
  await db.exec(extract("20261129200000_parent_attendance_history.sql","create function public.khpos_parent_attendance_history_server"));
  await db.exec(extract("20261129200000_parent_attendance_history.sql","create or replace function public.khpos_parent_attendance_server"));
  await db.exec("grant execute on function public.khpos_parent_attendance_server(uuid,jsonb),public.khpos_parent_attendance_history_server(uuid,jsonb,text,date) to service_role");
+ for(const migration of ["20261224180000_parent_portal_exact_links.sql","20261224180100_parent_attendance_bridge_scope.sql","20261224180200_revoke_legacy_parent_attendance_bridge.sql"]){
+   await db.exec(fs.readFileSync(resolve(khpMigrations,migration),"utf8"));
+ }
+ await db.exec("set role service_role");
+ await assert.rejects(value("select public.khpos_parent_attendance_server($1,$2) v",[workspace,JSON.stringify(links)]),/permission denied/);
+ await assert.rejects(value("select public.khpos_parent_attendance_history_server($1,$2,$3,$4) v",[workspace,JSON.stringify(links),"day",day]),/permission denied/);
+ await db.exec("reset role");
  const parentAccount=id(41),staleSession=id(42),freshSession=id(43),otherAccount=id(44),otherDirectory=id(45),otherSession=id(46),foreignAccount=id(47),foreignDirectory=id(48),foreignSession=id(49),foreignStudent=id(50);
  await ksi.exec(`
  create role authenticated;create role anon;create role service_role;create schema private;create schema auth;
@@ -137,8 +144,13 @@ try{
      const rows=await value("select public.khpos_parent_fee_totals_guarded($1,$2,$3,$4) v",[params.workspace,params.parentId,JSON.stringify(params.parents),JSON.stringify(params.learners)]);
      return response({fees:rows},200,legacy?{}:{"X-KHPOS-Fee-Scope":"parent-learner-v1"});
    }
-   if(name==="parent-attendance")return response({notices:await value("select public.khpos_parent_attendance_server($1,$2) v",[params.workspace,JSON.stringify(params.learners)])});
-   if(name==="parent-attendance-history")return response(await value("select public.khpos_parent_attendance_history_server($1,$2,$3,$4) v",[params.workspace,JSON.stringify(params.learners),params.period,params.day]));
+   if(name==="parent-attendance"||name==="parent-attendance-history"){
+      assert.equal(new Headers(init?.headers).get("x-khpos-attendance-scope"),"parent-learner-v1");
+      const scope=[params.workspace,params.parentId,JSON.stringify(params.parents),JSON.stringify(params.learners)];
+      const marker=legacy?{}:{"X-KHPOS-Attendance-Scope":"parent-learner-v1"};
+      if(name==="parent-attendance")return response({notices:await value("select public.khpos_parent_attendance_guarded($1,$2,$3,$4) v",scope)},200,marker);
+      return response(await value("select public.khpos_parent_attendance_history_guarded($1,$2,$3,$4,$5,$6) v",[...scope,params.period,params.day]),200,marker);
+   }
    throw new Error("Unexpected source.");
   }catch(err){return response(null,err.code==="42501"?403:503);}
  };
@@ -152,12 +164,20 @@ try{
  assert.equal((await fees(req("parent-fees","other"))).status,404);
  assert.equal((await fees(req("parent-fees","foreign"))).status,404);
  beforeCalls=remoteCalls;assert.equal((await fees(req("parent-fees?receipt="+foreignStudent))).status,404);assert.equal(remoteCalls,beforeCalls);
- legacy=true;assert.equal((await fees(req("parent-fees"))).status,503);legacy=false;
+ legacy=true;assert.equal((await fees(req("parent-fees"))).status,503);
+ assert.equal((await attendance(req("parent-attendance"))).status,503);
+ assert.equal((await history(req("parent-attendance-history?period=day&day="+day))).status,503);legacy=false;
+ assert.equal((await attendance(req("parent-attendance","other"))).status,404);
+ assert.equal((await history(req("parent-attendance-history?period=day&day="+day,"other"))).status,404);
+ assert.equal((await history(req("parent-attendance-history?period=day&day="+day,"foreign"))).status,404);
  await db.exec("reset role");await q("update khpos_family_shares set enabled=false where campus_id=$1",[historic]);
  got=await fees(req("parent-fees"));assert.equal(got.status,404);assert.equal(await got.json(),null);
+ assert.equal((await attendance(req("parent-attendance"))).status,200); // hidden historic fees need not block current-campus attendance
  await db.exec("reset role");await q("update khpos_family_shares set enabled=true where campus_id=$1",[historic]);
  await q("delete from khpos_family_links where parent_id=$1 and learner_id=$2",[parent,learner]);
  assert.equal((await fees(req("parent-fees"))).status,404);
+ assert.equal((await attendance(req("parent-attendance"))).status,404);
+ assert.equal((await history(req("parent-attendance-history?period=day&day="+day))).status,404);
  await db.exec("reset role");await q("insert into khpos_family_links values($1,$2,$3)",[school,parent,learner]);
  assert.equal((await fees(req("parent-fees"))).status,200);
  // Actual KHP attendance SQL, KSI route and current linked name: only its
@@ -167,8 +187,13 @@ try{
  const hist=await (await history(req("parent-attendance-history?period=day&day="+day))).json();
  assert.equal(hist.learners.length,1);assert.equal(hist.learners[0].id,ksiId);assert.equal(hist.learners[0].history.days[0].status,"absent");
  await db.exec("reset role");await q("update khpos_family_shares set enabled=false where campus_id=$1",[campus]);
+ assert.equal((await attendance(req("parent-attendance"))).status,404);
+ assert.equal((await history(req("parent-attendance-history?period=day&day="+day))).status,404);
+ await db.exec("reset role");await q("update khpos_family_shares set enabled=true where campus_id=$1",[campus]);
+ await q("insert into khpos_learner_attendance_events values(3,$1,$2,$3,$4,'morning','present')",[school,campus,learner,day]);
  notices=await (await attendance(req("parent-attendance"))).json();assert.deepEqual(notices.notices,[]);
- const unshared=await (await history(req("parent-attendance-history?period=day&day="+day))).json();assert.equal(unshared.learners[0].history,null);
+ const present=await (await history(req("parent-attendance-history?period=day&day="+day))).json();
+ assert.equal(present.learners[0].history.days[0].status,"present");
  beforeCalls=remoteCalls;assert.equal((await attendance(req("parent-attendance","stale"))).status,403);assert.equal(remoteCalls,beforeCalls);
- console.log("PAIRED PASS: actual KSI session and registry SQL + HTTP fee/attendance routes → synthetic transport → actual KHP guarded fee/attendance SQL. Authorized full historical balance, stale/foreign/cross-parent/removed relationship/partial history/old source marker denied, correct scoped attendance and unshared withheld.");
+ console.log("PAIRED PASS: actual KSI session and registry SQL + HTTP fee/attendance routes → synthetic transport → actual KHP guarded fee/attendance SQL. Authorized full historical balance, stale/foreign/cross-parent/removed relationship/partial history/old source marker denied, verified current-campus attendance, deleted KHP family relationship, cross-parent, old marker, revoked share denied; genuine no-absence/present retained.");
 }finally{await db.close();await ksi.close();}
