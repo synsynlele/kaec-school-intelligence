@@ -13,7 +13,7 @@ export default async function HqlsResultPage({
 
   return (
     <div className="ksi-hqls-result-document min-h-screen bg-stone-50">
-      <div className="border-b border-zinc-200 bg-white">
+      <div className="ksi-hqls-print-hidden border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:px-8 md:flex-row md:items-center md:justify-between">
           <div>
             <KaecBrand compact />

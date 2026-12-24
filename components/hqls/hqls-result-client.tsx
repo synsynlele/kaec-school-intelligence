@@ -1,6 +1,7 @@
 "use client";
 
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
+import { ReaderBrand, SchoolLessonReader, type LessonBrand } from "./hqls-lesson-reader";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -8,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { readHqlsAdvice } from "@/lib/hqls/advisory-review";
 import { ContentAdviceSummary, StageContentAdvice } from "./content-advice";
 import { hqlsTimingLabel, hqlsPacingNotes } from "@/lib/hqls/timing";
-import { hqlsStageDefinition, isCompleteHqlsStageCount } from "@/lib/domain/hqls";
+import { hqlsStageDefinitions, isCompleteHqlsStageCount } from "@/lib/domain/hqls";
 import { parseHqlsStageContent, type HqlsStageContent } from "@/lib/hqls/engine";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -27,8 +28,13 @@ type Lesson = {
   updated_at: string;
 };
 
+// The generated workspace types predate the access-status migration. This
+// explicitly types only the four fields used by the scoped read below.
+type SchoolReaderWorkspace = { name: string; logo_url: string | null; workspace_type: string; access_status: string };
+
 type ResultState = {
   workspaceName: string;
+  workspaceBrand: LessonBrand;
   lesson: Lesson;
   subjectName: string;
   className: string;
@@ -81,7 +87,9 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
       const workspaceId = profile.default_workspace_id;
 
       const [workspaceResult, lessonResult, stageResult, fidelityResult] = await Promise.all([
-        supabase.from("workspaces").select("name").eq("id", workspaceId).single(),
+        supabase.from("workspaces").select("name,logo_url,workspace_type,access_status")
+          .eq("id", workspaceId).eq("workspace_type", "school").filter("access_status", "eq", "active")
+          .single().overrideTypes<SchoolReaderWorkspace, { merge: false }>(),
         supabase
           .from("lessons")
           .select("id,workspace_id,title,topic,objective,status,age_range,duration_minutes,class_id,subject_id,source_context,updated_at")
@@ -106,9 +114,20 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
       const firstError =
         workspaceResult.error ?? lessonResult.error ?? stageResult.error ?? fidelityResult.error;
       if (firstError) throw firstError;
-      if (!workspaceResult.data || !lessonResult.data || !stageResult.data || !isCompleteHqlsStageCount(stageResult.data.length)) {
+      if (!workspaceResult.data || workspaceResult.data.workspace_type !== "school" ||
+        workspaceResult.data.access_status !== "active" || !lessonResult.data ||
+        lessonResult.data.workspace_id !== workspaceId || !stageResult.data || !isCompleteHqlsStageCount(stageResult.data.length)) {
         throw new Error("This HQLS lesson is unavailable or incomplete in the active workspace.");
       }
+
+      const definitions = hqlsStageDefinitions(stageResult.data.length);
+      const stages = stageResult.data.map((row, index) => {
+        const stage = parseHqlsStageContent(row.content, index + 1);
+        if (row.stage_number !== stage.stageNumber || stage.stageKey !== definitions[index].key) {
+          throw new Error("The saved HQLS lesson sequence is incomplete.");
+        }
+        return stage;
+      });
 
       let subjectName = "Subject not linked";
       let className = "Class not linked";
@@ -134,12 +153,11 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
       if (!cancelled) {
         setState({
           workspaceName: workspaceResult.data.name,
+          workspaceBrand: { schoolName: workspaceResult.data.name, logoDataUrl: workspaceResult.data.logo_url },
           lesson: lessonResult.data as Lesson,
           subjectName,
           className,
-          stages: stageResult.data.map((row, index) =>
-            parseHqlsStageContent(row.content, index + 1),
-          ),
+          stages,
           fidelity: fidelityResult.data
             ? {
                 passed: fidelityResult.data.passed,
@@ -217,9 +235,34 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
     }
   }
 
+  function printLesson() {
+    if (state?.lesson.status !== "validated") return;
+    window.print();
+  }
+
+  // Print the full teacher guidance, not just the collapsed screen view.
+  useEffect(() => {
+    let previouslyClosed: HTMLDetailsElement[] = [];
+    function beforePrint() {
+      previouslyClosed = Array.from(document.querySelectorAll<HTMLDetailsElement>(".ksi-hqls-result-document details:not([open])"));
+      previouslyClosed.forEach(details => { details.open = true; });
+    }
+    function afterPrint() {
+      previouslyClosed.forEach(details => { details.open = false; });
+      previouslyClosed = [];
+    }
+    window.addEventListener("beforeprint", beforePrint);
+    window.addEventListener("afterprint", afterPrint);
+    return () => {
+      window.removeEventListener("beforeprint", beforePrint);
+      window.removeEventListener("afterprint", afterPrint);
+      afterPrint();
+    };
+  }, []);
+
   function lessonActions(position: "top" | "bottom") {
     return (
-      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap" role="group" aria-label={`Lesson result actions at the ${position}`}>
+      <div className="ksi-hqls-print-hidden flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap" role="group" aria-label={`Lesson result actions at the ${position}`}>
         {state?.lesson.status === "draft" ? (
           <button type="button" onClick={() => void validateLesson()} disabled={validating}
             className="min-h-11 rounded-xl bg-emerald-950 px-4 py-2.5 text-center text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
@@ -232,6 +275,9 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
             Build Assessment
           </Link>
         ) : null}
+        {position === "top" && state?.lesson.status === "validated" && (
+          <button type="button" onClick={printLesson} className="min-h-11 rounded-xl border border-zinc-300 px-4 py-2.5 text-sm font-semibold text-zinc-800">Print or save as PDF</button>
+        )}
         {state?.lesson.status !== "archived" && state ? (
           <Link href={`/hqls/edit?lesson=${encodeURIComponent(state.lesson.id)}`}
             className="min-h-11 rounded-xl border border-zinc-300 px-4 py-2.5 text-center text-sm font-semibold text-zinc-800">
@@ -255,9 +301,15 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
   const pacingNotes = hqlsPacingNotes(state.lesson.source_context);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
-      <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+    <main aria-label="HQLS lesson reader" className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
+      <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6">
+        <header className="ksi-hqls-reader-brand rounded-2xl border-b-4 border-sky-500 bg-[#0D3D61] p-4 text-white sm:p-6">
+          <ReaderBrand brand={state.workspaceBrand} />
+          <h1 className="mt-4 break-words text-2xl font-bold sm:text-3xl"><KsiFeatureIcon feature="lesson" size="lg" />{state.lesson.title}</h1>
+          <p className="mt-2 text-sm leading-6 text-sky-100">{state.lesson.objective}</p>
+          <p className="mt-3 text-sm text-sky-100">{state.subjectName} · {state.className} · {state.lesson.age_range || "Age not recorded"} · {state.lesson.duration_minutes ?? "—"} minutes</p>
+        </header>
+        <div className="mt-4 flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase text-emerald-900">{state.lesson.status === "validated" ? "Ready" : state.lesson.status}</span>
@@ -268,11 +320,6 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
               ) : null}
             </div>
             <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">HQLS Lesson Result</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"><KsiFeatureIcon feature="lesson" size="lg" />{state.lesson.title}</h1>
-            <p className="mt-3 text-sm leading-6 text-zinc-600">{state.lesson.objective}</p>
-            <p className="mt-3 text-xs text-zinc-500">
-              {state.subjectName} · {state.className} · {state.lesson.age_range || "Age not recorded"} · {state.lesson.duration_minutes ?? "—"} minutes
-            </p>
             <p className="mt-1 text-xs text-zinc-400">{state.workspaceName} · Updated {new Date(state.lesson.updated_at).toLocaleDateString()}</p>
             {sources.length ? <p className="mt-3 text-xs text-zinc-500">Sources: {sources.join(", ")}</p> : null}
           </div>
@@ -291,27 +338,17 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
           <ul className="mt-2 list-disc pl-5">{pacingNotes.map((note, index) => <li key={index}>{note}</li>)}</ul>
         </aside>
       ) : null}
-      <div className="mt-5 grid gap-4">
-        {state.stages.map((stage) => {
-          const definition = hqlsStageDefinition(stage.stageNumber, stage.stageKey);
-          return (
-            <article key={stage.stageKey} className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">Stage {stage.stageNumber}</p>
-              <h2 className="mt-1 text-xl font-semibold text-zinc-950 sm:text-2xl">{definition.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-zinc-500">{definition.purpose}</p>
-              <p className="mt-2 text-sm font-medium text-emerald-800">{hqlsTimingLabel(state.lesson.duration_minutes, stage.stageNumber, state.stages.length === 6 ? 6 : 7)}</p>
-              <StageContentAdvice advice={advice} stageNumber={stage.stageNumber} />
-              <ClassroomStage stage={stage} />
-            </article>
-          );
-        })}
-      </div>
+      <SchoolLessonReader id={state.lesson.id} stages={state.stages} renderStage={stage => <>
+        <p className="mt-2 text-sm font-semibold text-[#0D3D61]">{hqlsTimingLabel(state.lesson.duration_minutes, stage.stageNumber, state.stages.length === 6 ? 6 : 7)}</p>
+        <StageContentAdvice advice={advice} stageNumber={stage.stageNumber} />
+        <ClassroomStage stage={stage} />
+      </>} />
 
-      <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+      <div className="ksi-hqls-print-hidden mt-6 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
         <p className="mb-3 text-sm text-zinc-600">Teacher validation is manual. Check all stages and any suggestions before approving.</p>
         {lessonActions("bottom")}
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="ksi-hqls-print-hidden mt-4 flex flex-wrap gap-2">
         <Link href="/saved-work" className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800">Manage Saved Work</Link>
         <Link href="/dashboard" className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800">Dashboard</Link>
       </div>
@@ -320,8 +357,16 @@ export function HqlsResultClient({ lessonId }: { lessonId: string }) {
 }
 
 function ClassroomStage({ stage }: { stage: HqlsStageContent }) {
+  const showExtraExperience = stage.stageNumber === 5;
+  const showExtraPrompts = stage.stageNumber === 4 || stage.stageNumber === 5;
+  const showExtraLearnerActions = stage.stageNumber === 3 || stage.stageNumber === 5 ||
+    (stage.stageKey === "integration" && stage.stageNumber === 7);
   const hasGuidance = stage.evidenceToNotice.length > 0 || stage.guideGuardrails.length > 0 ||
-    Boolean(stage.respondsToFirstAttempt) || (stage.stageNumber !== 4 && Boolean(stage.productiveStruggle));
+    Boolean(stage.respondsToFirstAttempt) || (stage.stageNumber !== 4 && Boolean(stage.productiveStruggle)) ||
+    (showExtraExperience && Boolean(stage.experience)) || (showExtraPrompts && stage.teacherPrompts.length > 0) ||
+    (showExtraLearnerActions && stage.learnerActions.length > 0) ||
+    (stage.stageNumber !== 5 && Boolean(stage.teachingContent)) ||
+    (stage.stageKey !== "integration" && (Boolean(stage.reflectionPrompt) || Boolean(stage.transferTask)));
   return (
     <>
       <div className={`mt-5 grid gap-4 ${stage.stageNumber === 5 ? "" : "md:grid-cols-2"}`}>
@@ -364,6 +409,12 @@ function ClassroomStage({ stage }: { stage: HqlsStageContent }) {
       {hasGuidance ? <details className="mt-4 rounded-xl border border-zinc-200 bg-white p-4 text-sm">
         <summary className="cursor-pointer font-semibold text-emerald-900">More teaching guidance</summary>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {showExtraExperience && <ResultBlock title="Activity and materials" text={stage.experience} />}
+          {showExtraPrompts && <ResultList title="Teacher prompts" items={stage.teacherPrompts} />}
+          {showExtraLearnerActions && <ResultList title="Learner actions" items={stage.learnerActions} />}
+          {stage.stageNumber !== 5 && <ResultBlock title="Saved teaching content (review stage placement)" text={stage.teachingContent} />}
+          {stage.stageKey !== "integration" && <ResultBlock title="Saved reflection prompt" text={stage.reflectionPrompt} />}
+          {stage.stageKey !== "integration" && <ResultBlock title="Saved transfer task" text={stage.transferTask} />}
           <ResultList title="Evidence to notice" items={stage.evidenceToNotice} />
           <ResultList title="Guide guardrails" items={stage.guideGuardrails} />
           {stage.respondsToFirstAttempt ? <ResultBlock title="Connection to the first attempt" text={stage.respondsToFirstAttempt} /> : null}

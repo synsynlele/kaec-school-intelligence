@@ -1,0 +1,304 @@
+{
+  "current": {
+    "title": "Simple interest",
+    "lessonIntent": "Calculate interest on a loan and explain how the amount changes.",
+    "stages": [
+      {
+        "stageNumber": 1,
+        "stageKey": "awakening",
+        "title": "Awakening",
+        "purpose": "Create curiosity and meaning through a vivid scenario while the formal lesson topic remains hidden.",
+        "experience": "Consider this situation and say what you notice.",
+        "teacherPrompts": [
+          "What do you notice?"
+        ],
+        "learnerActions": [
+          "Explain your observation."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Each learner explains a choice."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 2,
+        "stageKey": "exploration",
+        "title": "Exploration",
+        "purpose": "Check learners' crude knowledge and critical thinking before any correction or teaching.",
+        "experience": "Consider this situation and say what you notice.",
+        "teacherPrompts": [
+          "What do you notice?"
+        ],
+        "learnerActions": [
+          "Explain your observation."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Each learner explains a choice."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 3,
+        "stageKey": "micro_illumination",
+        "title": "Micro-Illumination",
+        "purpose": "Give only the minimal clarity learners need to enter Trial — First Attempt.",
+        "experience": "Notice what changes when the borrowed amount changes.",
+        "teacherPrompts": [],
+        "learnerActions": [],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Each learner explains a choice."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 4,
+        "stageKey": "trial_first",
+        "title": "Trial — First Attempt",
+        "purpose": "Give learners their first real collaborative struggle before full teaching.",
+        "experience": "Work in pairs. Each partner explains a choice; both agree on one shared answer. A shopkeeper borrows ₦2,000 and pays ₦2,200 after a year. Decide what extra money was paid and explain why.",
+        "teacherPrompts": [
+          "What do you notice?"
+        ],
+        "learnerActions": [
+          "Each partner calculates the extra amount.",
+          "Agree on one shared explanation."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Each learner explains a choice."
+        ],
+        "productiveStruggle": "Learners may confuse the amount borrowed and the extra money repaid.",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 5,
+        "stageKey": "full_illumination",
+        "title": "Full Illumination",
+        "purpose": "Teach the concept fully in a clear, normal lesson style.",
+        "experience": "",
+        "teacherPrompts": [],
+        "learnerActions": [],
+        "guideGuardrails": [],
+        "evidenceToNotice": [],
+        "productiveStruggle": "",
+        "teachingContent": "Simple interest is the extra amount charged on a principal at a fixed rate for a specified time. Calculate I = P × R × T when the rate is expressed as a decimal and time is in years. At 10% for one year on ₦2,000, the interest is ₦200. At 5% for one year on ₦3,000, it is ₦150.",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 6,
+        "stageKey": "integration",
+        "title": "Integration",
+        "purpose": "Make learning visible through a brief independent demonstration, changed-thinking reflection and real-life application.",
+        "experience": "Ask each learner to solve independently: A borrower takes ₦3,000 at 5% for one year. Calculate the extra amount paid. Remind learners that they are becoming careful financial decision-makers.",
+        "teacherPrompts": [
+          "Show your own working."
+        ],
+        "learnerActions": [
+          "Independently calculate the interest and explain the difference from the original amount."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Look for ₦150 with correct use of the rate."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "Check whether learners now separate the principal from interest and apply the rate correctly.",
+        "reflectionPrompt": "What did you misunderstand before the explanation, and what changed?",
+        "transferTask": "Invent two fictional loan offers and compare the interest amounts for one year. Explain which costs less."
+      }
+    ]
+  },
+  "legacy": {
+    "title": "Simple interest",
+    "lessonIntent": "Calculate interest on a loan and explain how the amount changes.",
+    "stages": [
+      {
+        "stageNumber": 1,
+        "stageKey": "awakening",
+        "title": "Awakening",
+        "purpose": "Create curiosity and meaning through a vivid scenario while the formal lesson topic remains hidden.",
+        "experience": "Consider this situation and say what you notice.",
+        "teacherPrompts": [
+          "What do you notice?"
+        ],
+        "learnerActions": [
+          "Explain your observation."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Each learner explains a choice."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 2,
+        "stageKey": "exploration",
+        "title": "Exploration",
+        "purpose": "Check learners' crude knowledge and critical thinking before any correction or teaching.",
+        "experience": "Consider this situation and say what you notice.",
+        "teacherPrompts": [
+          "What do you notice?"
+        ],
+        "learnerActions": [
+          "Explain your observation."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Each learner explains a choice."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 3,
+        "stageKey": "micro_illumination",
+        "title": "Micro-Illumination",
+        "purpose": "Give only the minimal clarity learners need to enter Trial — First Attempt.",
+        "experience": "Notice what changes when the borrowed amount changes.",
+        "teacherPrompts": [],
+        "learnerActions": [],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Each learner explains a choice."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 4,
+        "stageKey": "trial_first",
+        "title": "Trial — First Attempt",
+        "purpose": "Give learners their first real collaborative struggle before full teaching.",
+        "experience": "Work in pairs. Each partner explains a choice; both agree on one shared answer. A shopkeeper borrows ₦2,000 and pays ₦2,200 after a year. Decide what extra money was paid and explain why.",
+        "teacherPrompts": [
+          "What do you notice?"
+        ],
+        "learnerActions": [
+          "Each partner calculates the extra amount.",
+          "Agree on one shared explanation."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Each learner explains a choice."
+        ],
+        "productiveStruggle": "Learners may confuse the amount borrowed and the extra money repaid.",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 5,
+        "stageKey": "full_illumination",
+        "title": "Full Illumination",
+        "purpose": "Teach the concept fully in a clear, normal lesson style.",
+        "experience": "",
+        "teacherPrompts": [],
+        "learnerActions": [],
+        "guideGuardrails": [],
+        "evidenceToNotice": [],
+        "productiveStruggle": "",
+        "teachingContent": "Simple interest is the extra amount charged on a principal at a fixed rate for a specified time. Calculate I = P × R × T when the rate is expressed as a decimal and time is in years. At 10% for one year on ₦2,000, the interest is ₦200. At 5% for one year on ₦3,000, it is ₦150.",
+        "respondsToFirstAttempt": "",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 6,
+        "stageKey": "trial_second",
+        "title": "Trial — Second Attempt",
+        "purpose": "Make learning visible through a brief independent demonstration, changed-thinking reflection and real-life application.",
+        "experience": "Return to the original shared solution and improve it after feedback.",
+        "teacherPrompts": [
+          "Show your own working."
+        ],
+        "learnerActions": [
+          "Independently calculate the interest and explain the difference from the original amount."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Look for ₦150 with correct use of the rate."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "Check whether learners now separate the principal from interest and apply the rate correctly.",
+        "reflectionPrompt": "",
+        "transferTask": ""
+      },
+      {
+        "stageNumber": 7,
+        "stageKey": "integration",
+        "title": "Integration",
+        "purpose": "Make learning visible through a brief independent demonstration, changed-thinking reflection and real-life application.",
+        "experience": "Ask each learner to solve independently: A borrower takes ₦3,000 at 5% for one year. Calculate the extra amount paid. Remind learners that they are becoming careful financial decision-makers.",
+        "teacherPrompts": [
+          "Show your own working."
+        ],
+        "learnerActions": [
+          "Independently calculate the interest and explain the difference from the original amount."
+        ],
+        "guideGuardrails": [
+          "Do not give the answer."
+        ],
+        "evidenceToNotice": [
+          "Look for ₦150 with correct use of the rate."
+        ],
+        "productiveStruggle": "",
+        "teachingContent": "",
+        "respondsToFirstAttempt": "Check whether learners now separate the principal from interest and apply the rate correctly.",
+        "reflectionPrompt": "What did you misunderstand before the explanation, and what changed?",
+        "transferTask": "Invent two fictional loan offers and compare the interest amounts for one year. Explain which costs less."
+      }
+    ]
+  }
+}

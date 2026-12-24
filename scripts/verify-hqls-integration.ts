@@ -43,6 +43,11 @@ assert.equal(validation.passed,true,JSON.stringify(validation.violations));
 assert.equal(Object.keys(validation.stageValidation).length,6);
 assert(!("trial_second" in validation.stageValidation));
 assertCompleteHqlsStages(toLessonStageInputs(lesson,validation));
+// The school reader browser uses the content validated by the actual generator contract, not placeholder stages.
+const readerFixture=JSON.parse(readFileSync(new URL("./fixtures/hqls-reader-lessons.json",import.meta.url),"utf8"));
+assert.deepEqual(parseGeneratedHqlsLesson(readerFixture.current,6),lesson);
+assert.equal(validateHqlsLesson(parseGeneratedHqlsLesson(readerFixture.current,6),context.topic,true).passed,true);
+assertCompleteHqlsStages(toLessonStageInputs(parseGeneratedHqlsLesson(readerFixture.legacy,7),validateHqlsLesson(parseGeneratedHqlsLesson(readerFixture.legacy,7))));
 const invalid={...lesson,stages:lesson.stages.map(s=>s.stageKey==="integration"?{...s,respondsToFirstAttempt:"",reflectionPrompt:"",transferTask:""}:s)};
 const failures=validateHqlsLesson(invalid,context.topic).violations.map(v=>v.code);
 for(const code of ["integration_demonstration_missing","integration_reflection_missing","integration_transfer_missing"])assert(failures.includes(code),code);

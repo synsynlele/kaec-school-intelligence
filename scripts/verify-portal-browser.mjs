@@ -5,6 +5,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 
 const origin="http://127.0.0.1:3417";
+const hqlsReaderFixture=JSON.parse(await readFile(new URL("./fixtures/hqls-reader-lessons.json",import.meta.url),"utf8"));
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(fn,label,timeout=30000){
  const end=Date.now()+timeout;
@@ -59,7 +60,8 @@ try{
   if(location.origin!==${JSON.stringify(origin)})return;
   const mode=new URL(location.href).searchParams.get("fixture");
   const parent=location.pathname==="/parent";
-  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error";
+  const schoolFixture=mode?.startsWith("hqls-");
+  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error"||schoolFixture;
   localStorage.removeItem("sb-example-auth-token");
   const id="00000000-0000-4000-8000-000000000001";
   const name="Alex Example Learner With A Long Name";
@@ -89,10 +91,51 @@ try{
   const plan={learner_id:id,learner_name:name,priority:"Check your measurement",progress:"Measured the first version",action:"Test it twice"};
   const policy={id:"fixture-policy",school:schoolName,title:"Workshop safety",version:1,effectiveDate:null,purpose:"Protect learners",scope:"Workshop",principles:[],statements:[],rules:[],exceptions:[],acknowledgementRequired:false,acknowledgedAt:null};
 
+  const schoolId="00000000-0000-4000-8000-000000000090";
+  const lessonId="00000000-0000-4000-8000-000000000091";
+  const role=mode==="hqls-legacy"?"leader":"teacher";
+  const sample=${JSON.stringify(hqlsReaderFixture)};
+  const lessonFixture=mode==="hqls-legacy"?sample.legacy:sample.current;
+  const schoolLogo=mode==="hqls-untrusted-logo"?"https://example.invalid/untrusted-school-logo.png":mode==="hqls-legacy"?null:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII=";
+  const school={id:schoolId,name:schoolName,workspace_type:"school",access_status:"active",logo_url:schoolLogo};
+  const lesson={id:lessonId,workspace_id:schoolId,title:lessonFixture.title,topic:"Simple interest",objective:lessonFixture.lessonIntent,status:mode==="hqls-draft"?"draft":"validated",age_range:"12–13",duration_minutes:90,class_id:"00000000-0000-4000-8000-000000000092",subject_id:"00000000-0000-4000-8000-000000000093",source_context:[{kind:"hqls_pacing_notes",notes:["Check understanding before moving forward."]},{kind:"hqls_content_advice",reviewStatus:"available",attempts:1,teacherReview:mode==="hqls-draft"?null:{userId:id,reviewedAt:"2026-12-01T10:00:00Z"},suggestions:[{stageNumber:5,priority:"suggestion",correction:"Compare the teacher example with the learners’ first attempt."}],stale:false}],updated_at:"2026-12-01T10:00:00Z"};
+  window.__ksiReaderRequests=[];
+  window.__ksiPrintChecked=false;
+  window.__ksiPrintRestored=false;
+  if(schoolFixture){
+    window.confirm=()=>true;
+    window.print=()=>{
+      window.dispatchEvent(new Event("beforeprint"));
+      window.__ksiPrintChecked=Array.from(document.querySelectorAll(".ksi-hqls-result-document details")).every(d=>d.open);
+      window.dispatchEvent(new Event("afterprint"));
+      window.__ksiPrintRestored=!!document.querySelector(".ksi-hqls-result-document details:not([open])");
+    };
+  }
   window.fetch=async(input,init)=>{
    const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.href);
    if(url.hostname.endsWith(".supabase.co")){
     const rpc=url.pathname.split("/").pop();
+    if(schoolFixture){
+     const filter=url.searchParams;
+     const deny=mode==="hqls-foreign"||mode==="hqls-other-teacher";
+     if(rpc==="get_my_school_memberships")return json([{workspace_id:schoolId,workspace_name:schoolName,access_status:"active",member_role:role,member_status:"active"}]);
+     if(rpc==="profiles")return json({id,display_name:"Example School Teacher",email:user.email,default_workspace_id:schoolId});
+     if(rpc==="workspace_members")return json({role,status:"active"});
+     if(rpc==="platform_access_admins")return json(null);
+     if(rpc==="workspaces"){
+       if(filter.get("select")?.includes("logo_url"))window.__ksiReaderRequests.push(["logo",filter.get("id"),filter.get("workspace_type"),filter.get("access_status")]);
+       return json(filter.get("id")==="eq."+schoolId?school:null);
+     }
+     if(rpc==="lessons"){
+       window.__ksiReaderRequests.push(["lesson",filter.get("workspace_id"),filter.get("id")]);
+       if(deny||filter.get("id")!=="eq."+lessonId)return json(null);
+       return json(filter.get("select")==="status"?{status:lesson.status}:lesson);
+     }
+     if(rpc==="lesson_stages")return json(deny?[]:lessonFixture.stages.map(stage=>({stage_number:stage.stageNumber,content:stage})));
+     if(rpc==="hqls_fidelity_checks")return json({passed:true,score:100});
+     if(rpc==="subjects")return json({name:"Mathematics"});
+     if(rpc==="classes")return json({name:"JSS 2"});
+    }
     if(rpc==="get_my_learning_parent_status"){await new Promise(r=>setTimeout(r,750));return json(active?"active":null);}
     if(rpc==="get_my_learning_portal_identity"){
      if(window.__ksiIdentityUnavailable)return json({message:"Identity temporarily unavailable"},503);
@@ -119,6 +162,17 @@ try{
     if(rpc==="get_my_published_learning_results"){window.__ksiPanelCalls.push(rpc);return json([]);}
     if(rpc==="user")return json(user);
     return json([]);
+   }
+   if(schoolFixture&&url.pathname==="/api/hqls"){
+    const body=JSON.parse(init?.body??"{}");
+    window.__ksiReaderRequests.push(["validate",body.lessonId,body.markReviewed,body.stages.length]);
+    lesson.status="validated";
+    return json({lesson});
+   }
+   if(schoolFixture&&url.pathname==="/api/hqls/pdf"){
+    const body=JSON.parse(init?.body??"{}");
+    window.__ksiReaderRequests.push(["pdf",body.lessonId]);
+    return new Response("%PDF-1.4 fixture %%EOF",{status:200,headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=fixture-lesson.pdf"}});
    }
    if(url.pathname==="/api/learning/parent-fees")return json({fees:[{id,name,total:8000000,paid:5000000,outstanding:3000000}]});
    if(url.pathname==="/api/learning/parent-messages")return json({messages:[]});
@@ -278,7 +332,56 @@ try{
  await until(()=>evaluate("!!document.querySelector('.ksi-auth-content')"),"Learner sign-in");
  await layout(1440,"Learner sign-in",false);
  await layout(320,"Learner sign-in",false);
- console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry.");
+ // Real school lesson result route, synthetic tenant/roles and canonical current/legacy lesson data.
+ const readerPath="/hqls/result?lesson=00000000-0000-4000-8000-000000000091&fixture=";
+ await size(1440);await navigate(readerPath+"hqls-current");
+ await until(()=>evaluate("document.querySelectorAll('.ksi-hqls-reader-stages article').length===6"),"Current HQLS reader");
+ assert(await evaluate("document.querySelector('.ksi-hqls-reader-brand h1').textContent.includes('Simple interest')&&document.querySelector('.ksi-hqls-reader-brand').textContent.includes('Example International Learning Academy')"));
+ await until(()=>evaluate("(()=>{const i=document.querySelector('.ksi-hqls-reader-brand img[alt*=logo]');return i?.complete&&i.naturalWidth>0})()"),"Assigned school logo");
+ assert(await evaluate("window.__ksiReaderRequests.some(x=>x[0]==='logo'&&x[1]==='eq.00000000-0000-4000-8000-000000000090'&&x[2]==='eq.school'&&x[3]==='eq.active')"),"Only active assigned school logo requested");
+ assert(await evaluate("window.__ksiReaderRequests.some(x=>x[0]==='lesson'&&x[1]==='eq.00000000-0000-4000-8000-000000000090')"),"Reader must scope lesson by workspace");
+ assert(await evaluate("document.querySelectorAll('[aria-label=\"Jump to lesson stage\"] a').length===6"));
+ assert(await evaluate("document.querySelectorAll('.ksi-hqls-reader-stages article h2')[5].textContent.includes('Integration')"));
+ assert(await evaluate("document.querySelector('[data-stage-number=\"5\"]').textContent.includes('I = P × R × T')&&document.querySelector('[data-stage-number=\"6\"]').textContent.includes('Invent two fictional loan offers')"));
+ assert(await evaluate("document.querySelector('[data-stage-number=\"5\"]').textContent.includes('Compare the teacher example')"));
+ for(const width of [320,390,768,1440]){
+   await size(width);await delay(100);
+   assert(await evaluate("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1"),"No HQLS reader horizontal overflow at "+width);
+   assert(await evaluate("Array.from(document.querySelectorAll('[aria-label=\"Jump to lesson stage\"] a')).every(a=>a.getBoundingClientRect().height>=43)"),"Accessible stage-link touch targets");
+ }
+ assert(await evaluate("document.querySelector('[data-stage-number=\"5\"]').getBoundingClientRect().width>document.querySelector('[data-stage-number=\"1\"]').getBoundingClientRect().width*1.5"),"Full Illumination keeps full-width desktop treatment");
+ await size(390,667);
+ const stageLink=await evaluate("Array.from(document.querySelectorAll('[aria-label=\"Jump to lesson stage\"] a'))[5].getAttribute('href')");
+ await evaluate("Array.from(document.querySelectorAll('[aria-label=\"Jump to lesson stage\"] a'))[5].click()");
+ await until(()=>evaluate("location.hash==="+JSON.stringify(stageLink)),"Integration jump");
+ assert(await evaluate("!!document.querySelector(location.hash+'[tabindex=\"-1\"]')"),"Stage target is keyboard-focusable");
+ await until(()=>evaluate("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Download Lesson PDF'&&!b.disabled)"),"Validated PDF action enabled");
+ await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Print or save as PDF').click()");
+ assert(await evaluate("window.__ksiPrintChecked&&window.__ksiPrintRestored"),"Print expands complete guidance and restores prior state");
+ await call("Emulation.setEmulatedMedia",{media:"print"});
+ assert(await evaluate("getComputedStyle(document.querySelector('[aria-label=\"Jump to lesson stage\"]')).display==='none'&&getComputedStyle(document.querySelector('.ksi-hqls-reader-stages')).display==='block'"),"Print hides navigation but keeps the reader");
+ await call("Emulation.setEmulatedMedia",{media:"screen"});
+ await size(390);await navigate(readerPath+"hqls-legacy");
+ await until(()=>evaluate("document.querySelectorAll('.ksi-hqls-reader-stages article').length===7"),"Historical HQLS reader");
+ assert(await evaluate("document.querySelector('[data-stage-number=\"6\"]').textContent.includes('Second attempt - improve the first work')&&document.querySelector('[data-stage-number=\"7\"]').textContent.includes('Reflection questions')"));
+ assert(await evaluate("document.querySelector('.ksi-hqls-reader-brand img').alt==='KSI fallback mark'"),"Missing school logo uses bundled fallback");
+ await navigate(readerPath+"hqls-untrusted-logo");
+ await until(()=>evaluate("document.querySelectorAll('.ksi-hqls-reader-stages article').length===6"),"Untrusted logo fixture");
+ assert(await evaluate("document.querySelector('.ksi-hqls-reader-brand img').alt==='KSI fallback mark'&&!document.querySelector('.ksi-hqls-reader-brand img').src.includes('example.invalid')"),"External school logo must not load");
+ await navigate(readerPath+"hqls-draft");
+ await until(()=>evaluate("document.querySelectorAll('.ksi-hqls-reader-stages article').length===6"),"Unvalidated HQLS draft reader");
+ assert(await evaluate("!Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Print or save as PDF')&&Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Download Lesson PDF').disabled"),"Draft remains ineligible for official export or print action");
+ await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Validate Lesson').click()");
+ await until(()=>evaluate("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Download Lesson PDF'&&!b.disabled)&&Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Print or save as PDF')"),"Manual teacher approval activates exports");
+ assert(await evaluate("window.__ksiReaderRequests.some(x=>x[0]==='validate'&&x[2]===true&&x[3]===6)"),"Existing authenticated manual validation called with complete sequence");
+ await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Download Lesson PDF').click()");
+ await until(()=>evaluate("window.__ksiReaderRequests.some(x=>x[0]==='pdf'&&x[1]==='00000000-0000-4000-8000-000000000091')"),"Existing PDF download called");
+ for(const mode of ["hqls-foreign","hqls-other-teacher"]){
+   await navigate(readerPath+mode);
+   await until(()=>evaluate("document.body.textContent.includes('This HQLS lesson is unavailable')"),"Denied lesson "+mode);
+   assert(await evaluate("!document.querySelector('.ksi-hqls-reader-brand')&&!document.querySelector('.ksi-hqls-reader-stages')&&!document.body.textContent.includes('I = P × R × T')"),"Unauthorised lesson cannot render reader or school logo");
+ }
+ console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, and denied access.");
 }finally{
  ws?.close();chrome?.kill("SIGTERM");
  try{process.kill(-server.pid,"SIGTERM");}catch{}
