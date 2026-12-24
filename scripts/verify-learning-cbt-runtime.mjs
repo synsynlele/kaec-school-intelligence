@@ -548,6 +548,76 @@ assert.deepEqual(await parentTermReports(foreign.id),[]);assert.equal((await par
 await db.exec(`reset role; update private.learning_parent_accounts set revoked_at=now() where id='${id(31)}';set role authenticated;`);
 assert.deepEqual(await parentTermReports(orig.id),[]);
 console.log('JAN11 TERM REHEARSAL PASS: session roster/subject enrolment unchanged, second term blank, drafted marks private, two campus gradebooks and approved reports separate, first terminal snapshot preserved, parent and learner isolation, wrong session rejected, resumption+admission included, revocation hides old report.');
+
+// Same fixture continues with additive policy migration, preserving all prior snapshots.
+await db.exec('reset role');
+await db.exec(readFileSync(new URL('../supabase/migrations/20261224120910_learning_school_mastery_policy.sql', import.meta.url), 'utf8'));
+await db.exec(`insert into workspace_members(user_id,workspace_id,role,status) values ('${id(1)}','${id(4)}','teacher','active');set role authenticated;set app.uid='${id(33)}';`);
+const policyFor=school=>scalar('select get_learning_school_mastery_policy($1) as value',[school]);
+const setPolicy=(school,cutoff,preset,revision)=>scalar('select set_learning_school_mastery_policy($1,$2,$3,$4) as value',[school,cutoff,preset,revision]);
+const policyRelease=async(scope,revision,cutoff)=>scalar('select approve_learning_subject_gradebook_with_policy($1,$2,$3,$4,$5,$6,$7,$8,$9) as value',[...scope,JSON.stringify(await grade(scope)),null,revision,cutoff]);
+const legacyA = await policyFor(id(4));
+assert.equal(legacyA.progressing_at,60);assert.equal(legacyA.revision,0);assert.equal(legacyA.configured,false);
+await rejectWithin(()=>setPolicy(id(4),60,'kns',0),/valid school mastery policy/);
+await rejectWithin(()=>setPolicy(id(4),100,'custom',0),/valid school mastery policy/);
+await rejectWithin(()=>policyFor(id(11)),/school staff access/);
+const a1=await setPolicy(id(4),50,'kns',0);
+assert.equal(a1.progressing_at,50);assert.equal(a1.revision,1);
+await rejectWithin(()=>setPolicy(id(4),55,'custom',0),/policy changed/i);
+await db.exec(`set app.uid='${id(1)}'`);
+assert.equal((await policyFor(id(4))).can_configure,false);
+await rejectWithin(()=>setPolicy(id(4),75,'custom',1),/administrator access/);
+await rejectWithin(()=>policyFor(id(11)),/school staff access/);
+await rejectWithin(()=>policyRelease(second,1,50),/School leadership access/);
+await rejectWithin(()=>db.query('select * from private.learning_school_mastery_policy'),/permission denied/);
+await rejectWithin(()=>db.query('select private.approve_learning_subject_gradebook_at_cutoff($1,$2,$3,$4,$5,$6,$7,$8)',[...second,'{}',50,1]),/permission denied/);
+await db.exec(`set app.uid='${id(17)}'`);
+assert.equal((await policyFor(id(4))).can_configure,false);
+await rejectWithin(()=>setPolicy(id(4),55,'custom',1),/administrator access/);
+await rejectWithin(()=>db.query('select approve_learning_subject_gradebook($1,$2,$3,$4,$5,$6)',[...second,'{}']),/configured grading policy/);
+await rejectWithin(()=>db.query('select approve_learning_subject_gradebook_with_resumption($1,$2,$3,$4,$5,$6,$7)',[...second,'{}',null]),/configured grading policy/);
+await rejectWithin(()=>db.query('select publish_learning_term_report($1,$2,$3,$4,$5,$6)',[id(4),id(6),'2026/2027','Second Term','term',[]]),/configured grading policy/);
+await rejectWithin(()=>db.query('select publish_learning_class_reports($1,$2,$3,$4,$5,$6,$7)',[...second,'{}',50]),/configured grading policy/);
+await db.exec(`set app.uid='${id(32)}'`);
+const legacyB=await policyFor(id(11));assert.equal(legacyB.configured,false);assert.equal(legacyB.progressing_at,60);
+const bMid=[...campusB.slice(0,4),'midterm'];
+await writeMarks(bMid,id(92),id(10),15,null);assert.equal(await policyRelease(bMid,0,60),1);
+const bOld=(await published(bMid))[0];assert.equal(bOld.mastery_progressing_at,60);
+const b1=await setPolicy(id(11),70,'custom',0);assert.equal(b1.progressing_at,70);assert.equal(b1.revision,1);
+await rejectWithin(()=>policyRelease(bMid,0,60),/policy changed/i);
+assert.equal(await policyRelease(bMid,1,70),1);
+const bNew=(await published(bMid))[0];assert.equal(bNew.mastery_progressing_at,70);
+await db.exec(`reset role; set role authenticated; set app.uid='${id(33)}'`);
+const a2=await setPolicy(id(4),55,'custom',1);assert.equal(a2.revision,2);
+await db.exec(`set app.uid='${id(17)}'`);
+await rejectWithin(()=>policyRelease(second,1,50),/policy changed/i);
+assert.equal((await published(second))[0].id,secondSaved.id);
+await db.exec(`set app.uid='${id(33)}'`);
+const a3=await setPolicy(id(4),50,'kns',2);assert.equal(a3.revision,3);
+await db.exec(`reset role; insert into subjects values ('${id(94)}','${id(4)}','Synthetic mastery 99'),('${id(95)}','${id(4)}','Synthetic mastery 100');
+ insert into teaching_assignments values ('${id(4)}','${id(5)}','${id(94)}',true,null), ('${id(4)}','${id(5)}','${id(95)}',true,null);
+ set role authenticated;set app.uid='${id(17)}'`);
+await saveEnrolment([id(6)], [id(80),id(81),id(94),id(95)]);
+const aMid=[...second.slice(0,4),'midterm'];
+for(const [subject,score] of [[id(80),49],[id(81),50],[id(94),99],[id(95),100]]){
+  await db.query('select save_learning_subject_gradebook($1,$2,$3,$4,$5,$6,$7,$8)',[...aMid,subject,JSON.stringify({maxima:{objective:100,subjective:0,critical_thinking:0,project:0},marks:{[id(6)]:{objective:score}}}),'null']);
+}
+await rejectWithin(()=>policyRelease(aMid,3,60),/policy changed/i);
+assert.equal(await policyRelease(aMid,3,50),1);
+const aNew=(await published(aMid))[0];
+assert.equal(aNew.mastery_progressing_at,50);assert.equal(aNew.mastery_policy_revision,3);
+assert.deepEqual(aNew.assessments.map(a=>a.scores.objective).sort((a,b)=>a-b),[49,50,99,100]);
+assert.deepEqual((await published(first)).find(r=>r.learner_id===id(6)),orig);
+assert.deepEqual((await published(second))[0],secondSaved);
+await db.exec(`set app.uid='${id(32)}'`);
+assert.equal((await policyFor(id(11))).progressing_at,70);
+await rejectWithin(()=>policyFor(id(4)),/school staff access/);
+await db.exec('reset role');
+const bArchived=(await db.query('select snapshot,withdrawn_at from private.learning_term_reports where id=$1',[bOld.id])).rows[0];
+assert.equal(bArchived.snapshot.mastery_progressing_at,60);assert.ok(bArchived.withdrawn_at);
+await db.exec('set role anon');
+await rejectWithin(()=>policyFor(id(4)),/permission denied/);
+console.log('School mastery policy PASS: KNS 50 and custom campus 70; 49/50/99/100 preserved, legacy 60, teacher/foreign/private denial, stale policy revision/cutoff rejected and all existing snapshots retained.');
 await db.exec(`rollback; set role authenticated; set app.uid = '${id(2)}'`);
 }
 

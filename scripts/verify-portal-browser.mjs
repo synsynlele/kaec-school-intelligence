@@ -93,7 +93,7 @@ try{
 
   const schoolId=mode==="term-campus-b"?"00000000-0000-4000-8000-000000000190":"00000000-0000-4000-8000-000000000090";
   const lessonId="00000000-0000-4000-8000-000000000091";
-  const role=mode==="manual-sync"||mode?.startsWith("term-")?"owner":mode==="hqls-legacy"?"leader":"teacher";
+  const role=mode==="term-teacher"?"teacher":mode==="manual-sync"||mode?.startsWith("term-")?"owner":mode==="hqls-legacy"?"leader":"teacher";
   const sample=${JSON.stringify(hqlsReaderFixture)};
   const lessonFixture=mode==="hqls-legacy"?sample.legacy:sample.current;
   const schoolLogo=mode==="hqls-untrusted-logo"?"https://example.invalid/untrusted-school-logo.png":mode==="hqls-legacy"?null:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII=";
@@ -101,6 +101,7 @@ try{
   const lesson={id:lessonId,workspace_id:schoolId,title:lessonFixture.title,topic:"Simple interest",objective:lessonFixture.lessonIntent,status:mode==="hqls-draft"?"draft":"validated",age_range:"12–13",duration_minutes:90,class_id:"00000000-0000-4000-8000-000000000092",subject_id:"00000000-0000-4000-8000-000000000093",source_context:[{kind:"hqls_pacing_notes",notes:["Check understanding before moving forward."]},{kind:"hqls_content_advice",reviewStatus:"available",attempts:1,teacherReview:mode==="hqls-draft"?null:{userId:id,reviewedAt:"2026-12-01T10:00:00Z"},suggestions:[{stageNumber:5,priority:"suggestion",correction:"Compare the teacher example with the learners’ first attempt."}],stale:false}],updated_at:"2026-12-01T10:00:00Z"};
   window.__ksiReaderRequests=[];
   window.__ksiTermRequests=[];window.__ksiConfirmations=[];
+  window.__ksiPolicy=mode==="term-campus-b"?{school_id:schoolId,school_name:"Other synthetic campus",configured:true,progressing_at:70,revision:5,preset:"custom",can_configure:true}:{school_id:schoolId,school_name:schoolName,configured:false,progressing_at:60,revision:0,preset:"legacy",can_configure:mode!=="term-teacher"};
   window.__ksiPrintChecked=false;
   window.__ksiPrintRestored=false;
   if(schoolFixture){
@@ -137,15 +138,27 @@ try{
      if(rpc==="subjects")return json(mode==="manual-sync"?[]:mode?.startsWith("term-")?[{id:"00000000-0000-4000-8000-000000000093",name:"Mathematics"}]:{name:"Mathematics"});
      if(rpc==="classes")return json(mode==="manual-sync"||mode?.startsWith("term-")?[{id:"00000000-0000-4000-8000-000000000092",workspace_id:schoolId,name:"JSS 2",academic_session:"2026/2027",active:true}]:{name:"JSS 2"});
      if(rpc==="students"&&mode==="manual-sync")return json([]);
+     if(mode?.startsWith("term-")&&rpc==="get_learning_school_mastery_policy"){
+      const body=JSON.parse(init?.body??"{}");window.__ksiTermRequests.push([rpc,body]);return json(window.__ksiPolicy);
+     }
+     if(mode?.startsWith("term-")&&rpc==="set_learning_school_mastery_policy"){
+       const body=JSON.parse(init?.body??"{}");window.__ksiTermRequests.push([rpc,body]);
+       if(body.school_id!==schoolId||body.expected_revision!==window.__ksiPolicy.revision||!window.__ksiPolicy.can_configure)return json({code:"40001",message:"Grading policy changed."},409);
+       window.__ksiPolicy={...window.__ksiPolicy,configured:true,preset:body.desired_preset,progressing_at:body.desired_cutoff,revision:window.__ksiPolicy.revision+1};
+       return json(window.__ksiPolicy);
+     }
      if(mode?.startsWith("term-")&&rpc==="get_learning_subject_gradebook"){
       const body=JSON.parse(init?.body??"{}");
       window.__ksiTermRequests.push([rpc,body]);
       if(body.school_id!==schoolId)return json({message:"Denied school scope"},403);
       const subject="00000000-0000-4000-8000-000000000093",learner="00000000-0000-4000-8000-000000000117";
-      return json({can_publish:true,subjects:[{id:subject,name:"Mathematics",sheet:{maxima:{objective:25,subjective:25,critical_thinking:25,project:25},marks:{[learner]:{objective:15,subjective:15,critical_thinking:15,project:15}}}}],learners:[{id:learner,name:"Synthetic learner",subjects:[subject]}]});
+      return json({can_publish:mode!=="term-teacher",subjects:[{id:subject,name:"Mathematics",sheet:{maxima:{objective:25,subjective:25,critical_thinking:25,project:25},marks:{[learner]:{objective:15,subjective:15,critical_thinking:15,project:15}}}}],learners:[{id:learner,name:"Synthetic learner",subjects:[subject]}]});
      }
-     if(mode?.startsWith("term-")&&rpc==="approve_learning_subject_gradebook_with_resumption"){
-       const body=JSON.parse(init?.body??"{}");window.__ksiTermRequests.push([rpc,body]);return json(1);
+     if(mode?.startsWith("term-")&&rpc==="approve_learning_subject_gradebook_with_policy"){
+       const body=JSON.parse(init?.body??"{}");window.__ksiTermRequests.push([rpc,body]);
+       if(mode==="term-campus-a"&&!window.__ksiPolicyConflict){window.__ksiPolicyConflict=true;window.__ksiPolicy={...window.__ksiPolicy,preset:"custom",progressing_at:55,revision:window.__ksiPolicy.revision+1};return json({code:"40001",message:"Grading policy changed. Reload and review the school policy before publishing."},409);}
+       if(body.expected_revision!==window.__ksiPolicy.revision||body.expected_cutoff!==window.__ksiPolicy.progressing_at||body.school_id!==schoolId)return json({code:"40001",message:"Grading policy changed."},409);
+       return json(1);
      }
      if(mode==="term-resource"&&rpc==="get_academic_resource_catalog"){
       const body=JSON.parse(init?.body??"{}");
@@ -482,12 +495,38 @@ try{
    await until(()=>evaluate("document.body.textContent.includes('Review and publish class results')"),"Explicit second term gradebook");
    const expectedSchool=mode==="term-campus-b"?"00000000-0000-4000-8000-000000000190":"00000000-0000-4000-8000-000000000090";
    assert(await evaluate(`window.__ksiTermRequests.some(c=>c[0]==='get_learning_subject_gradebook'&&c[1].school_term==='Second Term'&&c[1].school_id==='${expectedSchool}')`),"Exact school/term scope");
+   await until(()=>evaluate("document.body.textContent.includes('Current: Incomplete below')"),"School policy loaded");
+   if(mode==="term-campus-a"){
+     assert(await evaluate("document.body.textContent.includes('Legacy 60%')"),"Legacy 60 applies until explicit configuration");
+     await evaluate("Array.from(document.querySelectorAll('details')).find(d=>d.querySelector('summary')?.textContent==='Change policy for this school').open=true;Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Use KNS preset (50%)').click()");
+     await until(()=>evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Approve and publish whole class').disabled"),"Unsaved setting cannot publish");
+     await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Save school grading policy').click()");
+     await until(()=>evaluate("document.body.textContent.includes('Current: Incomplete below 50%')"),"Explicit KNS setting saved");
+     assert(await evaluate("window.__ksiTermRequests.some(c=>c[0]==='set_learning_school_mastery_policy'&&c[1].desired_cutoff===50&&c[1].desired_preset==='kns'&&c[1].expected_revision===0)"),"Explicit preset has expected revision");
+   }else{
+     assert(await evaluate("document.body.textContent.includes('Current: Incomplete below 70%')"),"Other campus retains its custom threshold");
+   }
    await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Approve and publish whole class').click()");
-   await until(()=>evaluate("window.__ksiConfirmations.some(c=>c.includes('JSS 2')&&c.includes('2026/2027')&&c.includes('Second Term')&&c.includes('Mid-Term'))"),"Official publish confirmation exact scope");
+   await until(()=>evaluate("window.__ksiConfirmations.some(c=>c.includes('JSS 2')&&c.includes('2026/2027')&&c.includes('Second Term')&&c.includes('Mid-Term')&&c.includes('Grading:'))"),"Official publish confirmation exact scope and policy");
+   if(mode==="term-campus-a"){
+     await until(()=>evaluate("document.body.textContent.includes('Nothing was published.')"),"Changed revision fails closed");
+     assert(await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Approve and publish whole class').disabled"),"Conflict prevents stale retries");
+     await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Reload school policy').click()");
+     await until(()=>evaluate("document.body.textContent.includes('Current: Incomplete below 55%')"),"Reload authoritative changed policy");
+     await evaluate("Array.from(document.querySelectorAll('details')).find(d=>d.querySelector('summary')?.textContent==='Change policy for this school').open=true;Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Use KNS preset (50%)').click()");
+     await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Save school grading policy').click()");
+     await until(()=>evaluate("document.body.textContent.includes('Current: Incomplete below 50%')"),"Review and restore authorized KNS preset");
+     await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Approve and publish whole class').click()");
+   }
    await until(()=>evaluate("document.body.textContent.includes('1 class reports published')"),"Second term release approved");
+   const expectedRevision=mode==="term-campus-a"?3:5, expectedCutoff=mode==="term-campus-a"?50:70;
+   assert(await evaluate("window.__ksiTermRequests.some(c=>c[0]==='approve_learning_subject_gradebook_with_policy'&&c[1].school_id==="+JSON.stringify(expectedSchool)+"&&c[1].expected_cutoff==="+expectedCutoff+"&&c[1].expected_revision==="+expectedRevision+")"),"Release binds exact school, cutoff and revision");
    await evaluate(`(()=>{const sel=(${form}).querySelector('select[name=term]');sel.value='First Term';sel.dispatchEvent(new Event('change',{bubbles:true}));})()`);
    assert(await evaluate("!document.body.textContent.includes('Approve and publish whole class')"),"Changing selector hides stale release controls");
  }
+ await size(390,667);await navigate("/assessment/class-results?fixture=term-teacher");
+ await until(()=>evaluate("document.body.textContent.includes('Current: Incomplete below 60%')"),"Authorized teacher can read mastery guide");
+ assert(await evaluate("!Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Save school grading policy')"),"Teacher cannot configure policy");
  await size(390,667);await navigate("/teacher/resources?fixture=term-resource");
  await until(()=>evaluate("document.body.textContent.includes('Choose the term to see its weekly scheme')"),"Resource term starts unselected");
  assert(await evaluate("window.__ksiTermRequests.every(c=>c[1].target_subject==='__catalog_only__'&&c[1].target_term===null)"),"No automatic first-term resource data");
@@ -523,7 +562,7 @@ try{
  await evaluate(`Array.from((${rosterSection}).querySelectorAll('button')).find(b=>b.textContent==='Resume import').click()`);
  await until(()=>evaluate(`(${rosterSection}).textContent.includes('51 records checked across 2 saved batches')&&(${rosterSection}).textContent.includes('Completed')`),"Resume remaining record using durable cursor");
  assert(await evaluate("JSON.parse(sessionStorage.getItem('ksi-fixture-manual-calls')).filter(c=>c.batch===0).length===1"),"Do not rerun committed first page");
- console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening; paired parent feedback, fail-closed intake, receipt retry and explicit reply refresh; explicit academic term, per-campus gradebook scope, stale selection protection and resource request ordering.");
+ console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening; paired parent feedback, fail-closed intake, receipt retry and explicit reply refresh; explicit academic term, per-campus gradebook scope, stale selection protection and resource request ordering; authorized KNS preset, campus-specific cutoff, revision conflict and teacher configuration denial.");
 }finally{
  ws?.close();chrome?.kill("SIGTERM");
  try{process.kill(-server.pid,"SIGTERM");}catch{}
