@@ -6,7 +6,7 @@ export async function GET(request:Request){
  const {url,publishableKey}=getSupabasePublicEnv(),db=createClient(url,publishableKey,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:authorization}}});
  const {data,error}=await db.rpc("get_my_parent_registry_context");
  if(error)return Response.json(null,{status:503,headers});
- if(!data)return Response.json({messages:[]},{headers});
+ if(!data)return Response.json(null,{status:403,headers});
  try{
  const endpoint=new URL("/api/khpos/ops/parent-messages",process.env.KHPOS_ROSTER_ORIGIN||"https://www.kshc.name.ng"),key=process.env.KSI_ROSTER_BRIDGE_KEY?.trim();
  if(!key||key.length<32||endpoint.protocol!=="https:")throw new Error();

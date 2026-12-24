@@ -15,9 +15,12 @@ try {
     grant usage on schema private to authenticated;
     create function auth.uid() returns uuid language sql stable as
       'select nullif(current_setting(''test.actor'',true),'''')::uuid';
+    create function auth.jwt() returns jsonb language sql stable as
+      'select jsonb_build_object(''session_id'',nullif(current_setting(''test.session'',true),''''))';
+    create table auth.sessions(id uuid primary key,user_id uuid,created_at timestamptz);
     create table public.workspaces(id uuid primary key, workspace_type text, access_status text);
-    create table public.students(id uuid, workspace_id uuid, active boolean);
-    create table private.learning_parent_accounts(id uuid primary key, workspace_id uuid, activated_at timestamptz, revoked_at timestamptz);
+    create table public.students(id uuid, workspace_id uuid, active boolean, display_name text);
+    create table private.learning_parent_accounts(id uuid primary key, workspace_id uuid, activated_at timestamptz, revoked_at timestamptz, expires_at timestamptz);
     create table private.family_directory(id uuid, workspace_id uuid, account_id uuid, active boolean);
     create table private.family_khpos_links(workspace_id uuid, school_id uuid, parent_id uuid, khpos_parent_id uuid);
     create table private.learning_parent_links(parent_id uuid, learner_id uuid);
@@ -25,13 +28,14 @@ try {
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/20261129190200_parent_registry_context.sql',import.meta.url),'utf8'));
   await db.query("insert into public.workspaces values ($1,'school','active'),($2,'school','active')",[one,two]);
-  await db.query("insert into private.learning_parent_accounts values ($1,$1,now(),null),($3,$1,now(),null),($2,$2,now(),null)",[one,two,three]);
-  await db.exec('insert into private.family_directory select id,workspace_id,id,true from private.learning_parent_accounts');
+  await db.query("insert into private.learning_parent_accounts values ($1,$1,now()-interval '1 minute',null,null),($3,$1,now()-interval '1 minute',null,null),($2,$2,now()-interval '1 minute',null,null)",[one,two,three]);
+  await db.exec('insert into private.family_directory select id,workspace_id,id,true from private.learning_parent_accounts; insert into auth.sessions select id,id,now() from private.learning_parent_accounts');
   await db.exec(await readFile(new URL('../supabase/migrations/20261220130000_parent_feedback_intake.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261220130100_parent_feedback_bridge_source.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261220130400_parent_feedback_replies.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261224122612_verified_parent_portal_sessions.sql',import.meta.url),'utf8'));
   async function actor(id) {
-    await db.query("select set_config('test.actor',$1,false)",[id]);
+    await db.query("select set_config('test.actor',$1,false),set_config('test.session',$1,false)",[id]);
   }
   async function submit(category = 'suggestion', body = 'A synthetic school suggestion.') {
     return (await db.query('select public.submit_my_parent_feedback($1,$2,$3) as result',[request,category,body])).rows[0].result;

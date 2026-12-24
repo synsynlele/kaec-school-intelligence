@@ -61,7 +61,7 @@ try{
   const mode=new URL(location.href).searchParams.get("fixture");
   const parent=location.pathname==="/parent";
   const schoolFixture=mode?.startsWith("hqls-")||mode==="manual-sync"||mode?.startsWith("term-");
-  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error"||mode==="feedback-pilot"||mode==="feedback-disabled"||schoolFixture;
+  const active=mode==="active"||mode==="cbt-deadline"||mode==="no-logo"||mode==="invalid-logo"||mode==="broken-logo"||mode==="cbt-error"||mode==="revoked-learner"||mode==="identity-error"||mode==="feedback-pilot"||mode==="feedback-disabled"||mode==="fee-unlinked"||mode==="fee-partial"||schoolFixture;
   localStorage.removeItem("sb-example-auth-token");
   const id="00000000-0000-4000-8000-000000000001";
   const name="Alex Example Learner With A Long Name";
@@ -248,7 +248,11 @@ try{
     window.__ksiReaderRequests.push(["pdf",body.lessonId]);
     return new Response("%PDF-1.4 fixture %%EOF",{status:200,headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=fixture-lesson.pdf"}});
    }
-   if(url.pathname==="/api/learning/parent-fees")return json({fees:[{id,name,total:8000000,paid:5000000,outstanding:3000000}]});
+   if(url.pathname==="/api/learning/parent-fees"){
+     if(mode==="fee-unlinked")return json(null,404);
+     if(mode==="fee-partial")return json(null,503);
+     return json({fees:[{id,name,total:8000000,paid:5000000,outstanding:3000000}]});
+   }
    if(url.pathname==="/api/learning/parent-messages")return json({messages:[]});
    if(url.pathname==="/api/learning/parent-attendance-history")return json({today:"2026-11-27",anchor:"2026-11-27",learners:[{id,name,history:{from:"2026-11-23",to:"2026-11-27",term:{name:"First Term",session:"2026/2027"},fallback:false,days:[{day:"2026-11-27",status:"present"},{day:"2026-11-26",status:"excused"}]}}]});
    if(url.pathname==="/api/learning/timetable"){window.__ksiPanelCalls.push("timetable");return json({entries:[{id,kind:"lesson",subject:"Mathematics",weekday:1,start:"08:00",end:"09:30",status:"Published"}]});}
@@ -455,6 +459,12 @@ try{
    await until(()=>evaluate("document.body.textContent.includes('This HQLS lesson is unavailable')"),"Denied lesson "+mode);
    assert(await evaluate("!document.querySelector('.ksi-hqls-reader-brand')&&!document.querySelector('.ksi-hqls-reader-stages')&&!document.body.textContent.includes('I = P × R × T')"),"Unauthorised lesson cannot render reader or school logo");
  }
+ // Missing parent proof/partial historic fee context must never display a zero balance.
+ for(const [mode,expected] of [["fee-unlinked","School fee records are not currently linked or available"],["fee-partial","Fees are temporarily unavailable. No balance can be confirmed"]]){
+   await size(390,667);await navigate("/parent?fixture="+mode);
+   await until(()=>evaluate("document.querySelector('#school-fees')?.textContent.includes("+JSON.stringify(expected)+")"),"Explicit fee unavailability "+mode);
+   assert(await evaluate("!document.querySelector('#school-fees').textContent.includes('outstanding')&&!Array.from(document.querySelector('#school-fees').querySelectorAll('button')).some(b=>b.textContent.includes('Download fee summary receipt'))"),"No misleading amount or receipt while unverified");
+ }
  // Parent feedback is separate from school messages, and default-off until paired.
  await size(320,667);await navigate("/parent?fixture=feedback-disabled");
  await until(()=>evaluate("document.body.textContent.includes('Example International Learning Academy')"),"Active parent without enabled pilot");
@@ -562,7 +572,7 @@ try{
  await evaluate(`Array.from((${rosterSection}).querySelectorAll('button')).find(b=>b.textContent==='Resume import').click()`);
  await until(()=>evaluate(`(${rosterSection}).textContent.includes('51 records checked across 2 saved batches')&&(${rosterSection}).textContent.includes('Completed')`),"Resume remaining record using durable cursor");
  assert(await evaluate("JSON.parse(sessionStorage.getItem('ksi-fixture-manual-calls')).filter(c=>c.batch===0).length===1"),"Do not rerun committed first page");
- console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening; paired parent feedback, fail-closed intake, receipt retry and explicit reply refresh; explicit academic term, per-campus gradebook scope, stale selection protection and resource request ordering; authorized KNS preset, campus-specific cutoff, revision conflict and teacher configuration denial.");
+ console.log("Browser checks passed: parent session flash, fee shortcut, parent and learner dashboards at 320–1920 px, CBT and sign-in layouts; isolated CBT failure/recovery, independent learner panels, revoked learner and identity transport retry; school-branded current/legacy HQLS reader, mobile layout, print, manual validation, denied access, and interrupted manual roster receipt/resume after reopening; paired parent feedback, fail-closed intake, receipt retry and explicit reply refresh; explicit academic term, per-campus gradebook scope, stale selection protection and resource request ordering; authorized KNS preset, campus-specific cutoff, revision conflict and teacher configuration denial; explicit unlinked/partial-history fee state without balance or receipt.");
 }finally{
  ws?.close();chrome?.kill("SIGTERM");
  try{process.kill(-server.pid,"SIGTERM");}catch{}
