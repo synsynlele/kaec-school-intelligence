@@ -15,7 +15,7 @@ type Marks = Partial<Record<(typeof resultSections)[number][0], number | null>>;
 type Scores = { maxima: Marks; marks: Record<string, Marks> };
 type Subject = { id: string; name: string; sheet: Scores | null };
 type Learner = { id: string; name: string; subjects: string[] | null };
-type Roster = { can_publish: boolean; subjects: Subject[]; learners: Learner[] };
+type Roster = { can_publish: boolean; historical?: boolean; can_download_published?: boolean; subjects: Subject[]; learners: Learner[] };
 type Class = { id: string; name: string; academic_session: string | null };
 
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2";
@@ -162,7 +162,7 @@ export function SubjectGradebook() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scope || !subject || !roster || selectionChanged) return;
+    if (!scope || !subject || !roster || roster.historical || selectionChanged) return;
     const marks = Object.fromEntries(roster.learners.filter(item => enrolled(item, subject) && scores.marks[item.id])
       .map(item => [item.id, scores.marks[item.id]]));
     void perform(async () => {
@@ -177,7 +177,7 @@ export function SubjectGradebook() {
   }
 
   function publish() {
-    if (!scope || !roster || !policy || policy.school_id !== scope.school_id || policyDirty || policyBusy || selectionChanged || dirty || !window.confirm(`Approve and publish ${reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)}? Grading: ${masteryPolicySummary(policy.progressing_at)}. Previously published reports for these learners in this exact period will be replaced.`)) return;
+    if (!scope || !roster || roster.historical || !policy || policy.school_id !== scope.school_id || policyDirty || policyBusy || selectionChanged || dirty || !window.confirm(`Approve and publish ${reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)}? Grading: ${masteryPolicySummary(policy.progressing_at)}. Previously published reports for these learners in this exact period will be replaced.`)) return;
     void perform(async () => {
       const { data, error } = await getBrowserSupabaseClient().rpc("approve_learning_subject_gradebook_with_policy", { ...scope, expected_revision: policy.revision, expected_cutoff: policy.progressing_at, next_resumption_date: resumptionDate || null, reviewed_sheet: { ...roster, subjects: roster.subjects.map(item => ({ ...item })), learners: roster.learners.map(item => ({ ...item })) } });
       if (error) {
@@ -267,6 +267,7 @@ export function SubjectGradebook() {
       {selectionChanged && <p role="status">Selection changed. Open the class again before saving or publishing. Return to the loaded selection to recover unsaved marks, or confirm a reload.</p>}
       {roster && scope && !selectionChanged && <>
         <h2 className="text-xl font-semibold">{reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)}</h2>
+        {roster.historical && <section className="rounded-xl border bg-slate-50 p-4 text-sm"><p className="font-bold">Previous session — read-only history</p><p>These are the original learner and subject records. Promotion does not rewrite these marks or published reports.</p>{roster.can_download_published&&<button type="button" className={field} disabled={busy} onClick={download}>Download published class PDF</button>}</section>}
         {roster.can_publish && <>
           <Link href={`/setup/teaching-map?class=${encodeURIComponent(scope.target_class)}`} className="font-semibold text-emerald-900 underline">Assign subjects and teachers</Link>
           <LearningSubjectEnrolment key={scope.target_class} schoolId={school} classes={classes.filter(item => item.id === scope.target_class)} />
@@ -280,7 +281,7 @@ export function SubjectGradebook() {
           <h3 className="font-semibold">{subject.name} score sheet</h3>
           {!roster.learners.some(item => enrolled(item, subject)) && <p className="text-sm">No learners are enrolled in this subject. Set their subject enrolment first.</p>}
           <p className="text-sm">Set maxima that total 100. Use 0 for an unused component. Leave missing marks blank.</p>
-          <fieldset disabled={busy} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <fieldset disabled={busy || roster.historical} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <legend className="sr-only">Component maxima</legend>
             {resultSections.map(([key, label]) => <label className="grid content-end gap-1 text-sm" key={key}>{label} maximum
               <input className={field} type="number" min={0} max={100} step="any" required value={scores.maxima[key] ?? ""}
@@ -292,13 +293,13 @@ export function SubjectGradebook() {
             <tbody>{roster.learners.filter(item => enrolled(item, subject)).map(learner => (
               <tr key={learner.id} className="border-t"><th scope="row" className="p-2">{learner.name}</th>
                 {resultSections.map(([key,label]) => <td className="p-1" key={key}><input aria-label={`${learner.name} ${label}`} className={`${field} w-24`} type="number" min={0} max={scores.maxima[key] ?? 100} step="any"
-                  disabled={busy} value={scores.marks[learner.id]?.[key] ?? ""} onChange={(e) => {
+                  disabled={busy || roster.historical} value={scores.marks[learner.id]?.[key] ?? ""} onChange={(e) => {
                     const value = e.target.value === "" ? null : e.target.valueAsNumber;
                     setScores(current => ({ ...current, marks: { ...current.marks, [learner.id]: { ...current.marks[learner.id], [key]: value } } }));
                     setDirty(true);
                   }} /></td>)}</tr>))}</tbody>
           </table></div>
-          <button className={button} disabled={!dirty || busy}>Save subject marks</button>
+          {!roster.historical&&<button className={button} disabled={!dirty || busy}>Save subject marks</button>}
         </form>}
         {roster.can_publish && <section className="space-y-3 rounded-xl border p-4">
           <h3 className="font-semibold">Review and publish class results</h3>

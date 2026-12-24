@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { AnnualPromotion } from "@/components/workspace/annual-promotion";
 import { LoginRegister } from "@/components/workspace/login-register";
 import { learnerLoginDomain, schoolLoginUsername } from "@/lib/learning/school-login";
 import type { LoginRegisterRow } from "@/lib/learning/login-register";
@@ -325,6 +326,7 @@ export function StudentAccessManager() {
         </section>
       ) : null}
 
+      <div className="mt-6"><AnnualPromotion key={context.workspaceId} schoolId={context.workspaceId} onChanged={async()=>setContext(await loadAccessContext(getBrowserSupabaseClient()))}/></div>
       <div className="mt-6">
         {context.loginRegister ? <LoginRegister key={context.workspaceId} kind="student" schoolId={context.workspaceId} rows={context.loginRegister}
           disabled={busyId!==null||Boolean(issuedLogin)||Boolean(issued)}/> :
