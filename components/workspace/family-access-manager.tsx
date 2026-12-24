@@ -50,6 +50,7 @@ export function FamilyAccessManager() {
   const [directoryUnavailable, setDirectoryUnavailable] = useState(false);
   const [replaceRevoked, setReplaceRevoked] = useState(false);
   const credentialsRef = useRef<HTMLElement | null>(null);
+  const parentFormRef = useRef<HTMLFormElement | null>(null);
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -84,6 +85,10 @@ export function FamilyAccessManager() {
   useEffect(() => {
     if (credentials) credentialsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [credentials]);
+
+  useEffect(() => {
+    if (directoryParent || editingParent) parentFormRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [directoryParent, editingParent]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -224,16 +229,20 @@ export function FamilyAccessManager() {
   }
 
   const parentForm = (
-        <form onSubmit={saveParent} className="mt-3 space-y-3 rounded-lg border border-zinc-200 bg-white p-3" aria-label={editingParent ? "Edit portal permissions" : "Issue parent portal login"}>
+        <form ref={parentFormRef} onSubmit={saveParent} className="scroll-mt-4 mt-3 space-y-3 rounded-lg border border-zinc-200 bg-white p-3" aria-label={editingParent ? "Edit portal permissions" : "Issue parent portal login"}>
           <h4 className="font-bold">{editingParent ? "Edit portal permissions" : replaceRevoked ? "Issue replacement login" : "Issue portal login"}</h4>
           <p className="text-sm text-zinc-600">{replaceRevoked ? "The old login stays revoked. Choose a new username and confirm the learners." : "Only the learners selected here will be visible in the parent portal. Contact relationships are separate."}</p>
           <label className="block">Parent or guardian name
             <input required maxLength={120} value={name} readOnly={Boolean(directoryParent)} onChange={(e) => setName(e.target.value)} className="block w-full rounded border p-2" />
           </label>
-          {!editingParent && <label className="block">Username
-            <input required type="email" maxLength={58} value={handle}
-              onChange={(e) => setHandle(e.target.value)} placeholder="tosin@kaec.com" className="block w-full rounded border p-2" />
-          </label>}
+          {!editingParent && <div className="space-y-2">
+            <label className="block font-semibold">Username
+              <input required type="email" maxLength={58} value={handle} autoComplete="off"
+                onChange={(e) => setHandle(e.target.value)} placeholder="parentname@kaec.com" className="block w-full rounded border p-2 font-normal" />
+            </label>
+            <p className="text-sm text-zinc-600">Enter your school-issued username. This can be your own email-shaped username, not the parent&apos;s personal email.</p>
+            <div className="rounded-lg bg-emerald-50 p-3 text-sm"><strong>Temporary password</strong><p>KSI generates a secure password when you issue the login. The username and password will appear together for you to copy privately.</p></div>
+          </div>}
           <fieldset className="space-y-1">
             <legend className="font-semibold">Learners verified by the school</legend>
             <LearnerAccessFilters search={search} className={classFilter} classes={groups.map(([name]) => name)}
@@ -351,7 +360,7 @@ export function FamilyAccessManager() {
         onDirectoryLoaded={setDirectoryRows}
         onDirectoryUnavailable={setDirectoryUnavailable}
         onChanged={() => { resetParentForm(); void load(schoolId).catch(cause => setError(cause instanceof Error ? cause.message : "Could not refresh parent accounts.")); }}
-        renderPortalAccess={renderDirectoryPortal} />
+        onIssue={beginIssue} renderPortalAccess={renderDirectoryPortal} />
 
       {unlinkedAccounts.length>0 && <details className="space-y-3 rounded-xl border border-amber-200 bg-white p-4">
         <summary className="cursor-pointer font-semibold text-amber-900">{directoryUnavailable && directoryRows===null?"Portal accounts (directory temporarily unavailable)":"Older portal accounts without a directory link"} ({unlinkedAccounts.length})</summary>

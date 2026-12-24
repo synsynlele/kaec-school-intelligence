@@ -57,7 +57,10 @@ try{
 }finally{await db.close()}
 const ui=readFileSync("components/workspace/family-access-manager.tsx","utf8");
 const dir=readFileSync("components/workspace/family-directory.tsx","utf8");
-assert.doesNotMatch(ui,/Issue a new parent login|>Parent accounts</);
+assert.doesNotMatch(ui,/>Parent accounts</);
+assert.match(dir,/Issue a new parent login/);
+assert.match(dir,/Save parent and continue to username/);
+assert.match(ui,/Temporary password<\/strong>/);
 assert.match(ui,/directoryRows.some\(record => record.accountId === parent.id\)/);
 assert.match(ui,/if \(!directoryParent\) throw new Error\("Choose a registered parent/);
 assert.match(ui,/directoryId: directoryParent.id/);
