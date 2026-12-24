@@ -1,3 +1,4 @@
+import { rememberAssignedLogin } from "@/lib/learning/remember-assigned-login";
 import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
     const password = createPassword();
     const updated = await admin.auth.admin.updateUserById(account.user_id, { password });
     if (updated.error) return failure("Could not reset the learner password.", 409);
-    return Response.json({ username: schoolLoginUsername(email, learnerLoginDomain), password }, { headers });
+    return Response.json({ username: schoolLoginUsername(email, learnerLoginDomain), password, registerSaved:await rememberAssignedLogin(admin,account.workspace_id,"student",input.studentId,password) }, { headers });
   }
 
   if (input.action !== "issue") return failure("Choose a learner account action.", 400);
@@ -144,5 +145,10 @@ export async function POST(request: Request) {
     await admin.auth.admin.deleteUser(created.data.user.id);
     return failure("Could not prepare the temporary login. Try again.", 409);
   }
-  return Response.json({ username, password }, { headers });
+  let registerSaved=false;
+  try {
+    const {data:schoolAccount}=await staff.from("student_accounts").select("workspace_id").eq("student_id",input.studentId).eq("user_id",created.data.user.id).maybeSingle();
+    registerSaved=typeof schoolAccount?.workspace_id==="string"&&await rememberAssignedLogin(admin,schoolAccount.workspace_id,"student",input.studentId,password);
+  }catch{/* Return the issued password privately even if retention is unavailable. */}
+  return Response.json({ username, password, registerSaved }, { headers });
 }
