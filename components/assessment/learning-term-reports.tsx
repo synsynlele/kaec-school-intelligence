@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { academicTerms, isAcademicTerm, reportingScope } from "@/lib/learning/academic-term";
 import { resultScores, termReportTitle, type TermReport } from "@/lib/learning/result-report";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -55,9 +56,11 @@ export function LearningTermReports({ schoolId, classes }: { schoolId: string; c
   async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const term = form.get("term");
+    if (!isAcademicTerm(term)) { setError("Choose the academic term explicitly."); return; }
     const nextPeriod = {
       school_id: schoolId, target_learner: String(form.get("learner")),
-      school_session: String(form.get("session")), school_term: String(form.get("term")),
+      school_session: String(form.get("session")), school_term: term,
     };
     setBusy(true);
     setError("");
@@ -78,7 +81,7 @@ export function LearningTermReports({ schoolId, classes }: { schoolId: string; c
   }
 
   async function publish() {
-    if (!period || !selection.length) return;
+    if (!period || !selection.length || !report || !window.confirm(`Publish ${report.learner_name} — ${reportingScope(report.class_name ?? "Class", period.school_session, period.school_term, kind)}?`)) return;
     setBusy(true);
     setError("");
     try {
@@ -97,7 +100,7 @@ export function LearningTermReports({ schoolId, classes }: { schoolId: string; c
 
   async function withdraw(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!publishedId) return;
+    if (!publishedId || !period || !report || !window.confirm(`Withdraw ${report.learner_name} — ${reportingScope(report.class_name ?? "Class", period.school_session, period.school_term, kind)}?`)) return;
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
     setBusy(true);
     setError("");
@@ -137,7 +140,7 @@ export function LearningTermReports({ schoolId, classes }: { schoolId: string; c
             <input name="session" className={field} required placeholder="2026/2027" pattern="[0-9]{4}/[0-9]{4}" />
           </label>
           <label className="grid gap-1 text-sm font-semibold">Term
-            <select className={field} name="term">{["First Term", "Second Term", "Third Term"].map((term) => <option key={term}>{term}</option>)}</select>
+            <select className={field} name="term" required defaultValue=""><option value="">Choose term</option>{academicTerms.map((term) => <option key={term}>{term}</option>)}</select>
           </label>
           <label className="grid gap-1 text-sm font-semibold">Report type
             <select name="kind" className={field}><option value="midterm">Midterm</option><option value="term">End of term</option></select>
@@ -149,7 +152,7 @@ export function LearningTermReports({ schoolId, classes }: { schoolId: string; c
       {message && <p role="status" className="mt-3 text-sm">{message}</p>}
       {report && (
         <section className="mt-4 space-y-3 border-t pt-4">
-          <h3 className="font-semibold">{termReportTitle(kind)} · {report.learner_name}</h3>
+          <h3 className="font-semibold">{termReportTitle(kind)} · {report.learner_name} · {report.class_name} · {report.academic_session} · {report.term}</h3>
           {publishedId ? (
             <form onSubmit={withdraw} className="space-y-3">
               <p className="text-sm">Unpublishing removes this report from the family portal and disables its download.</p>

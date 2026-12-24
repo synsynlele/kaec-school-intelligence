@@ -2,6 +2,7 @@ import { rosterSchedule, fetchRosterPage } from "@/lib/integrations/roster-sched
 import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicEnv } from "@/lib/env";
+import { normaliseSyncSession, type ManualSyncReceipt } from "@/lib/integrations/manual-sync-receipt";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const auth = { persistSession: false, autoRefreshToken: false };
@@ -32,6 +33,61 @@ export async function POST(request: Request) {
     const {data,error} = await db.rpc("export_khpos_roster",{p_workspace:input.workspace,p_class:input.classId??null,p_after:input.after??null});
     if (error) return json({error:error.code==="42501" ? "Ask your KSI school owner to enable roster sharing." : "Could not load the KSI roster."},error.code==="42501"?403:503);
     return json({rows:data});
+  }
+
+  if (["manualRosterReceipt","manualRosterStart","manualRosterPage"].includes(input.action)) {
+    if (!token.startsWith("Bearer ")) return json({error:"Sign in to import learners."},401);
+    const staff=createClient(url,publishableKey,{auth,global:{headers:{Authorization:token}}});
+    const {data:{user},error:userError}=await staff.auth.getUser(token.slice(7));
+    if(userError||!user) return json({error:"Sign in to import learners."},401);
+    const session=normaliseSyncSession(input.session);
+    if([input.school,input.campus,input.sourceClass,input.term,input.classId].some(value=>typeof value!=="string"||!uuid.test(value))||!session)
+      return json({error:"Choose the exact school, campus, class and term."},400);
+    const scope={campus:input.campus,sourceClass:input.sourceClass,term:input.term,classId:input.classId,session};
+    const adminKey=process.env.KSI_SUPABASE_ADMIN_KEY?.trim();
+    if(!adminKey) return json({error:"Manual import receipt service unavailable."},503);
+    const db=createClient(url,adminKey,{auth});
+    const base={p_actor:user.id,p_workspace:input.workspace,p_school:input.school,p_kind:"roster",p_scope:scope};
+    const errorResponse=(e:{code?:string})=>json({error:e.code==="42501"?"School import access is not available.":e.code==="22023"?"Check the exact class, term and saved receipt.":"Could not save the import receipt. Retry safely."},e.code==="42501"?403:e.code==="22023"?409:503);
+    if(input.action==="manualRosterStart"&&(typeof input.requestId!=="string"||!uuid.test(input.requestId)))return json({error:"Start a valid manual import."},400);
+    if(input.action==="manualRosterPage"&&(typeof input.runId!=="string"||!uuid.test(input.runId)||!Number.isInteger(input.batch)||input.batch<0||input.batch>100000||
+      (input.after!==null&&(typeof input.after!=="string"||!uuid.test(input.after)))))return json({error:"Use the saved import receipt cursor."},400);
+    const requestedRun=input.action==="manualRosterPage"?input.runId:input.action==="manualRosterStart"?input.requestId:null;
+    const {data:latest,error:readError}=await db.rpc("ksi_manual_sync_receipt_server",{...base,p_run:requestedRun});
+    if(readError)return errorResponse(readError);
+    if(input.action==="manualRosterReceipt") return json({receipt:latest});
+    try {
+      if(input.action==="manualRosterStart"){
+        // Check the exact source choice and its session using KHP-OS's existing
+        // signed campus sharing bridge before opening a new import.
+        if(latest)return json({receipt:latest});
+        const response=await fetchRosterPage({school:input.school,workspace:input.workspace});
+        if(!response.ok)return json({error:"Check the exact paired school and campus sharing."},response.status===403?403:503);
+        const {rows}=await response.json();
+        if(!Array.isArray(rows)||!rows.some((choice:Record<string,unknown>)=>choice.id===scope.sourceClass&&choice.campus===scope.campus&&choice.term===scope.term&&normaliseSyncSession(choice.session)===scope.session))
+          return json({error:"The source class or term changed. Load shared classes again."},409);
+        const {data,error}=await db.rpc("ksi_manual_sync_start_server",{...base,p_request:input.requestId});
+        return error?errorResponse(error):json({receipt:data});
+      }
+      const receipt=latest as ManualSyncReceipt|null;
+      if(!receipt)return json({error:"The receipt does not match this school and selection."},403);
+      const batch={...base,p_run:input.runId,p_batch:input.batch,p_cursor:input.after};
+      if(input.batch<receipt.batches){
+        const {data,error}=await db.rpc("ksi_manual_sync_apply_server",{...batch,p_rows:null,p_source_session:null});
+        return error?errorResponse(error):json({receipt:data});
+      }
+      if(receipt.complete||input.batch!==receipt.batches||input.after!==receipt.after)return json({error:"Use the latest saved import receipt."},409);
+      // Source rechecks the exact pairing, campus, class and term every page.
+      const response=await fetchRosterPage({school:input.school,workspace:input.workspace,campus:scope.campus,classId:scope.sourceClass,term:scope.term,after:input.after});
+      if(!response.ok)return json({error:"Could not read this shared class and term. The saved receipt can be resumed."},response.status===403?403:503);
+      const {rows}=await response.json();
+      if(!Array.isArray(rows?.learners)||rows.learners.length>50||normaliseSyncSession(rows.session)!==scope.session)
+        return json({error:"Source class/session changed. No new batch imported."},409);
+      const {data,error}=await db.rpc("ksi_manual_sync_apply_server",{...batch,p_rows:rows.learners,p_source_session:rows.session});
+      return error?errorResponse(error):json({receipt:data});
+    } catch {
+      return json({error:"Manual sync interrupted. Check the saved receipt and resume."},503);
+    }
   }
 
   if (input.action==="khposClasses" || input.action==="importKhpos" || input.action==="scheduleKhpos") {

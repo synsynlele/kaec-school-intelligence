@@ -143,10 +143,15 @@ type FinalStageFunctions = Omit<
   manage_learning_improvement_plan: { Args: { school_id: string; target_class: string; school_session: string; target_learner: string; operation: "read" | "publish" | "withdraw"; plan?: Json }; Returns: Json };
   get_my_learning_improvement_plans: { Args: Record<PropertyKey, never>; Returns: Json };
   get_my_learning_portal_identity: { Args: { viewer: "parent" | "learner" }; Returns: Json };
+  get_my_parent_feedback: { Args: Record<PropertyKey, never>; Returns: Json };
+  submit_my_parent_feedback: { Args: { p_request_id: string; p_category: string; p_body: string }; Returns: Json };
   get_my_learning_parent_status: { Args: Record<PropertyKey, never>; Returns: string | null };
   get_my_parent_learning_results: { Args: Record<PropertyKey, never>; Returns: Json };
   learning_term_report_preview: { Args: { school_id: string; target_learner: string; school_session: string; school_term: string }; Returns: Json };
   restart_learning_cbt: { Args: { source_id: string; learner_id: string }; Returns: undefined };
+  get_learning_school_mastery_policy: { Args: { school_id: string }; Returns: Json };
+  set_learning_school_mastery_policy: { Args: { school_id: string; desired_cutoff: number; desired_preset: "kns" | "custom"; expected_revision: number }; Returns: Json };
+  approve_learning_subject_gradebook_with_policy: { Args: SubjectGradebookScope & { reviewed_sheet: Json; next_resumption_date: string | null; expected_revision: number; expected_cutoff: number }; Returns: number };
   get_learning_subject_gradebook: { Args: SubjectGradebookScope; Returns: Json };
   save_learning_subject_gradebook: { Args: SubjectGradebookScope & { target_subject: string; new_sheet: Json; previous_sheet: Json }; Returns: undefined };
   approve_learning_subject_gradebook_with_resumption: { Args: SubjectGradebookScope & { reviewed_sheet: Json; next_resumption_date: string | null }; Returns: number };

@@ -2,10 +2,11 @@
 
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { academicTerms, isAcademicTerm } from "@/lib/learning/academic-term";
 import { RecordListToolbar } from "@/components/shared/record-list-toolbar";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -74,8 +75,6 @@ type Context = {
   schoolResources: WorkspaceResource[];
 };
 
-const DEFAULT_TERM = "First Term";
-const TERMS = ["First Term", "Second Term", "Third Term"];
 
 function asCatalog(value: unknown): Catalog {
   const item = (value ?? {}) as Partial<Catalog>;
@@ -167,7 +166,7 @@ async function loadBaseContext(supabase: SupabaseClient): Promise<Context | null
       target_workspace_id: workspaceId,
       target_class_level: null,
       target_subject: "__catalog_only__",
-      target_term: DEFAULT_TERM,
+      target_term: null,
     }),
     supabase
       .from("resources")
@@ -208,33 +207,11 @@ async function loadBaseContext(supabase: SupabaseClient): Promise<Context | null
     documents: [],
     entries: [],
   };
-  const firstClass = setupClasses[0] ?? "";
-  const firstSubject = setupSubjects[0] ?? "";
-  let initialCatalog: Catalog = indexCatalog;
-
-  if (firstClass && firstSubject) {
-    const { data, error } = await supabase.rpc("get_academic_resource_catalog", {
-      target_workspace_id: workspaceId,
-      target_class_level: schemeClassFilter(firstClass),
-      target_subject: firstSubject,
-      target_term: DEFAULT_TERM,
-    });
-    if (!error) {
-      initialCatalog = {
-        ...asCatalog(data),
-        classes: setupClasses,
-        subjects: setupSubjects,
-      };
-    } else if (!/invalid class filter/i.test(error.message ?? "")) {
-      throw error;
-    }
-  }
-
   return {
     workspaceId,
     workspaceName: workspaceResult.data.name,
     role: membershipResult.data.role as Role,
-    catalog: initialCatalog,
+    catalog: indexCatalog,
     schoolResources: (resourceResult.data ?? []) as WorkspaceResource[],
   };
 }
@@ -289,7 +266,9 @@ export function AcademicResourcesClient() {
   const [error, setError] = useState<string | null>(null);
   const [classLevel, setClassLevel] = useState("");
   const [subject, setSubject] = useState("");
-  const [term, setTerm] = useState(DEFAULT_TERM);
+  const [term, setTerm] = useState("");
+  const schemeRequest = useRef(0);
+  const invalidateScheme = useCallback(() => { schemeRequest.current++; }, []);
   const [tab, setTab] = useState<"scheme" | "school">("scheme");
   const [schemeSearch, setSchemeSearch] = useState("");
   const [schemeSort, setSchemeSort] = useState<"week" | "topic">("week");
@@ -325,14 +304,16 @@ export function AcademicResourcesClient() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    return () => { cancelled = true; };
-  }, [router]);
+    return () => { cancelled = true; invalidateScheme(); };
+  }, [router, invalidateScheme]);
 
   const loadScheme = useCallback(
     async (nextClass: string, nextSubject: string, nextTerm: string) => {
-      if (!context || !nextClass || !nextSubject) return;
-      setFiltering(true);
+      const requestId = ++schemeRequest.current;
       setError(null);
+      setContext(current => current ? { ...current, catalog: { ...current.catalog, documents: [], entries: [] } } : current);
+      if (!context || !nextClass || !nextSubject || !isAcademicTerm(nextTerm)) { setFiltering(false); return; }
+      setFiltering(true);
       try {
         const { data, error: rpcError } = await getBrowserSupabaseClient().rpc(
           "get_academic_resource_catalog",
@@ -343,6 +324,7 @@ export function AcademicResourcesClient() {
             target_term: nextTerm,
           },
         );
+        if (requestId !== schemeRequest.current) return;
         if (rpcError) {
           if (isLegacyClassFilterError(rpcError)) {
             setContext((current) =>
@@ -374,13 +356,14 @@ export function AcademicResourcesClient() {
             : current,
         );
       } catch (caught) {
+        if (requestId !== schemeRequest.current) return;
         setError(
           caught instanceof Error
             ? caught.message
             : "The selected scheme could not be loaded.",
         );
       } finally {
-        setFiltering(false);
+        if (requestId === schemeRequest.current) setFiltering(false);
       }
     },
     [context],
@@ -544,7 +527,6 @@ export function AcademicResourcesClient() {
                   <span className="mb-1.5 block text-xs font-bold uppercase tracking-[0.1em] text-zinc-500">Class</span>
                   <select
                     value={classLevel}
-                    disabled={filtering}
                     onChange={(event) => chooseClass(event.target.value)}
                     className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-3 text-sm font-semibold"
                   >
@@ -555,7 +537,6 @@ export function AcademicResourcesClient() {
                   <span className="mb-1.5 block text-xs font-bold uppercase tracking-[0.1em] text-zinc-500">Subject</span>
                   <select
                     value={subject}
-                    disabled={filtering}
                     onChange={(event) => chooseSubject(event.target.value)}
                     className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-3 text-sm font-semibold"
                   >
@@ -566,11 +547,11 @@ export function AcademicResourcesClient() {
                   <span className="mb-1.5 block text-xs font-bold uppercase tracking-[0.1em] text-zinc-500">Term</span>
                   <select
                     value={term}
-                    disabled={filtering}
                     onChange={(event) => chooseTerm(event.target.value)}
                     className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-3 text-sm font-semibold"
                   >
-                    {TERMS.map((item) => <option key={item}>{item}</option>)}
+                    <option value="">Choose term</option>
+                    {academicTerms.map((item) => <option key={item}>{item}</option>)}
                   </select>
                 </label>
               </div>
@@ -597,7 +578,7 @@ export function AcademicResourcesClient() {
               <div className="flex items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.12em] text-zinc-500">Weekly sequence</p>
-                  <h2 className="mt-1 text-2xl font-bold">{classLevel} · {subject} · {term}</h2>
+                  <h2 className="mt-1 text-2xl font-bold">{classLevel} · {subject} · {term || "Choose term"}</h2>
                 </div>
                 <span className="text-sm text-zinc-500">
                   {filtering ? "Loading…" : `${context.catalog.entries.length} rows`}
@@ -624,7 +605,7 @@ export function AcademicResourcesClient() {
 
               {!filtering && context.catalog.entries.length === 0 ? (
                 <div className="mt-5 rounded-3xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-600">
-                  No extracted scheme rows are available for this selection yet.
+                  {term ? "No extracted scheme rows are available for this selection yet." : "Choose the term to see its weekly scheme and create a lesson."}
                 </div>
               ) : (
                 <div className="mt-5 space-y-4">

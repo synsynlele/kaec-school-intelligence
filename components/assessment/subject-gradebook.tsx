@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ImprovementPlanEditor } from "@/components/assessment/improvement-plan-editor";
 import { LearningSubjectEnrolment } from "@/components/assessment/learning-subject-enrolment";
+import { academicTerms, isAcademicTerm, reportingScope } from "@/lib/learning/academic-term";
+import { masteryPolicySummary, readSchoolMasteryPolicy, validMasteryCutoff, type MasteryPreset, type SchoolMasteryPolicy } from "@/lib/learning/mastery-policy";
 import { resultSections } from "@/lib/learning/result-report";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { SubjectGradebookScope } from "@/lib/supabase/database";
@@ -33,6 +35,12 @@ export function SubjectGradebook() {
   const router = useRouter();
   const [school, setSchool] = useState("");
   const [classes, setClasses] = useState<Class[]>([]);
+  const [policy, setPolicy] = useState<SchoolMasteryPolicy | null>(null);
+  const [policyCutoff, setPolicyCutoff] = useState("");
+  const [policyPreset, setPolicyPreset] = useState<MasteryPreset>("custom");
+  const [policyError, setPolicyError] = useState("");
+  const [policyBusy, setPolicyBusy] = useState(false);
+  const [selectionChanged, setSelectionChanged] = useState(false);
   const [scope, setScope] = useState<SubjectGradebookScope | null>(null);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
@@ -54,9 +62,57 @@ export function SubjectGradebook() {
       if (error) throw new Error(error.message);
       setSchool(id);
       setClasses(data ?? []);
+      try {
+        const response = await client.rpc("get_learning_school_mastery_policy", { school_id: id });
+        if (response.error) throw new Error(response.error.message);
+        const current = readSchoolMasteryPolicy(response.data, id);
+        setPolicy(current);
+        setPolicyCutoff(String(current.progressing_at));
+        setPolicyPreset(current.preset === "kns" ? "kns" : "custom");
+      } catch (cause) {
+        setPolicy(null);
+        setPolicyError(cause instanceof Error ? cause.message : "Could not verify school grading policy.");
+      }
     }
     void load().catch((error: Error) => setFeedback({ error: true, text: error.message }));
   }, [router]);
+
+  function applyPolicy(current: SchoolMasteryPolicy) {
+    setPolicy(current);
+    setPolicyCutoff(String(current.progressing_at));
+    setPolicyPreset(current.preset === "kns" ? "kns" : "custom");
+    setPolicyError("");
+  }
+
+  async function refreshPolicy() {
+    if (!school || policyBusy || busy) return;
+    setPolicyBusy(true); setPolicyError(""); setPolicy(null);
+    try {
+      const response = await getBrowserSupabaseClient().rpc("get_learning_school_mastery_policy", { school_id: school });
+      if (response.error) throw new Error(response.error.message);
+      applyPolicy(readSchoolMasteryPolicy(response.data, school));
+    } catch (cause) { setPolicyError(cause instanceof Error ? cause.message : "Could not verify school grading policy."); }
+    finally { setPolicyBusy(false); }
+  }
+
+  const desiredCutoff = Number(policyCutoff);
+  const policyDirty = Boolean(policy?.can_configure && (desiredCutoff !== policy.progressing_at || policyPreset !== (policy.preset === "kns" ? "kns" : "custom")));
+
+  async function configurePolicy() {
+    if (!policy?.can_configure || policyBusy || busy || !validMasteryCutoff(desiredCutoff) || (policyPreset === "kns" && desiredCutoff !== 50)) return;
+    if (!window.confirm(`Set the grading policy for ${policy.school_name} only? ${masteryPolicySummary(desiredCutoff)}. Published reports stay unchanged.`)) return;
+    setPolicyBusy(true); setPolicyError("");
+    try {
+      const response = await getBrowserSupabaseClient().rpc("set_learning_school_mastery_policy", { school_id: school, desired_cutoff: desiredCutoff, desired_preset: policyPreset, expected_revision: policy.revision });
+      if (response.error) {
+        if (response.error.code === "40001") setPolicy(null);
+        throw new Error(response.error.message);
+      }
+      applyPolicy(readSchoolMasteryPolicy(response.data, school));
+      setFeedback({ error: false, text: "School grading policy saved for future publications. Existing reports were not changed." });
+    } catch (cause) { setPolicyError(cause instanceof Error ? cause.message : "Could not save school grading policy."); }
+    finally { setPolicyBusy(false); }
+  }
 
   async function perform(task: () => Promise<void>) {
     setBusy(true);
@@ -86,13 +142,19 @@ export function SubjectGradebook() {
     if (dirty && !window.confirm("Discard unsaved marks?")) return;
     const form = new FormData(event.currentTarget);
     const selected = classes.find(({ id }) => id === form.get("class"));
+    const term = form.get("term");
+    if (!isAcademicTerm(term)) {
+      setFeedback({ error: true, text: "Choose the academic term explicitly." });
+      return;
+    }
     if (!selected?.academic_session) {
       setFeedback({ error: true, text: "Set the academic session for this class in Academic Setup first." });
       return;
     }
     void perform(async () => {
       await open({ school_id: school, target_class: selected.id, school_session: selected.academic_session!,
-        school_term: String(form.get("term")), report_period: String(form.get("period")) });
+        school_term: term, report_period: String(form.get("period")) });
+      setSelectionChanged(false);
       setResumptionDate("");
       select(null);
     });
@@ -100,7 +162,7 @@ export function SubjectGradebook() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scope || !subject || !roster) return;
+    if (!scope || !subject || !roster || selectionChanged) return;
     const marks = Object.fromEntries(roster.learners.filter(item => enrolled(item, subject) && scores.marks[item.id])
       .map(item => [item.id, scores.marks[item.id]]));
     void perform(async () => {
@@ -115,17 +177,23 @@ export function SubjectGradebook() {
   }
 
   function publish() {
-    if (!scope || !roster || !window.confirm("Approve and publish the whole class for this period? Previously published reports for these learners will be replaced.")) return;
+    if (!scope || !roster || !policy || policy.school_id !== scope.school_id || policyDirty || policyBusy || selectionChanged || dirty || !window.confirm(`Approve and publish ${reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)}? Grading: ${masteryPolicySummary(policy.progressing_at)}. Previously published reports for these learners in this exact period will be replaced.`)) return;
     void perform(async () => {
-      const { data, error } = await getBrowserSupabaseClient().rpc("approve_learning_subject_gradebook_with_resumption", { ...scope, next_resumption_date: resumptionDate || null, reviewed_sheet: { ...roster, subjects: roster.subjects.map(item => ({ ...item })), learners: roster.learners.map(item => ({ ...item })) } });
-      if (error) throw new Error(error.message);
+      const { data, error } = await getBrowserSupabaseClient().rpc("approve_learning_subject_gradebook_with_policy", { ...scope, expected_revision: policy.revision, expected_cutoff: policy.progressing_at, next_resumption_date: resumptionDate || null, reviewed_sheet: { ...roster, subjects: roster.subjects.map(item => ({ ...item })), learners: roster.learners.map(item => ({ ...item })) } });
+      if (error) {
+        if (error.code === "40001") {
+          setPolicy(null);
+          setPolicyError("Grading policy changed. Reload the school policy and review it before publishing. Nothing was published.");
+        }
+        throw new Error(error.message);
+      }
       setFeedback({ error: false, text: `${data} class reports published.` });
     });
   }
 
   function withdraw() {
-    if (!scope || !roster?.can_publish) return;
-    const reason = window.prompt("Unpublish this class report from both portals? Enter the reason for withdrawal.")?.trim();
+    if (!scope || !roster?.can_publish || selectionChanged) return;
+    const reason = window.prompt(`Unpublish ${reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)} from both portals? Enter the reason for withdrawal.`)?.trim();
     if (!reason) return;
     void perform(async () => {
       const { report_period, ...period } = scope;
@@ -161,16 +229,44 @@ export function SubjectGradebook() {
     <main className="mx-auto ksi-workspace-width space-y-5 px-4 py-6 sm:px-8">
       <nav className="flex gap-4 text-sm font-semibold text-emerald-900"><Link href="/assessment">Assess</Link><Link href="/assessment/cbt">Manage CBT</Link><Link href="/setup/teaching-map">Class subjects and enrolment</Link></nav>
       <h1 className="text-3xl font-bold">Class scores and results</h1>
-      <form onSubmit={loadClass} className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1">Class<select name="class" required className={field}><option value="">Choose a class</option>{classes.map(item =>
+      <section aria-label="School grading policy" className="space-y-2 rounded-xl border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">School grading policy{policy ? ` · ${policy.school_name}` : ""}</h2>
+          <button type="button" className={field} disabled={!school || policyBusy || busy} onClick={() => void refreshPolicy()}>Reload school policy</button>
+        </div>
+        {policyError && <p role="alert" className="text-sm text-red-800">{policyError}</p>}
+        {!policy ? <p className="text-sm">Publication waits until the school grading policy is verified.</p> : <>
+          <p className="text-sm font-semibold">Current: {masteryPolicySummary(policy.progressing_at)}</p>
+          {!policy.configured && <p className="text-sm text-zinc-600">Legacy 60% setting. School administrators can explicitly choose a policy for future reports.</p>}
+          {policy.can_configure && <details className="space-y-2">
+            <summary className="cursor-pointer font-semibold text-emerald-900">Change policy for this school</summary>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={field} aria-pressed={policyPreset==="kns"} disabled={policyBusy || busy} onClick={() => { setPolicyPreset("kns"); setPolicyCutoff("50"); }}>Use KNS preset (50%)</button>
+              <button type="button" className={field} aria-pressed={policyPreset==="custom"} disabled={policyBusy || busy} onClick={() => setPolicyPreset("custom")}>Custom threshold</button>
+            </div>
+            <label className="grid gap-1 text-sm font-semibold">Progressing starts at (%)
+              <input className={field} type="number" min={1} max={99} step={1} disabled={policyPreset==="kns" || policyBusy || busy} value={policyCutoff} onChange={event => setPolicyCutoff(event.target.value)} />
+            </label>
+            <p className="text-sm">{validMasteryCutoff(desiredCutoff) ? masteryPolicySummary(desiredCutoff) : "Enter a whole percentage between 1 and 99."}</p>
+            <p className="text-sm text-zinc-600">This setting changes future approved reports only. Previously published reports retain their original mastery guide.</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={button} disabled={policyBusy || busy || !validMasteryCutoff(desiredCutoff) || (policy.configured && !policyDirty)} onClick={() => void configurePolicy()}>Save school grading policy</button>
+              <button type="button" className={field} disabled={policyBusy || busy || !policyDirty} onClick={() => applyPolicy(policy)}>Cancel unsaved policy changes</button>
+            </div>
+          </details>}
+        </>}
+      </section>
+      <form onSubmit={loadClass} onChange={(event) => { if (scope) { const selected = new FormData(event.currentTarget); setSelectionChanged(selected.get("class") !== scope.target_class || selected.get("term") !== scope.school_term || selected.get("period") !== scope.report_period); } }} className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1">Class<select name="class" required disabled={busy} className={field}><option value="">Choose a class</option>{classes.map(item =>
           <option key={item.id} value={item.id}>{item.name}{item.academic_session ? ` · ${item.academic_session}` : ""}</option>)}</select></label>
-        <label className="grid gap-1">Term<select name="term" className={field}>{["First Term", "Second Term", "Third Term"].map(item => <option key={item}>{item}</option>)}</select></label>
-        <label className="grid gap-1">Period<select name="period" className={field}><option value="midterm">Mid-Term</option><option value="term">Terminal</option></select></label>
+        <label className="grid gap-1">Term<select name="term" required defaultValue="" disabled={busy} className={field}><option value="">Choose term</option>{academicTerms.map(item => <option key={item}>{item}</option>)}</select></label>
+        <label className="grid gap-1">Period<select name="period" disabled={busy} className={field}><option value="midterm">Mid-Term</option><option value="term">Terminal</option></select></label>
         <button className={button} disabled={!school || busy}>Open class</button>
       </form>
       {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
-      {roster && scope && <>
-        <h2 className="text-xl font-semibold">{classes.find(({ id }) => id === scope.target_class)?.name} · {scope.school_term} · {scope.report_period === "midterm" ? "Mid-Term" : "Terminal"}</h2>
+      {selectionChanged && <p role="status">Selection changed. Open the class again before saving or publishing. Return to the loaded selection to recover unsaved marks, or confirm a reload.</p>}
+      {roster && scope && !selectionChanged && <>
+        <h2 className="text-xl font-semibold">{reportingScope(classes.find(c => c.id === scope.target_class)?.name ?? "Class", scope.school_session, scope.school_term, scope.report_period)}</h2>
         {roster.can_publish && <>
           <Link href={`/setup/teaching-map?class=${encodeURIComponent(scope.target_class)}`} className="font-semibold text-emerald-900 underline">Assign subjects and teachers</Link>
           <LearningSubjectEnrolment key={scope.target_class} schoolId={school} classes={classes.filter(item => item.id === scope.target_class)} />
@@ -221,7 +317,7 @@ export function SubjectGradebook() {
             <span className="font-normal text-zinc-600">Applies to every report in this release. Leave blank to keep the previously published date, if any.</span>
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={button} disabled={busy || dirty || !ready} onClick={publish}>Approve and publish whole class</button>
+            <button type="button" className={button} disabled={busy || policyBusy || !policy || policyDirty || dirty || !ready} onClick={publish}>Approve and publish whole class</button>
             <button type="button" className={field} disabled={busy} onClick={download}>Download published class PDF</button>
             <button type="button" className={`${field} font-semibold text-red-800`} disabled={busy} onClick={withdraw}>Unpublish class reports</button>
           </div>

@@ -10,7 +10,7 @@ const money = (kobo: number) => currency.format(kobo / 100);
 
 export function ParentFeeSummary() {
   const [fees, setFees] = useState<Fee[]>([]);
-  const [unavailable, setUnavailable] = useState(false);
+  const [unavailable, setUnavailable] = useState<"" | "not-linked" | "temporary">("");
   const [loading, setLoading] = useState(true);
   const [downloading,setDownloading]=useState("");
   const [receiptError,setReceiptError]=useState("");
@@ -24,11 +24,15 @@ export function ParentFeeSummary() {
       const response = await fetch("/api/learning/parent-fees", {
         headers: { Authorization: "Bearer " + session.access_token }, signal: controller.signal,
       });
+      if (response.status === 403 || response.status === 404) {
+        if (!controller.signal.aborted) { setFees([]); setUnavailable("not-linked"); }
+        return;
+      }
       if (!response.ok) throw new Error();
       const data = await response.json() as { fees: Fee[] };
       if (!controller.signal.aborted) setFees(data.fees);
     }
-    void load().catch(() => { if (!controller.signal.aborted) setUnavailable(true); })
+    void load().catch(() => { if (!controller.signal.aborted) { setFees([]); setUnavailable("temporary"); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, []);
@@ -57,7 +61,8 @@ export function ParentFeeSummary() {
     <h2 id="parent-fees-heading" className="text-lg font-semibold"><KsiFeatureIcon feature="fees" size="md" />School fees</h2>
     {receiptError && <p role="alert" className="text-sm text-rose-800">{receiptError}</p>}
     {loading && <p role="status" className="text-sm text-slate-600">Loading school fees…</p>}
-    {unavailable && <p role="status">Fees are temporarily unavailable.</p>}
+    {unavailable === "not-linked" && <p role="status" className="text-sm text-slate-600">School fee records are not currently linked or available for this account. Contact your school.</p>}
+    {unavailable === "temporary" && <p role="status" className="text-sm text-slate-600">Fees are temporarily unavailable. No balance can be confirmed right now.</p>}
     {!loading && !unavailable && fees.length === 0 && <p className="text-sm text-slate-600">No fee records are available yet. Contact your school if you need a receipt.</p>}
     {fees.map(fee => <div key={fee.id} className="space-y-1 border-t border-slate-200 pt-3">
       <h3 className="break-words font-medium">{fee.name}</h3>

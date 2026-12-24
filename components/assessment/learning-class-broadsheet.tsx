@@ -2,6 +2,7 @@
 
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useState, type FormEvent } from "react";
+import { academicTerms, isAcademicTerm, reportingScope } from "@/lib/learning/academic-term";
 import { resultScores, type TermReportAssessment } from "@/lib/learning/result-report";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -35,6 +36,8 @@ export function LearningClassBroadsheet({ schoolId, classes }: { schoolId: strin
   async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const term = form.get("term");
+    if (!isAcademicTerm(term)) { setError("Choose the academic term explicitly."); return; }
     setBusy(true);
     setError("");
     setNotice("");
@@ -46,7 +49,7 @@ export function LearningClassBroadsheet({ schoolId, classes }: { schoolId: strin
         school_id: schoolId,
         target_class: String(form.get("class")),
         school_session: String(form.get("session")),
-        school_term: String(form.get("term")),
+        school_term: term,
         report_kind: String(form.get("kind")),
       };
       const { data, error } = await getBrowserSupabaseClient().rpc("get_learning_broadsheet_period", scope);
@@ -68,6 +71,7 @@ export function LearningClassBroadsheet({ schoolId, classes }: { schoolId: strin
 
   async function update(action: "save" | "publish" | "withdraw" | "download") {
     if (!sheet || !period) return;
+    if ((action === "publish" || action === "withdraw") && !window.confirm(`${action === "publish" ? "Publish" : "Withdraw"} ${reportingScope(classes.find(c=>c.id===period.target_class)?.name ?? "Class", period.school_session, period.school_term, period.report_kind)}?`)) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -121,7 +125,7 @@ export function LearningClassBroadsheet({ schoolId, classes }: { schoolId: strin
   }
 
   async function publishBatch() {
-    if (!batch) return;
+    if (!batch || !window.confirm(`Publish ${reportingScope(Object.keys(batch.classes).map(id=>classes.find(c=>c.id===id)?.name ?? id).join(", "), batch.period.school_session, batch.period.school_term, batch.period.report_kind)}?`)) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -173,8 +177,8 @@ export function LearningClassBroadsheet({ schoolId, classes }: { schoolId: strin
             <input name="session" className={field} required placeholder="2026/2027" pattern="[0-9]{4}/[0-9]{4}" />
           </label>
           <label className="grid gap-1 text-sm font-semibold">Term
-            <select name="term" className={field}>
-              {["First Term", "Second Term", "Third Term"].map((term) => <option key={term}>{term}</option>)}
+            <select name="term" className={field} required defaultValue="">
+              <option value="">Choose term</option>{academicTerms.map((term) => <option key={term}>{term}</option>)}
             </select>
           </label>
           <label className="grid gap-1 text-sm font-semibold">Reporting period
@@ -190,6 +194,7 @@ export function LearningClassBroadsheet({ schoolId, classes }: { schoolId: strin
       {notice && <p role="status" className="mt-3 text-sm">{notice}</p>}
       {sheet && (
         <section className="mt-4 space-y-3 border-t pt-4">
+          <p className="text-sm">{period && reportingScope(classes.find(c=>c.id===period.target_class)?.name ?? "Class", period.school_session, period.school_term, period.report_kind)}</p>
           <p className="text-sm">Save the published assessment for each subject in this reporting period.</p>
           <p className="text-sm" role="status">{sheet.learners.filter(({ subjects }) => !subjects).length} of {sheet.learners.length} learners need subject enrolment.</p>
           {sheet.subjects.length === 0 && <p className="text-sm">There are no teaching assignments for this class.</p>}

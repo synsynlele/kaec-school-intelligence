@@ -26,31 +26,31 @@ body.ksi-school-nav-active {
 }
 
 @media (min-width: 900px) {
-  .ksi-hqls-result-document main > .mt-5.grid.gap-4 {
+  .ksi-hqls-result-document .ksi-hqls-reader-stages {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
 
-  .ksi-hqls-result-document main > .mt-5.grid.gap-4 > article:nth-child(5) {
+  .ksi-hqls-result-document .ksi-hqls-reader-stages > article:nth-child(5) {
     grid-column: 1 / -1;
     border-color: rgba(6, 78, 59, 0.22);
     box-shadow: 0 18px 45px rgba(6, 78, 59, 0.08);
   }
 
-  .ksi-hqls-result-document main > .mt-5.grid.gap-4 > article:nth-child(5) > .mt-5.grid {
+  .ksi-hqls-result-document .ksi-hqls-reader-stages > article:nth-child(5) .mt-5.grid {
     grid-template-columns: 1fr;
   }
 
-  .ksi-hqls-result-document main > .mt-5.grid.gap-4 > article:nth-child(5) > .mt-5.grid > div {
+  .ksi-hqls-result-document .ksi-hqls-reader-stages > article:nth-child(5) .mt-5.grid > div {
     grid-column: 1 / -1;
   }
 }
 
-.ksi-hqls-result-document main > .mt-5.grid.gap-4 > article:nth-child(5) h2 {
-  color: #064e3b;
+.ksi-hqls-result-document .ksi-hqls-reader-stages > article:nth-child(5) h2 {
+  background: #0b4d48;
 }
 
-.ksi-hqls-result-document main > .mt-5.grid.gap-4 > article:nth-child(5) .whitespace-pre-wrap {
+.ksi-hqls-result-document .ksi-hqls-reader-stages > article:nth-child(5) .whitespace-pre-wrap {
   font-size: 0.975rem;
   line-height: 1.8;
 }
@@ -67,6 +67,19 @@ body.ksi-school-nav-active {
 .ksi-hqls-result-document h2,
 .ksi-hqls-result-document h3 {
   overflow-wrap: anywhere;
+}
+
+@media print {
+  body:has(.ksi-hqls-result-document) { padding: 0 !important; }
+  body:has(.ksi-hqls-result-document) .ksi-desktop-nav,
+  body:has(.ksi-hqls-result-document) .ksi-mobile-menu-trigger,
+  body:has(.ksi-hqls-result-document) .ksi-mobile-nav-panel,
+  .ksi-hqls-result-document .ksi-hqls-print-hidden { display: none !important; }
+  .ksi-hqls-result-document, .ksi-hqls-result-document main { background: white; max-width: none; padding: 0; }
+  .ksi-hqls-result-document .ksi-hqls-reader-stages { display: block; }
+  .ksi-hqls-result-document .ksi-hqls-reader-stages article { break-inside: auto; box-shadow: none; margin-top: 1rem; }
+  .ksi-hqls-result-document .ksi-hqls-reader-stage-heading { break-after: avoid; }
+  .ksi-hqls-reader-brand, .ksi-hqls-reader-stage-heading { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
 /* Shared dashboard treatment for the main workspace entry points. */
