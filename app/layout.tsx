@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
-import { KsiAppearance } from "@/components/appearance/ksi-appearance";
+import { KsiAppearanceFallback } from "@/components/appearance/ksi-appearance";
 import { appearanceBootstrap } from "@/lib/appearance";
 import { KsiAiTransport } from "@/components/network/ksi-ai-transport";
 import { KsiAppNav } from "@/components/navigation/ksi-app-nav";
@@ -108,8 +108,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <KsiAiTransport />
         <KsiAppLifecycle />
         <KsiAppNav />
-        <KsiAppearance />
         <KsiSchoolShell>{children}</KsiSchoolShell>
+        <KsiAppearanceFallback />
       </body>
     </html>
   );

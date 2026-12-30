@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { KsiAppearance } from "@/components/appearance/ksi-appearance";
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -285,6 +286,7 @@ export function KsiAppNav() {
             </section>
           ))}
         </nav>
+        <div className="ksi-appearance-menu-desktop border-t border-zinc-200 px-2 py-2"><KsiAppearance /></div>
         <p className="border-t border-zinc-200 px-2 pt-4 text-[11px] leading-5 text-zinc-400">
           KSI · KAEC School Intelligence<br />by KAEC-NG
         </p>
@@ -338,6 +340,7 @@ export function KsiAppNav() {
             </header>
 
             <nav className="space-y-5 px-5 py-5" aria-label="KSI mobile menu sections">
+              <section className="ksi-appearance-menu-mobile rounded-2xl border border-zinc-200 bg-white px-4 py-2"><KsiAppearance /></section>
               {groups.map((group) => (
                 <section key={`mobile:${group.label}`} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
                   <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-400">{group.label}</p>

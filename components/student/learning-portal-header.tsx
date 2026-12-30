@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { FiLogOut } from "react-icons/fi";
 
+import { KsiAppearanceAccountSettings } from "@/components/appearance/ksi-appearance";
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -106,6 +107,7 @@ export function LearningPortalHeader({ viewer, onSignOut, verifiedIdentity }: {
             <a className="ksi-portal-shortcut" key={href} href={href}><KsiFeatureIcon href={href} size="sm" /><span>{label}</span></a>
           ))}
         </nav>
+        <KsiAppearanceAccountSettings />
       </div>
     </header>
   );

@@ -280,6 +280,35 @@ try{
   assert.equal(m.padding,0,label+" inherited staff sidebar padding");
   if(grid)assert.equal(m.columns,width>=1024?2:1,label+" column count at "+width);
  }
+ async function setAppearance(selector,value){
+  const found=await evaluate(`(()=>{const select=document.querySelector(${JSON.stringify(selector)});if(!select||!select.getBoundingClientRect().width)return false;select.value=${JSON.stringify(value)};select.dispatchEvent(new Event("change",{bubbles:true}));return true;})()`);
+  assert(found,"Visible appearance control at "+selector);
+  await until(()=>evaluate("document.documentElement.dataset.ksiAppearance==="+JSON.stringify(value)),"Appearance changed");
+ }
+ async function checkPortalAppearance(){
+  for(const width of [320,390,1440]){
+    await size(width);
+    assert(await evaluate("!document.querySelector('.ksi-appearance-bar')&&getComputedStyle(document.querySelector('.ksi-appearance-fallback')).display==='none'&&!document.querySelector('.ksi-appearance-account').open"),"No standalone appearance bar; portal settings collapsed");
+    await evaluate("document.querySelector('.ksi-appearance-account summary').click()");
+    await setAppearance(".ksi-appearance-account select","dark");
+    assert(await evaluate("document.documentElement.dataset.ksiTheme==='dark'&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1"),"Portal dark appearance fits at "+width);
+    await setAppearance(".ksi-appearance-account select","light");
+    await evaluate("document.querySelector('.ksi-appearance-account summary').click()");
+  }
+ }
+ async function checkSchoolAppearance(role){
+  await until(()=>evaluate("!!document.querySelector('.ksi-desktop-nav')"),"School navigation available");
+  for(const width of [320,390,1440]){
+   await size(width);await delay(100);
+   assert(await evaluate("!document.querySelector('.ksi-appearance-bar')&&getComputedStyle(document.querySelector('.ksi-appearance-fallback')).display==='none'"),"No top or redundant footer for "+role);
+   const selector=width>=1024?".ksi-appearance-menu-desktop select":".ksi-appearance-menu-mobile select";
+   if(width<1024){await evaluate("document.querySelector('.ksi-mobile-menu-trigger').click()");await until(()=>evaluate("!!document.querySelector('.ksi-appearance-menu-mobile select')"),"Mobile menu appearance");}
+   await setAppearance(selector,"dark");
+   assert(await evaluate("document.documentElement.dataset.ksiTheme==='dark'&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1"),role+" dark fits at "+width);
+   await setAppearance(selector,"light");
+   if(width<1024){await evaluate("document.querySelector('#ksi-mobile-menu header button').click()");await until(()=>evaluate("!document.querySelector('#ksi-mobile-menu')"),"Menu closes");}
+  }
+ }
  async function checkSchoolLogo(assigned){
   await until(()=>evaluate(`(()=>{const img=document.querySelector(".ksi-portal-school-logo img");return !!img&&img.complete&&img.naturalWidth>0&&img.alt===${JSON.stringify(assigned?"Example International Learning Academy logo":"KSI fallback mark")};})()`),"School logo rendering");
   assert(await evaluate("!!document.querySelector('.ksi-portal-header > div:first-child img[alt=\\\"KSI product mark\\\"]')"),"KSI masthead must remain");
@@ -304,6 +333,14 @@ try{
  assert(await evaluate("Array.from(document.querySelectorAll('.ksi-landing a[href^=\\\"#\\\"]')).every(a=>!!document.querySelector(a.getAttribute('href')))"));
  assert(await evaluate("document.title.includes('Teaching, Learning & School Intelligence')"));
  for(const width of [320,375,768,1024,1440,1920])await layout(width,"Public landing page",false);
+ assert(await evaluate("!document.querySelector('.ksi-appearance-bar')&&!!document.querySelector('main.ksi-landing footer .ksi-appearance-public select')&&getComputedStyle(document.querySelector('.ksi-appearance-fallback')).display==='none'"),"Appearance belongs at public page footer");
+ await setAppearance(".ksi-appearance-public select","dark");
+ await navigate("/?fixture=guest");
+ await until(()=>evaluate("document.documentElement.dataset.ksiTheme==='dark'&&document.querySelector('.ksi-appearance-public select').value==='dark'"),"Appearance persists after reload");
+ await call("Emulation.setEmulatedMedia",{media:"print"});
+ assert(await evaluate("getComputedStyle(document.querySelector('.ksi-appearance-public')).display==='none'"),"Appearance setting not printed");
+ await call("Emulation.setEmulatedMedia",{media:"screen"});
+ await setAppearance(".ksi-appearance-public select","light");
  await size(375);
  await navigate("/sign-in?fixture=guest");
  await until(()=>evaluate("!!document.querySelector('#ksi-role-choices')"),"Sign-in role chooser");
@@ -341,6 +378,7 @@ try{
  await size(1440);await navigate("/parent?fixture=active");
  await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid') && document.body.textContent.includes('Alex Example Learner')"),"Parent dashboard");
  await checkSchoolLogo(true);
+ await checkPortalAppearance();
  assert.equal(await evaluate("document.querySelectorAll('.ksi-portal-shortcut [data-ksi-feature]').length"),5);
  assert(await evaluate("!!document.querySelector('#school-fees [data-ksi-feature=fees]')&&!!document.querySelector('#attendance [data-ksi-feature=attendance]')"));
  await checkGlobalCursors();
@@ -354,6 +392,7 @@ try{
  await size(1440);await navigate("/learning?fixture=active");
  await until(()=>evaluate("!!document.querySelector('.ksi-portal-grid--learner')"),"Learner dashboard");
  await checkSchoolLogo(true);
+ await checkPortalAppearance();
  assert.equal(await evaluate("document.querySelectorAll('.ksi-portal-shortcut [data-ksi-feature]').length"),5);
  assert(await evaluate("!!document.querySelector('#assessments [data-ksi-feature=cbt]')&&!!document.querySelector('#class-work [data-ksi-feature=assessment]')"));
  await until(()=>evaluate("document.querySelector('#assessments').textContent.includes('Future scheduled assessment')"),"Scheduled assessment visible");
@@ -418,6 +457,7 @@ try{
  const readerPath="/hqls/result?lesson=00000000-0000-4000-8000-000000000091&fixture=";
  await size(1440);await navigate(readerPath+"hqls-current");
  await until(()=>evaluate("document.querySelectorAll('.ksi-hqls-reader-stages article').length===6"),"Current HQLS reader");
+ await checkSchoolAppearance("teacher");
  assert(await evaluate("document.querySelector('.ksi-hqls-reader-brand h1').textContent.includes('Simple interest')&&document.querySelector('.ksi-hqls-reader-brand').textContent.includes('Example International Learning Academy')"));
  await until(()=>evaluate("(()=>{const i=document.querySelector('.ksi-hqls-reader-brand img[alt*=logo]');return i?.complete&&i.naturalWidth>0})()"),"Assigned school logo");
  assert(await evaluate("window.__ksiReaderRequests.some(x=>x[0]==='logo'&&x[1]==='eq.00000000-0000-4000-8000-000000000090'&&x[2]==='eq.school'&&x[3]==='eq.active')"),"Only active assigned school logo requested");
@@ -445,6 +485,8 @@ try{
  await call("Emulation.setEmulatedMedia",{media:"screen"});
  await size(390);await navigate(readerPath+"hqls-legacy");
  await until(()=>evaluate("document.querySelectorAll('.ksi-hqls-reader-stages article').length===7"),"Historical HQLS reader");
+ await checkSchoolAppearance("leader");
+ await size(390);
  assert(await evaluate("document.querySelector('[data-stage-number=\"6\"]').textContent.includes('Second attempt - improve the first work')&&document.querySelector('[data-stage-number=\"7\"]').textContent.includes('Reflection questions')"));
  assert(await evaluate("document.querySelector('.ksi-hqls-reader-brand img').alt==='KSI fallback mark'"),"Missing school logo uses bundled fallback");
  await navigate(readerPath+"hqls-untrusted-logo");

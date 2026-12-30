@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FiArrowLeft, FiBookOpen, FiClipboard, FiShield, FiTrendingUp, FiUsers } from "react-icons/fi";
 
+import { KsiAppearance } from "@/components/appearance/ksi-appearance";
 import { AuthForm } from "@/components/auth/auth-form";
 import { KsiBrand } from "@/components/branding/ksi-brand";
 
@@ -53,7 +54,8 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4 text-xs text-slate-600">
           <span>KAEC School Intelligence · by KAEC-NG</span>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="ksi-appearance-public"><KsiAppearance /></div>
             <Link href="/privacy" className="underline">Privacy Policy</Link>
             <Link href="/delete-account" className="underline">Request account deletion</Link>
           </div>
