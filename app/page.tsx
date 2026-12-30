@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FiActivity, FiArrowRight, FiBookOpen, FiCheckCircle, FiClipboard, FiFileText, FiGrid, FiLayers, FiLink, FiShield, FiTarget, FiTrendingUp, FiUser, FiUsers } from "react-icons/fi";
 
 import { KsiRoleIcon } from "@/components/shared/ksi-feature-icon";
+import { KsiAppearance } from "@/components/appearance/ksi-appearance";
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { LandingDistributionButton } from "@/components/pwa/landing-distribution-button";
 
@@ -177,7 +178,7 @@ export default function HomePage() {
 
       <footer className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-5 border-b border-slate-200 pb-6"><KsiBrand compact /><nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-slate-600"><Link href="/sign-in">School & staff sign-in</Link><Link href="/learner-sign-in">Learner portal</Link><Link href="/parent">Parent portal</Link><Link href="/privacy" className="underline">Privacy Policy</Link><Link href="/delete-account" className="underline">Account deletion</Link></nav></div>
-        <p className="mt-5 text-sm text-slate-600">KAEC School Intelligence · by KAEC-NG Ltd</p>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600"><p>KAEC School Intelligence · by KAEC-NG Ltd</p><div className="ksi-appearance-public"><KsiAppearance /></div></div>
       </footer>
     </main>
   );
