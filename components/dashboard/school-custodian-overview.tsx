@@ -140,18 +140,15 @@ export function SchoolCustodianOverview({workspaceId,schoolRole}: {workspaceId:s
     </div>
     <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 sm:gap-3">
       <Tile label="Active learners" value={summary.learners} detail={summary.activeLearnerLogins+" ready logins · "+summary.temporaryLearnerLogins+" temporary"} href={learnerHref}/>
-      <Tile label="Active parent directory" value={summary.activeDirectoryParents} detail="Registered active school contacts" href={familyHref}/>
-      <Tile label="Linked parent contacts" value={summary.linkedParents} detail={summary.contactsRecorded+" with recorded contact details"} href={familyHref}/>
-      <Tile label="Activated parent accounts" value={summary.activatedParents} detail="Active linked family account, not current sign-in" href={familyHref}/>
+      <Tile label="Active parents" value={summary.activeDirectoryParents} detail={summary.linkedParents+" linked to learners · "+summary.activatedParents+" activated logins"} href={familyHref}/>
       <Tile label="Active teachers" value={summary.activeTeachers} detail={summary.teachingStaff+" staff assigned to teach"} href={staffHref}/>
       <Tile label="Active classes" value={summary.activeClasses} detail={summary.teachingAssignments+" active teaching assignments"} href="/setup/teaching-map"/>
       <Tile label="Active subjects" value={summary.activeSubjects} detail="Current school subject directory" href="/setup/teaching-map"/>
-      <Tile label="Saved assessments" value={summary.assessments} detail={summary.validatedAssessments+" validated · excludes archived"} href="/assessment"/>
       <Tile label="Assigned CBTs" value={summary.assignedCbts} detail={summary.openCbts+" open · "+summary.scheduledCbts+" scheduled"} href="/assessment/cbt"/>
-      <Tile label="Published assessment results" value={summary.publishedAssessmentResults} detail="Latest recorded publication status" href="/assessment/class-results"/>
+      <Tile label="Published assessment results" value={summary.publishedAssessmentResults} detail={summary.pendingResultReview+" awaiting result review"} href="/assessment/class-results"/>
       <Tile label="Published learner reports" value={summary.publishedLearnerReports} detail="Non-withdrawn reports for active learners, all terms" href="/assessment/class-results"/>
     </div>
-    <p className="mt-3 text-xs leading-5 text-[var(--ksi-muted)]">Contact details are recorded by the school; this is not proof of external phone/email verification. Assessment and report totals span recorded terms; these are not Second Term-only totals.</p>
+    <p className="mt-3 text-xs leading-5 text-[var(--ksi-muted)]">Parent login activation is not a count of current sign-ins. Assessment and report totals span recorded terms; these are not Second Term-only totals.</p>
     <div className="mt-5 rounded-xl border border-[var(--ksi-line)] p-3 sm:p-4">
       <h3 className="font-bold">Needs attention</h3>
       <p className="mt-1 text-xs text-[var(--ksi-muted)]">Counts may overlap. Missing explicit subject selection is a review cue, not proof that learning access is blocked.{owner?"":" Ask your authorised school administrator to correct family or login records."}</p>
