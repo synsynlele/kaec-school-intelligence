@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { SchoolCustodianOverview } from "./school-custodian-overview";
 import { KsiBrand } from "@/components/branding/ksi-brand";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import {
@@ -245,6 +246,9 @@ export function SchoolDashboardClient() {
         </header>
 
         {error ? <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+
+        {(activeSchool.role === "owner" || activeSchool.role === "leader") &&
+          <SchoolCustodianOverview key={state.activeWorkspaceId} workspaceId={state.activeWorkspaceId} schoolRole={activeSchool.role} />}
 
         <section className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {([
