@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { SubjectGradebookScope } from "@/lib/supabase/database";
@@ -75,11 +77,11 @@ export function CbtGradebookTransfer({ scope, subjectId, learners, disabled, onB
       <p className="text-sm font-semibold">Objective maximum: {preview.destination_max}. Source mark ÷ source maximum × destination maximum, rounded to two decimals.</p>
       <div className="overflow-x-auto" role="region" aria-label="CBT transfer preview" tabIndex={0}>
         <table className="w-full text-left text-sm"><thead><tr><th className="p-2">Learner</th><th className="p-2">Source</th><th className="p-2">Converted</th><th className="p-2">Current</th><th className="p-2">Status</th></tr></thead>
-          <tbody>{preview.rows.map(row => <tr key={row.learner_id} className="border-t">
+          <tbody>{<RecordPages items={preview.rows} tableColumns={5} render={row => <tr key={row.learner_id} className="border-t">
             <th scope="row" className="p-2">{learners.find(learner => learner.id === row.learner_id)?.name ?? "Learner"}</th>
             <td className="p-2">{row.revision.earned == null ? "—" : `${row.revision.earned}/${row.revision.possible}`}</td><td className="p-2">{row.mark ?? "—"}</td>
             <td className="p-2">{row.existing ?? "—"}</td><td className="p-2">{status[row.state] ?? "Review required"}</td>
-          </tr>)}</tbody></table>
+          </tr>} />}</tbody></table>
       </div>
       <button className={action} type="button" disabled={disabled || busy || ready === 0} onClick={() => void run(apply)}>Confirm import {ready} objective marks</button>
     </>}

@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -108,7 +110,7 @@ export function StudentCurriculumLibraryPanel() {
 
       {payload.resources.length ? (
         <div className="mt-6 space-y-5">
-          {payload.resources.map((resource) => <CurriculumResourceCard key={resource.resource_id} resource={resource} />)}
+          {<RecordPages items={payload.resources}  render={(resource) => <CurriculumResourceCard key={resource.resource_id} resource={resource} />} />}
         </div>
       ) : null}
     </section>

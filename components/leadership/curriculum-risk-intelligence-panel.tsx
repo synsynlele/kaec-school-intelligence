@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -144,7 +146,7 @@ export function CurriculumRiskIntelligencePanel() {
         </div>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {payload.learning_risk.signals.map((signal) => (
+          {<RecordPages items={payload.learning_risk.signals}  render={(signal) => (
             <article key={signal.key} className={`rounded-2xl border p-5 ${severityClass(signal.severity)}`}>
               <div className="flex items-start justify-between gap-4">
                 <h3 className="font-bold leading-6">{signal.label}</h3>
@@ -152,7 +154,7 @@ export function CurriculumRiskIntelligencePanel() {
               </div>
               <p className="mt-3 text-sm leading-6 opacity-80">{signal.action}</p>
             </article>
-          ))}
+          )} />}
         </div>
         <p className="mt-5 text-xs leading-5 text-zinc-400">{payload.principle}</p>
       </div>
@@ -197,14 +199,14 @@ function CoverageTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, index) => (
+            {<RecordPages items={rows} tableColumns={4} render={(row, index) => (
               <tr key={`${row[nameKey] ?? "row"}-${index}`} className="border-b border-zinc-100 last:border-0">
                 <td className="py-3 pr-4 font-semibold text-zinc-900">{row[nameKey] ?? "Unassigned"}</td>
                 <td className="py-3 pr-4 text-zinc-700">{row.canonical_objectives}</td>
                 <td className="py-3 pr-4 text-zinc-700">{row.published_resources}</td>
                 <td className="py-3 text-zinc-700">{row.verified_aligned_objectives}</td>
               </tr>
-            ))}
+            )} />}
           </tbody>
         </table>
       </div>

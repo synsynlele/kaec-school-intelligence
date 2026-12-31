@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -164,7 +166,7 @@ export function StudentLearningLibrary() {
             No validated lesson matches this view yet. New validated lessons for your class will appear here automatically.
           </div>
         ) : (
-          filtered.map((resource) => <LearningResourceCard key={resource.lesson_id} resource={resource} />)
+          <RecordPages items={filtered} resetKey={JSON.stringify([subject,query])} keepMounted  render={(resource) => <LearningResourceCard key={resource.lesson_id} resource={resource} />} />
         )}
       </section>
     </main>

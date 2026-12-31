@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -169,7 +171,7 @@ export function SchoolCustodianOverview({workspaceId,schoolRole}: {workspaceId:s
         <button type="button" disabled={candidateBusy} className={buttonStyle} onClick={()=>{if(candidates){setCandidates(null);setCandidateError(null);}else void viewCandidates();}}>{candidates?"Close access management":candidateBusy?"Checking…":"Manage Guardian access"}</button>
       </div>
       {candidateError?<p role="alert" className="mt-2 text-sm text-[var(--ksi-muted)]">{candidateError}</p>:null}
-      {candidates && <ul className="mt-3 space-y-2">{candidates.length===0?<li className="text-sm text-[var(--ksi-muted)]">No eligible active school leaders. Create or restore a leader through Staff Access first.</li>:candidates.map(candidate=><li key={candidate.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ksi-line)] p-3"><div className="min-w-0"><p className="break-words text-sm font-semibold">{candidate.name}</p><p className="text-xs text-[var(--ksi-muted)]">{candidate.designated?"School Guardian · overview authorised":"School leader · no overview access"}</p></div><button type="button" className={buttonStyle} disabled={candidateBusy} onClick={()=>void changeCandidate(candidate)}>{candidate.designated?"Remove access":"Designate Guardian"}</button></li>)}</ul>}
+      {candidates && <ul className="mt-3 space-y-2">{candidates.length===0?<li className="text-sm text-[var(--ksi-muted)]">No eligible active school leaders. Create or restore a leader through Staff Access first.</li>:<RecordPages items={candidates}  listItem render={candidate=><li key={candidate.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ksi-line)] p-3"><div className="min-w-0"><p className="break-words text-sm font-semibold">{candidate.name}</p><p className="text-xs text-[var(--ksi-muted)]">{candidate.designated?"School Guardian · overview authorised":"School leader · no overview access"}</p></div><button type="button" className={buttonStyle} disabled={candidateBusy} onClick={()=>void changeCandidate(candidate)}>{candidate.designated?"Remove access":"Designate Guardian"}</button></li>} />}</ul>}
     </div>:null}
   </section>;
 }

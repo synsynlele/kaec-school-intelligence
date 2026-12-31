@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -162,7 +164,7 @@ export function StudentMasteryClient() {
       </section>
 
       <section className="mt-6 space-y-4">
-        {objectives.length ? objectives.map((item) => (
+        {objectives.length ? <RecordPages items={objectives} resetKey={subject}  render={(item) => (
           <article key={item.objective_id} className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -188,7 +190,7 @@ export function StudentMasteryClient() {
               </div>
             </div>
           </article>
-        )) : (
+        )} /> : (
           <div className="rounded-3xl border border-zinc-200 bg-white p-8 text-sm leading-6 text-zinc-600">
             No objective-level evidence is available yet. Complete learning activities and assessments so KSI can begin building your mastery graph.
           </div>

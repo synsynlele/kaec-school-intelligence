@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import Link from "next/link";
 import { useRef, FormEvent, useCallback, useEffect, useMemo, useState } from "react";
@@ -762,7 +764,7 @@ export function AssessmentClient() {
                   <p className="text-sm font-medium text-zinc-800">School resources (maximum 3)</p>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     {state.resources.length ? (
-                      state.resources.map((resource) => (
+                      <RecordPages items={state.resources}  render={(resource) => (
                         <label
                           key={resource.id}
                           className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-sm"
@@ -778,7 +780,7 @@ export function AssessmentClient() {
                             <span className="text-xs text-zinc-500">{resource.resource_type}</span>
                           </span>
                         </label>
-                      ))
+                      )} />
                     ) : (
                       <p className="text-sm text-zinc-500">No authorised resources are available in this workspace.</p>
                     )}
@@ -801,7 +803,7 @@ export function AssessmentClient() {
             <p className="mt-1 text-sm text-zinc-500">Open any saved assessment to review, edit or export it.</p>
             <div className="mt-5 grid gap-3">
               {state.assessments.length ? (
-                state.assessments.map((assessment) => (
+                <RecordPages items={state.assessments}  render={(assessment) => (
                   <button
                     type="button"
                     key={assessment.id}
@@ -817,7 +819,7 @@ export function AssessmentClient() {
                       {assessment.assessment_mode.replaceAll("_", " ")} · {assessment.status}
                     </p>
                   </button>
-                ))
+                )} />
               ) : (
                 <p className="rounded-2xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500">
                   No assessments yet.

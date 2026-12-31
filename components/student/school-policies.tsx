@@ -1,4 +1,6 @@
 "use client";
+
+import { RecordPages } from "@/components/shared/record-pages";
 import {useEffect,useState} from "react";
 import {KsiFeatureIcon} from "@/components/shared/ksi-feature-icon";
 import {getBrowserSupabaseClient} from "@/lib/supabase/client";
@@ -42,7 +44,7 @@ export function SchoolPolicies({viewer}:{viewer:Viewer}){
   {status==="error"&&<p role="status" className="text-sm text-slate-600">School policies are temporarily unavailable.</p>}
   {status==="ready"&&!policies.length&&<p className="text-sm text-slate-600">No policies have been shared with your account yet.</p>}
   {outstanding>0&&<p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{outstanding} {outstanding===1?"policy needs":"policies need"} your acknowledgement.</p>}
-  {policies.map(p=><details key={p.id} className="rounded-xl border border-slate-200 p-3 sm:p-4">
+  {<RecordPages items={policies}  render={p=><details key={p.id} className="rounded-xl border border-slate-200 p-3 sm:p-4">
    <summary className="cursor-pointer break-words py-2 font-semibold">{p.title}<span className="mt-1 block text-xs font-normal text-slate-600">{p.school} · Version {p.version}{p.acknowledgedAt?" · Acknowledged":p.acknowledgementRequired?" · Acknowledgement required":""}</span></summary>
    <div className="mt-3 space-y-3 break-words text-sm leading-6 text-slate-700">
     {p.effectiveDate&&<p><b>Effective date:</b> {p.effectiveDate}</p>}
@@ -51,7 +53,7 @@ export function SchoolPolicies({viewer}:{viewer:Viewer}){
     {p.acknowledgementRequired&&!p.acknowledgedAt&&<button type="button" disabled={busy!==null} onClick={()=>void acknowledge(p.id)} className="min-h-11 w-full rounded-xl bg-[#0B3268] px-3 py-2 font-semibold text-white disabled:opacity-50 sm:w-auto">{busy===p.id?"Recording…":"I have read and understood this policy"}</button>}
     {p.acknowledgedAt&&<p className="font-semibold text-emerald-800">Acknowledged on {new Date(p.acknowledgedAt).toLocaleDateString("en-NG",{timeZone:"Africa/Lagos"})}.</p>}
    </div>
-  </details>)}
+  </details>} />}
   {message&&<p role="status" className="text-sm font-semibold">{message}</p>}
  </section>;
 }

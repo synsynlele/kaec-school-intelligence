@@ -1,4 +1,6 @@
 "use client";
+
+import { RecordPages } from "@/components/shared/record-pages";
 import { SchoolConnectionIds } from "./school-connection-ids";
 import {useRef,useState} from "react";
 import {getBrowserSupabaseClient} from "@/lib/supabase/client";
@@ -40,7 +42,7 @@ export function StaffSync({workspace,onSelect}:{workspace:string;onSelect:(row:R
  <div className="flex flex-wrap gap-2">{[["Check sharing",null],["Enable sharing",true],["Disable sharing",false]].map(([label,value])=><button key={String(label)} type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" disabled={busy||!scope} onClick={()=>void run("staffSettings",value===null?{}:{enabled:value})}>{label}</button>)}<button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" disabled={busy||!scope} onClick={()=>void run("staffPreview")}>Find staff</button></div>
  {enabled!==null&&<p className="text-sm">Sharing: {enabled?"Enabled":"Disabled"}</p>}
  {error&&<p role="alert" className="break-words text-sm text-red-800">{error}</p>}
- {rows.map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div className="min-w-0"><p className="font-semibold">{row.name}</p><p className="break-all text-sm">{row.email}</p></div><button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={()=>onSelect(row)}>Use staff email</button></div>)}
+ {<RecordPages items={rows}  render={row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div className="min-w-0"><p className="font-semibold">{row.name}</p><p className="break-all text-sm">{row.email}</p></div><button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={()=>onSelect(row)}>Use staff email</button></div>} />}
  {rows.length>0&&<button type="button" className="min-h-11 rounded-lg border px-3" disabled={busy||!selection} onClick={()=>void run("staffLink",{after:pageStart})}>Link existing verified profiles on this page</button>}
  {notice&&<p role="status" className="text-sm">{notice}</p>}
  {receipt&&<p aria-label="Saved staff page receipt" className="text-xs text-emerald-900">Saved page receipt: {receipt.synced} linked · {receipt.review} to review · {new Date(receipt.updatedAt).toLocaleString("en-NG")}</p>}

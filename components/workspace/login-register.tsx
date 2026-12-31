@@ -1,4 +1,6 @@
 "use client";
+
+import { RecordPages } from "@/components/shared/record-pages";
 import { useEffect, useRef, useState } from "react";
 import { loginRegisterCsv, temporaryLoginText, type LoginRegisterRow, type NewTemporaryLogin } from "@/lib/learning/login-register";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -61,10 +63,10 @@ export function LoginRegister({kind,schoolId,rows,disabled=false}:{kind:Kind;sch
   {notice&&<p role="status" className="text-sm">{notice}</p>}
   <label className="block text-sm font-semibold">Search {title.toLowerCase()} logins<input className="mt-1 block min-h-11 w-full rounded-lg border px-3 py-2" type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Name, class, username"/></label>
   <div className="max-h-[28rem] overflow-auto divide-y">
-   {visible.map(row=><div key={row.id} className="py-3 text-sm">
+   {<RecordPages items={visible} resetKey={search}  render={row=><div key={row.id} className="py-3 text-sm">
     <strong>{row.name}</strong>{row.detail&&<span className="block text-xs">{row.detail}</span>}<span className="block break-all">Username: {row.username??"No school-issued username"}</span><span className="block text-xs text-zinc-600">{row.status}</span>
     {assigned&&<p className="break-all text-sm">Pre-assigned password: <strong>{assigned.find(item=>item.id===row.id)?.password??"Not available (changed, expired or not retained)"}</strong></p>}
-   </div>)}
+   </div>} />}
    {!visible.length&&<p className="text-sm">No matching logins.</p>}
   </div>
   <p className="text-xs text-zinc-600">A password reset is a separate explicit action on the person’s existing account. Opening or downloading this register never resets a password.</p>

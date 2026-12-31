@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -609,7 +611,7 @@ export function AcademicResourcesClient() {
                 </div>
               ) : (
                 <div className="mt-5 space-y-4">
-                  {visibleSchemeEntries.map((entry) => {
+                  {<RecordPages items={visibleSchemeEntries} resetKey={JSON.stringify([schemeSearch,schemeSort,classLevel,subject,term])}  render={(entry) => {
                     const objective = entry.learning_objectives.join(" ");
                     const hqlsHref = `/hqls?from=scheme&subject=${encodeURIComponent(entry.subject)}&classLevel=${encodeURIComponent(entry.class_level)}&topic=${encodeURIComponent(entry.topic)}&objective=${encodeURIComponent(objective)}&schemeEntry=${encodeURIComponent(entry.id)}`;
                     return (
@@ -642,7 +644,7 @@ export function AcademicResourcesClient() {
                         </div>
                       </article>
                     );
-                  })}
+                  }} />}
                 </div>
               )}
               {!filtering &&
@@ -700,13 +702,13 @@ export function AcademicResourcesClient() {
             </div>
             {visibleSchoolResources.length ? (
               <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {visibleSchoolResources.map((resource) => (
+                {<RecordPages items={visibleSchoolResources} resetKey={JSON.stringify([resourceSearch,resourceTypeFilter,resourceSort])}  render={(resource) => (
                   <article key={resource.id} className="rounded-2xl border border-zinc-200 bg-stone-50 p-4">
                     <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-emerald-800">{resource.resource_type.replaceAll("_", " ")}</span>
                     <h3 className="mt-3 font-bold">{resource.title}</h3>
                     <p className="mt-2 text-xs text-zinc-500">{resource.visibility === "private" ? "Private" : "School workspace"} · {resource.status}</p>
                   </article>
-                ))}
+                )} />}
               </div>
             ) : (
               <div className="mt-5 rounded-2xl bg-stone-50 p-6 text-sm text-zinc-600">

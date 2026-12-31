@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -132,7 +134,7 @@ export function ParentFeedback() {
       {!!history.items?.length && <div className="space-y-2">
         <h3 className="font-medium">My recent feedback</h3>
         <ul className="space-y-3">
-          {history.items.map((item) => <li key={item.id} className="rounded-md border p-3">
+          {<RecordPages items={history.items}  listItem render={(item) => <li key={item.id} className="rounded-md border p-3">
             <p className="capitalize">{item.category}</p>
             <p className="whitespace-pre-wrap break-words">{item.body}</p>
             <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString("en-NG")}</time>
@@ -141,7 +143,7 @@ export function ParentFeedback() {
               <p className="whitespace-pre-wrap break-words">{item.reply}</p>
               <time dateTime={item.repliedAt}>{new Date(item.repliedAt).toLocaleDateString("en-NG")}</time>
             </div>}
-          </li>)}
+          </li>} />}
         </ul>
       </div>}
     </section>

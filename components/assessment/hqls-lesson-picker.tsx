@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -38,7 +40,7 @@ export function HqlsLessonPicker({ lessons, subjects, classes, selectedIds, onAp
   const [subjectId, setSubjectId] = useState("");
   const [classId, setClassId] = useState("");
   const [pickerError, setPickerError] = useState<string | null>(null);
-  const [visibleLimit, setVisibleLimit] = useState(30);
+
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -84,7 +86,7 @@ export function HqlsLessonPicker({ lessons, subjects, classes, selectedIds, onAp
     setSubjectId("");
     setClassId("");
     setPickerError(null);
-    setVisibleLimit(30);
+
     setOpen(true);
   }
 
@@ -95,7 +97,7 @@ export function HqlsLessonPicker({ lessons, subjects, classes, selectedIds, onAp
 
   function toggleLesson(lesson: Lesson) {
     setPickerError(null);
-    setVisibleLimit(30);
+
     if (draftIds.includes(lesson.id)) {
       const remaining = draftIds.filter((id) => id !== lesson.id);
       if (!remaining.length) {
@@ -286,7 +288,7 @@ export function HqlsLessonPicker({ lessons, subjects, classes, selectedIds, onAp
                   value={search}
                   onChange={(event) => {
                     setSearch(event.target.value);
-                    setVisibleLimit(30);
+
                   }}
                   className="mt-2 min-h-12 w-full rounded-xl border border-zinc-300 bg-white px-3.5 text-base outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/10"
                 />
@@ -299,7 +301,7 @@ export function HqlsLessonPicker({ lessons, subjects, classes, selectedIds, onAp
                       onChange={(event) => {
                         setSubjectId(event.target.value);
                         setClassId("");
-                        setVisibleLimit(30);
+
                       }}
                       disabled={Boolean(reference)}
                       className="h-11 w-full min-w-0 rounded-xl border border-zinc-300 bg-white px-2 text-sm text-zinc-800 disabled:bg-zinc-100 disabled:text-zinc-500"
@@ -317,7 +319,7 @@ export function HqlsLessonPicker({ lessons, subjects, classes, selectedIds, onAp
                       value={reference?.class_id ?? classId}
                       onChange={(event) => {
                         setClassId(event.target.value);
-                        setVisibleLimit(30);
+
                       }}
                       disabled={Boolean(reference)}
                       className="h-11 w-full min-w-0 rounded-xl border border-zinc-300 bg-white px-2 text-sm text-zinc-800 disabled:bg-zinc-100 disabled:text-zinc-500"
@@ -349,7 +351,7 @@ export function HqlsLessonPicker({ lessons, subjects, classes, selectedIds, onAp
               >
                 {matchingLessons.length ? (
                   <>
-                    {matchingLessons.slice(0, visibleLimit).map((lesson) => {
+                    {<RecordPages items={matchingLessons} resetKey={JSON.stringify([search,subjectId,classId])} render={(lesson) => {
                       const checked = draftIds.includes(lesson.id);
                       const duplicateTopic = !checked && draftedLessons.some((item) =>
                         normalizedTopic(item.topic) === normalizedTopic(lesson.topic));
@@ -387,16 +389,8 @@ export function HqlsLessonPicker({ lessons, subjects, classes, selectedIds, onAp
                           {checked ? <span className="shrink-0 text-xs font-bold text-emerald-800">Added</span> : null}
                         </label>
                       );
-                    })}
-                    {matchingLessons.length > visibleLimit ? (
-                      <button
-                        type="button"
-                        onClick={() => setVisibleLimit((current) => current + 30)}
-                        className="my-3 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-800"
-                      >
-                        Show more lessons ({matchingLessons.length - visibleLimit} remaining)
-                      </button>
-                    ) : null}
+                    }} />}
+
                   </>
                 ) : (
                   <div className="py-10 text-center">

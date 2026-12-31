@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -64,7 +66,7 @@ export function ParentFeeSummary() {
     {unavailable === "not-linked" && <p role="status" className="text-sm text-slate-600">School fee records are not currently linked or available for this account. Contact your school.</p>}
     {unavailable === "temporary" && <p role="status" className="text-sm text-slate-600">Fees are temporarily unavailable. No balance can be confirmed right now.</p>}
     {!loading && !unavailable && fees.length === 0 && <p className="text-sm text-slate-600">No fee records are available yet. Contact your school if you need a receipt.</p>}
-    {fees.map(fee => <div key={fee.id} className="space-y-1 border-t border-slate-200 pt-3">
+    {<RecordPages items={fees}  render={fee => <div key={fee.id} className="space-y-1 border-t border-slate-200 pt-3">
       <h3 className="break-words font-medium">{fee.name}</h3>
       <p>{money(fee.paid)} paid of {money(fee.total)}</p>
       <p className="font-semibold">{money(fee.outstanding)} outstanding</p>
@@ -72,6 +74,6 @@ export function ParentFeeSummary() {
         disabled={Boolean(downloading)} onClick={()=>void downloadReceipt(fee.id)}>
         {downloading===fee.id ? "Downloading…" : "Download fee summary receipt"}
       </button>
-    </div>)}
+    </div>} />}
   </section>;
 }

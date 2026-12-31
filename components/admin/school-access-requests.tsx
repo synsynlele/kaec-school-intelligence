@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -147,7 +149,7 @@ export function SchoolAccessRequests() {
           <div className="mt-6 rounded-2xl bg-zinc-50 px-5 py-6 text-sm text-zinc-500">No pending school-owner requests.</div>
         ) : (
           <div className="mt-6 space-y-4">
-            {pending.map((request) => (
+            {<RecordPages items={pending} keepMounted render={(request) => (
               <article key={request.request_id} className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
                 <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
                   <div>
@@ -171,7 +173,7 @@ export function SchoolAccessRequests() {
                   </form>
                 </div>
               </article>
-            ))}
+            )} />}
           </div>
         )}
       </div>

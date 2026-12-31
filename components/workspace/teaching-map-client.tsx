@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -244,11 +246,11 @@ export function TeachingMapClient({ initialStaffId, initialClassId }: { initialS
         <form onSubmit={addAssignment} className={`mt-8 grid gap-4 rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm lg:items-end ${assignedStaff ? "lg:grid-cols-[1fr_1fr_auto]" : "lg:grid-cols-[1fr_1fr_1fr_auto]"}`}>
           <fieldset disabled={saving} className="max-h-60 space-y-2 overflow-y-auto">
             <legend className="font-semibold">Subjects to assign</legend>
-            {context.subjects.map(item => <label key={item.id} className="flex items-center gap-2">
+            {<RecordPages items={context.subjects} resetKey={classId}  render={item => <label key={item.id} className="flex items-center gap-2">
               <input type="checkbox" checked={subjectIds.includes(item.id)} onChange={() => setSubjectIds(current =>
                 current.includes(item.id) ? current.filter(id => id !== item.id) : [...current, item.id])} />
               {item.name}
-            </label>)}
+            </label>} />}
           </fieldset>
           {!assignedStaff && <SelectField label="Teacher" value={teacherId} onChange={setTeacherId} options={context.map.teachers.map((item) => ({ value: item.user_id, label: `${item.name} · ${item.role}` }))} />}
           <button
@@ -289,7 +291,7 @@ export function TeachingMapClient({ initialStaffId, initialClassId }: { initialS
           <div className="p-8 text-sm text-zinc-600">{initialStaffId ? "No teaching assignments for this staff member." : "No teaching assignments exist yet."}</div>
         ) : (
           <div className="divide-y divide-zinc-100">
-            {visibleAssignments.map((assignment) => (
+            {<RecordPages items={visibleAssignments} resetKey={classId}  render={(assignment) => (
               <div key={assignment.id} className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -311,7 +313,7 @@ export function TeachingMapClient({ initialStaffId, initialClassId }: { initialS
                   </button>
                 ) : null}
               </div>
-            ))}
+            )} />}
           </div>
         )}
         </div>

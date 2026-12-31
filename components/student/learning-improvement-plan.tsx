@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -33,7 +35,7 @@ export function LearningImprovementPlan({ viewer }: { viewer: "parent" | "learne
       {status === "loading" && <p role="status">Loading improvement plan…</p>}
       {status === "error" && <p role="alert">Could not load the improvement plan. Refresh to try again.</p>}
       {status === "ready" && plans.length === 0 && <p className="text-slate-600">The school has yet to publish an improvement plan.</p>}
-      {plans.map(plan => (
+      {<RecordPages items={plans}  render={plan => (
         <article key={plan.learner_id} className="space-y-3 rounded-2xl bg-emerald-50 p-4">
           {viewer === "parent" && <h3 className="font-bold">{plan.learner_name}</h3>}
           <dl className="space-y-3 break-words">
@@ -42,7 +44,7 @@ export function LearningImprovementPlan({ viewer }: { viewer: "parent" | "learne
             <div><dt className="font-semibold">{viewer === "parent" ? "How to help at home" : "What to practise next"}</dt><dd className="whitespace-pre-wrap">{plan.action}</dd></div>
           </dl>
         </article>
-      ))}
+      )} />}
     </section>
   );
 }

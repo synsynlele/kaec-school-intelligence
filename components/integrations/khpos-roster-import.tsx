@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useState, type FormEvent } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { ManualSyncReceipt } from "@/lib/integrations/manual-sync-receipt";
@@ -156,9 +158,9 @@ export function KhposRosterImport({workspace,classes,refresh}: {
       {receipt.review>review.length&&<p>Review unmatched learner records in the source and KSI directories. The saved receipt retains counts, not personal details.</p>}
     </div>}
     {!!review.length && <ul className="max-h-64 space-y-2 overflow-auto">
-      {review.map((item,index)=><li key={index} className="break-words rounded-lg border p-2 text-sm">
+      {<RecordPages items={review}  listItem render={(item,index)=><li key={index} className="break-words rounded-lg border p-2 text-sm">
         <strong>{[item.name,item.admission].filter(Boolean).join(" · ") || "Learner record"}</strong> {item.message}
-      </li>)}
+      </li>} />}
     </ul>}
   </section>;
 }

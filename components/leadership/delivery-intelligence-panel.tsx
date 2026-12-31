@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -127,7 +129,7 @@ function HealthList({
     <div className="rounded-2xl border border-zinc-200 p-5">
       <h3 className="font-bold text-zinc-950">{title}</h3>
       <div className="mt-4 space-y-3">
-        {rows.length ? rows.map((row) => (
+        {rows.length ? <RecordPages items={rows}  render={(row) => (
           <div key={`${labelKey}-${String(row[labelKey])}`} className="rounded-xl bg-zinc-50 p-4">
             <div className="flex items-center justify-between gap-3">
               <p className="font-semibold text-zinc-900">{String(row[labelKey] ?? "Unassigned")}</p>
@@ -138,7 +140,7 @@ function HealthList({
               <div><span className="text-zinc-500">Teacher review</span><p className="mt-1 font-bold text-zinc-900">{row.review_percent}%</p></div>
             </div>
           </div>
-        )) : <p className="text-sm text-zinc-500">No taught-lesson activity yet.</p>}
+        )} /> : <p className="text-sm text-zinc-500">No taught-lesson activity yet.</p>}
       </div>
     </div>
   );

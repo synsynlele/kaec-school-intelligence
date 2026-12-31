@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { familyLoginCoverage } from "@/lib/learning/setup-readiness";
 
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
@@ -275,7 +277,7 @@ export function FamilyAccessManager() {
             {visibleGroups.length === 0 && <p className="py-2 text-sm text-zinc-600">No learners match these filters.</p>}
             <div className="max-h-64 overflow-auto">{visibleGroups.map(([name, learners]) => <section key={name}>
               <h3 className="bg-stone-100 px-2 py-1 text-sm font-semibold">{name}</h3>
-              {learners.map((learner) => (
+              {<RecordPages items={learners} resetKey={JSON.stringify([search,classFilter])}  render={(learner) => (
               <label key={learner.id} className="flex items-center gap-2 p-1">
                 <input type="checkbox" checked={selected.includes(learner.id)} onChange={(event) => {
                   const checked = event.target.checked;
@@ -283,7 +285,7 @@ export function FamilyAccessManager() {
                 }} />
                 {learner.name} {learner.class_name && `· ${learner.class_name}`}
               </label>
-            ))}</section>)}</div>
+            )} />}</section>)}</div>
           </fieldset>
           <button type="submit" disabled={busy || selected.length === 0 || selected.length > 30 || (!editingParent && Boolean(credentials))}
             className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-50">{editingParent ? "Save portal access" : replaceRevoked ? "Issue replacement login" : "Issue login"}</button>
@@ -402,7 +404,7 @@ export function FamilyAccessManager() {
         <label className="block text-sm font-semibold">Search older logins
           <input type="search" value={parentSearch} onChange={event=>setParentSearch(event.target.value)} placeholder="Name, username or learner" className="mt-2 block min-h-11 w-full rounded-xl border border-zinc-300 px-3 py-2" />
         </label>
-        {visibleParents.map(parent=><details key={parent.id} className="rounded-lg border border-zinc-200 p-3"><summary className="cursor-pointer font-bold">{parent.name} · {parent.status}</summary><div className="mt-2 space-y-2 text-sm">{renderAccountActions(parent)}</div></details>)}
+        {<RecordPages items={visibleParents} resetKey={parentSearch}  render={parent=><details key={parent.id} className="rounded-lg border border-zinc-200 p-3"><summary className="cursor-pointer font-bold">{parent.name} · {parent.status}</summary><div className="mt-2 space-y-2 text-sm">{renderAccountActions(parent)}</div></details>} />}
       </details>}
 
     </div>

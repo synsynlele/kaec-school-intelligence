@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useState, type FormEvent } from "react";
 
 import { academicTerms, isAcademicTerm, reportingScope } from "@/lib/learning/academic-term";
@@ -167,7 +169,7 @@ export function LearningTermReports({ schoolId, classes }: { schoolId: string; c
             <fieldset disabled={busy} className="space-y-2">
               <legend className="mb-2 text-sm">Select the assessments to include.</legend>
               {missingSubjects > 0 && <p className="text-sm text-amber-900">{missingSubjects} enrolled subject(s) still need a selected result.</p>}
-              {report.assessments.map((item) => {
+              {<RecordPages items={report.assessments}  render={(item) => {
                 const { summary } = resultScores(item);
                 return <label key={item.id} className="flex items-center gap-2 rounded-lg border p-2 text-sm">
                   <input type="checkbox" checked={selection.includes(item.id)}
@@ -175,7 +177,7 @@ export function LearningTermReports({ schoolId, classes }: { schoolId: string; c
                   <span className="flex-1">{[item.subject, item.title].filter(Boolean).join(" · ")}</span>
                   <span>{summary}</span>
                 </label>;
-              })}
+              }} />}
               <button type="button" disabled={selection.length === 0 || missingSubjects > 0} onClick={() => void publish()}
                 className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-60">
                 Approve and publish report
@@ -186,12 +188,12 @@ export function LearningTermReports({ schoolId, classes }: { schoolId: string; c
             <details className="rounded-lg border p-3 text-sm">
               <summary className="cursor-pointer font-semibold">Withdrawal history ({history.length})</summary>
               <ul className="mt-2 space-y-2">
-                {history.map((entry) => (
+                {<RecordPages items={history}  listItem render={(entry) => (
                   <li key={entry.id} className="break-words">
                     <time dateTime={entry.withdrawn_at}>{new Date(entry.withdrawn_at).toLocaleDateString()}</time>
                     {" · "}{entry.reason}
                   </li>
-                ))}
+                )} />}
               </ul>
             </details>
           )}

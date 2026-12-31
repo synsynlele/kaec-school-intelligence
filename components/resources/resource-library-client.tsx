@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -424,7 +426,7 @@ export function ResourceLibraryClient() {
             </div>
           ) : visibleResources.length ? (
             <div className="divide-y divide-zinc-100">
-              {visibleResources.map((resource) => (
+              {<RecordPages items={visibleResources} resetKey={JSON.stringify([librarySearch,libraryType,librarySort])}  render={(resource) => (
                 <article key={resource.id} className="py-5 first:pt-6 last:pb-0">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
@@ -463,7 +465,7 @@ export function ResourceLibraryClient() {
                     </div>
                   </div>
                 </article>
-              ))}
+              )} />}
             </div>
           ) : (
             <div className="py-12 text-center text-sm text-zinc-500">No resources match your search and filters.</div>

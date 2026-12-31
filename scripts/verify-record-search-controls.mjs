@@ -28,7 +28,7 @@ for (const token of ['type="search"', "Clear", "sortOptions", "visibleCount", "t
 }
 
 const pagination = fs.readFileSync("components/shared/record-list-pagination.tsx", "utf8");
-for (const token of ["RecordPageSize", "20", "50", "100", "Previous", "Next", "totalItems"]) {
+for (const token of ["RecordPageSize", "10", "20", "50", "Previous", "Next", "totalItems"]) {
   if (!pagination.includes(token)) {
     throw new Error(`RecordListPagination is missing required UI contract: ${token}`);
   }

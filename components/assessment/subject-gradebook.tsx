@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -291,14 +293,14 @@ export function SubjectGradebook() {
           <p className="text-sm text-zinc-600 md:hidden">Swipe the table to see all marks.</p>
           <div role="region" aria-label="Subject marks" tabIndex={0} className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-emerald-900"><table className="ksi-gradebook-table w-full text-left text-sm">
             <thead><tr><th scope="col" className="p-2">Learner</th>{resultSections.map(([key,label]) => <th scope="col" className="p-2" key={key}>{label}</th>)}</tr></thead>
-            <tbody>{roster.learners.filter(item => enrolled(item, subject)).map(learner => (
+            <tbody>{<RecordPages items={roster.learners.filter(item => enrolled(item, subject))} tableColumns={resultSections.length + 1} render={learner => (
               <tr key={learner.id} className="border-t"><th scope="row" className="p-2">{learner.name}</th>
                 {resultSections.map(([key,label]) => <td className="p-1" key={key}><input aria-label={`${learner.name} ${label}`} className={`${field} w-24`} type="number" min={0} max={scores.maxima[key] ?? 100} step="any"
                   disabled={busy || roster.historical} value={scores.marks[learner.id]?.[key] ?? ""} onChange={(e) => {
                     const value = e.target.value === "" ? null : e.target.valueAsNumber;
                     setScores(current => ({ ...current, marks: { ...current.marks, [learner.id]: { ...current.marks[learner.id], [key]: value } } }));
                     setDirty(true);
-                  }} /></td>)}</tr>))}</tbody>
+                  }} /></td>)}</tr>)} />}</tbody>
           </table></div>
           {!roster.historical&&<button className={button} disabled={!dirty || busy}>Save subject marks</button>}
         </form>}
@@ -318,8 +320,8 @@ export function SubjectGradebook() {
           <p className="text-sm text-zinc-600 md:hidden">Swipe the table to see all subjects.</p>
           <div role="region" aria-label="Class results review" tabIndex={0} className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-emerald-900"><table className="ksi-gradebook-table w-full text-left text-sm">
             <thead><tr><th scope="col" className="p-2">Learner</th>{roster.subjects.map(item => <th scope="col" className="p-2" key={item.id}>{item.name}</th>)}</tr></thead>
-            <tbody>{roster.learners.map(learner => <tr className="border-t" key={learner.id}><th scope="row" className="p-2">{learner.name}</th>
-              {roster.subjects.map(item => <td className="p-2" key={item.id}>{result(learner, item)}</td>)}</tr>)}</tbody>
+            <tbody>{<RecordPages items={roster.learners} tableColumns={roster.subjects.length + 1} render={learner => <tr className="border-t" key={learner.id}><th scope="row" className="p-2">{learner.name}</th>
+              {roster.subjects.map(item => <td className="p-2" key={item.id}>{result(learner, item)}</td>)}</tr>} />}</tbody>
           </table></div>
           <label className="grid max-w-sm gap-1 text-sm font-semibold">
             Resumption date

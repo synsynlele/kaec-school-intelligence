@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -131,7 +133,7 @@ export function MasteryIntelligencePanel() {
         <h3 className="mt-2 text-xl font-bold text-zinc-950">Where leadership action is justified by repeated evidence</h3>
         {state.priority_objectives.length ? (
           <div className="mt-5 grid gap-4 lg:grid-cols-2">
-            {state.priority_objectives.map((item) => (
+            {<RecordPages items={state.priority_objectives}  render={(item) => (
               <article key={item.objective_id} className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
                 <div className="flex flex-wrap gap-2 text-xs font-bold">
                   <span className="rounded-full bg-white px-2.5 py-1 text-zinc-700">{item.class_name}</span>
@@ -142,7 +144,7 @@ export function MasteryIntelligencePanel() {
                 {item.topic ? <p className="mt-1 text-sm text-zinc-500">{item.topic}</p> : null}
                 <p className="mt-3 text-sm font-semibold text-zinc-700">Average mastery: {item.average_mastery_percent === null ? "Not scored" : `${Math.round(item.average_mastery_percent)}%`}</p>
               </article>
-            ))}
+            )} />}
           </div>
         ) : (
           <div className="mt-5 rounded-2xl bg-zinc-50 p-5 text-sm leading-6 text-zinc-600">
@@ -163,7 +165,7 @@ function GroupPanel({ title, rows, nameKey }: { title: string; rows: GroupMaster
     <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
       <h3 className="text-lg font-bold text-zinc-950">{title}</h3>
       <div className="mt-4 space-y-3">
-        {rows.map((row, index) => (
+        {<RecordPages items={rows}  render={(row, index) => (
           <div key={`${String(row[nameKey])}-${index}`} className="rounded-2xl bg-zinc-50 p-4">
             <div className="flex items-center justify-between gap-4">
               <p className="font-bold text-zinc-900">{row[nameKey] ?? "Unassigned"}</p>
@@ -176,7 +178,7 @@ function GroupPanel({ title, rows, nameKey }: { title: string; rows: GroupMaster
               <Small label="Building" value={row.evidence_building} />
             </div>
           </div>
-        ))}
+        )} />}
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { learnerLoginReadiness } from "@/lib/learning/setup-readiness";
 
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
@@ -358,7 +360,7 @@ export function StudentAccessManager() {
             <span aria-hidden="true" className="shrink-0 text-lg text-zinc-400 transition-transform group-open/class:rotate-90">›</span>
           </summary>
           <div className="divide-y divide-zinc-100 border-t border-emerald-100 bg-emerald-50/20">
-          {students.map((student) => {
+          {<RecordPages items={students} resetKey={JSON.stringify([search,classFilter,showArchived])} keepMounted  render={(student) => {
             const linked = linkedStudentIds.has(student.id);
             return (
               <div key={student.id} className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
@@ -413,7 +415,7 @@ export function StudentAccessManager() {
                 </details>
               </div>
             );
-          })}
+          }} />}
           </div>
         </details>)}
       </section>

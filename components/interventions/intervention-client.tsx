@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -402,7 +404,7 @@ export function InterventionClient() {
             </p>
             <div className="mt-4 grid gap-3">
               {state?.diagnoses.length ? (
-                state.diagnoses.map((diagnosis) => {
+                <RecordPages items={state.diagnoses}  render={(diagnosis) => {
                   const handoff = handoffByDiagnosis.get(diagnosis.id);
                   return (
                     <div key={diagnosis.id} className="rounded-2xl border border-zinc-200 p-4">
@@ -437,7 +439,7 @@ export function InterventionClient() {
                       </p>
                     </div>
                   );
-                })
+                }} />
               ) : (
                 <p className="rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500">
                   No final diagnosis is available yet. Complete diagnosis review and approval first.
