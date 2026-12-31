@@ -124,7 +124,7 @@ async function loadSetupContext(): Promise<SetupContext | null> {
       supabase.from("workspaces").select("*").eq("id", workspaceId).single(),
       supabase
         .from("workspace_members")
-        .select("role")
+        .select("role,status")
         .eq("workspace_id", workspaceId)
         .eq("user_id", user.id)
         .single(),
@@ -155,7 +155,7 @@ async function loadSetupContext(): Promise<SetupContext | null> {
 
   const workspace = workspaceResult.data;
   const membership = membershipResult.data;
-  if (!workspace || !membership) {
+  if (!workspace || !membership || membership.status !== "active") {
     throw new Error("Active workspace membership could not be resolved.");
   }
 
@@ -708,10 +708,19 @@ export function AcademicSetupClient({ initialStudentId }: { initialStudentId?: s
         {success ? <Message tone="success">{success}</Message> : null}
 
         {["owner", "admin"].includes(context.role) && (
-          <nav aria-label="Account access" className="mt-5 flex flex-wrap gap-3">
+          <nav aria-label="School setup" className="mt-5 flex flex-wrap gap-3">
+            <Link href="/setup/teaching-map" className="rounded-xl border border-emerald-900 px-4 py-2 font-semibold text-emerald-950">Teaching Map and subject enrolment</Link>
             <Link href="/setup/learner-access" className="rounded-xl border border-emerald-900 px-4 py-2 font-semibold text-emerald-950"><KsiFeatureIcon feature="learner" size="sm" /> Learner Access</Link>
             <Link href="/setup/family-access" className="rounded-xl border border-emerald-900 px-4 py-2 font-semibold text-emerald-950"><KsiFeatureIcon feature="family" size="sm" /> Family Access</Link>
           </nav>
+        )}
+
+        {context.workspace.workspace_type === "school" && ["owner", "admin"].includes(context.role) && (
+          <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4 text-sm">
+            <h2 className="font-semibold">Before term assessments</h2>
+            <p className="mt-2">Review class and learner records, assign teachers and confirm each class’s subject enrolment in Teaching Map, then check Learner and Family Access.</p>
+            <p className="mt-2">{context.classes.filter(item => item.active && !item.academic_session?.trim()).length} active classes without a session · {context.students.filter(item => item.active && !context.classes.some(c => c.active && c.id === item.class_id)).length} active learners without an active class.</p>
+          </section>
         )}
 
         <AcademicRecordsDirectory

@@ -1,5 +1,7 @@
 "use client";
 
+import { learnerLoginReadiness } from "@/lib/learning/setup-readiness";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -267,6 +269,7 @@ export function StudentAccessManager() {
 
   if (!context) return null;
   const activeStudents = context.students.filter(item => item.active);
+  const readiness = learnerLoginReadiness(activeStudents.map(student => student.id), context.accounts);
   const groups = groupAccessLearners(context.students.filter(item => item.active !== showArchived), (student) =>
     (student.class_id && classNames.get(student.class_id)) || "No class assigned");
   const query = search.trim().toLowerCase();
@@ -335,7 +338,7 @@ export function StudentAccessManager() {
       <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
         <div className="border-b border-zinc-200 px-6 py-5">
           <h2 className="text-lg font-bold text-zinc-950">{showArchived ? "Archived learners" : "Active learners"}</h2>
-          {!showArchived && <p className="mt-1 text-sm text-zinc-500">{activeStudents.filter(item => linkedStudentIds.has(item.id)).length} of {activeStudents.length} active learners linked.</p>}
+          {!showArchived && <p className="mt-1 text-sm text-zinc-500">{activeStudents.filter(item => linkedStudentIds.has(item.id)).length} of {activeStudents.length} active learners linked. Account records: {readiness.activated} active, {readiness.pending} temporary password to change, {readiness.review} inactive or needing review, {readiness.noAccount} without an account record. Confirm sign-in with learners before rollout.</p>}
           <button type="button" disabled={busyId !== null} className="mt-2 min-h-11 font-semibold text-emerald-900 underline" onClick={() => {
             setClassFilter("");
             setSearch("");

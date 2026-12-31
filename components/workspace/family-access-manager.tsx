@@ -1,5 +1,7 @@
 "use client";
 
+import { familyLoginCoverage } from "@/lib/learning/setup-readiness";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -207,6 +209,7 @@ export function FamilyAccessManager() {
     .filter(([, learners]) => learners.length);
 
   const parentQuery = parentSearch.trim().toLowerCase();
+  const familyCoverage = familyLoginCoverage(setup.learners.map(learner => learner.id), setup.parents);
   const activeLearnerNames = new Map(setup.learners.map(learner => [learner.id, learner.name]));
   const portalAccounts = setup.parents.map(parent => ({
     ...parent,
@@ -323,6 +326,11 @@ export function FamilyAccessManager() {
     <div className="space-y-6">
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-900">{error}</p>}
       {message && <p role="status">{message}</p>}
+      <section className="rounded-xl border border-zinc-200 bg-white p-4 text-sm">
+        <h2 className="font-semibold">Family portal setup</h2>
+        <p className="mt-2">{setup.parents.filter(parent => parent.status === "Active").length} activated · {setup.parents.filter(parent => parent.status === "Awaiting activation").length} awaiting activation · {setup.parents.filter(parent => parent.status === "Expired").length} expired.</p>
+        <p className="mt-2">{familyCoverage === null ? "Learner link coverage is unavailable." : `${familyCoverage} of ${setup.learners.length} active learners have a linked activated parent account.`} Review family records and issue or reset access only for confirmed contacts.</p>
+      </section>
       {credentials && (
         <section ref={credentialsRef} className="scroll-mt-4 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <h2 className="font-semibold"><KsiFeatureIcon feature="security" size="md" />Share these details privately</h2>

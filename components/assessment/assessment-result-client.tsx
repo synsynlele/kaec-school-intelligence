@@ -61,7 +61,7 @@ export function AssessmentResultClient({ assessmentId }: { assessmentId: string 
   const router = useRouter();
   const [state, setState] = useState<ResultState | null>(null);
   const [assigning, setAssigning] = useState(false);
-  const [assignment, setAssignment] = useState<{ enabled: boolean; opensAt: string | null; closesAt: string | null } | null>(null);
+  const [assignment, setAssignment] = useState<{ enabled: boolean; opensAt: string | null; closesAt: string | null; delivery?: { confirmed: boolean; classCount: number | null; eligibleCount: number | null; unconfirmedCount: number | null } } | null>(null);
   const [opensAt, setOpensAt] = useState("");
   const [closesAt, setClosesAt] = useState("");
   const [scheduleError, setScheduleError] = useState("");
@@ -208,7 +208,7 @@ export function AssessmentResultClient({ assessmentId }: { assessmentId: string 
         source_id: state.assessment.id, opens_at: window.opensAt, closes_at: window.closesAt,
       });
       if (error) throw new Error(error.message);
-      setAssignment({ ...window, enabled: true });
+      setAssignment(previous => ({ ...previous, ...window, enabled: true }));
     } catch (caught) {
       setScheduleError(caught instanceof Error ? caught.message : "The CBT could not be scheduled.");
     } finally {
@@ -271,6 +271,15 @@ export function AssessmentResultClient({ assessmentId }: { assessmentId: string 
             <button type="button" onClick={() => void downloadPdf("marking", "docx")} disabled={downloadingMode !== null} className="min-h-11 rounded-xl border border-zinc-300 px-4 py-2.5 text-sm font-semibold text-zinc-800 disabled:opacity-50">Download Guide Word</button>
           </div>
         </div>
+        {assignment?.delivery && <div className="mt-4 rounded-xl border border-zinc-200 p-3 text-sm" role="status">
+          {assignment.delivery.confirmed ? (
+            <>
+              <p><strong>{assignment.delivery.eligibleCount} of {assignment.delivery.classCount}</strong> class learners can access this work.</p>
+              {!!assignment.delivery.unconfirmedCount && <p className="font-semibold">Unconfirmed subject enrolment: {assignment.delivery.unconfirmedCount} {assignment.delivery.unconfirmedCount === 1 ? "learner" : "learners"}. Verify the roster with school leadership before sending or scheduling.</p>}
+            </>
+          ) : <p className="font-semibold">The subject, class and academic session could not be confirmed. Check the assessment details before opening learner access.</p>}
+          <Link href="/setup/teaching-map" className="font-semibold underline">Class subjects and enrolment</Link>
+        </div>}
         {(kind === "assignment" || kind === "project") && <ClassWorkPublisher
           key={state.assessment.id} assessmentId={state.assessment.id}
           className={state.className} classId={state.assessment.class_id} kind={kind}
@@ -278,6 +287,7 @@ export function AssessmentResultClient({ assessmentId }: { assessmentId: string 
         />}
         <section className="mt-6 space-y-3 rounded-2xl border border-emerald-900/15 bg-emerald-50/60 p-4">
           <h2 className="font-semibold">CBT &amp; score sheet</h2>
+          <p className="text-sm">Subject CBTs open only for learners whose enrolment includes this subject in the assessment class and session. School leadership should confirm the class subject enrolment before the exam. <Link href="/setup/teaching-map" className="font-semibold underline">Class subjects and enrolment</Link></p>
           {state.assessment.status === "validated" && state.assessment.class_id && (
             <Link href={`/assessment/score-sheet?assessment=${encodeURIComponent(state.assessment.id)}`}
               className="inline-block rounded-xl bg-emerald-900 px-4 py-2 text-sm font-semibold text-white">Enter marks</Link>

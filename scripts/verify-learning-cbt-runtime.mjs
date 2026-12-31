@@ -858,6 +858,83 @@ await db.exec(`reset role; update workspaces set access_status='active' where id
 assert.equal(await portalIdentity(), null, 'disabled learner account denies identity');
 await db.exec("reset role; set role anon;");
 await assert.rejects(portalIdentity(), /permission denied/);
+// Delivery scope migration: legacy own evidence remains, but new access is exact.
+await db.exec(`reset role;
+  alter table classes add column if not exists active boolean default true;
+  update student_accounts set active=true where user_id='${id(2)}';
+  update assessments set subject_id='${id(80)}' where id='${source}';
+  insert into classes(id,workspace_id,name,academic_session) values ('${id(201)}','${id(4)}','Other class','2026/2027');
+  insert into auth.users(id) values ('${id(202)}'),('${id(203)}');
+  insert into students(id,workspace_id,class_id,active,display_name) values
+    ('${id(204)}','${id(4)}','${id(201)}',true,'Other class learner'),
+    ('${id(205)}','${id(4)}','${id(5)}',true,'Unconfirmed learner');
+  insert into student_accounts(user_id,student_id,workspace_id,active) values
+    ('${id(202)}','${id(204)}','${id(4)}',true),('${id(203)}','${id(205)}','${id(4)}',true);
+  insert into workspace_members(user_id,workspace_id,role,status) values
+    ('${id(202)}','${id(4)}','student','active'),('${id(203)}','${id(4)}','student','active');
+  insert into private.learning_subject_enrolments(workspace_id,class_id,academic_session,student_id,subject_ids) values
+    ('${id(4)}','${id(5)}','2026/2027','${id(95)}',array['${id(81)}'::uuid]),
+    ('${id(4)}','${id(201)}','2026/2027','${id(204)}',array['${id(80)}'::uuid]);
+  insert into assessments(id,workspace_id,class_id,title,status,subject_id,blueprint,assessment_mode) values
+    ('${id(206)}','${id(4)}','${id(5)}','English exam','validated','${id(80)}','{"academicSession":"2026/2027"}',null),
+    ('${id(207)}','${id(4)}','${id(5)}','English project','validated','${id(80)}','{"academicSession":"2026/2027","assessmentKind":"project"}','project'),
+    ('${id(208)}','${id(4)}','${id(5)}','Common class activity','validated',null,'{"academicSession":"2026/2027"}',null),
+    ('${id(209)}','${id(4)}','${id(5)}','Wrong session','validated','${id(80)}','{"academicSession":"2025/2026"}',null);
+  insert into assessment_items(id,assessment_id,position,content,item_type,answer_key,marks) values
+    ('${id(210)}','${id(206)}',1,'{"prompt":"Choose B","options":["a","b"]}','objective','{"correctAnswer":"b"}',3),
+    ('${id(211)}','${id(207)}',1,'{"prompt":"Build it"}','project',null,3),
+    ('${id(212)}','${id(208)}',1,'{"prompt":"Choose B","options":["a","b"]}','objective','{"correctAnswer":"b"}',3),
+    ('${id(213)}','${id(209)}',1,'{"prompt":"Choose B","options":["a","b"]}','objective','{"correctAnswer":"b"}',3);
+`);
+await db.exec(readFileSync(new URL('../supabase/migrations/20261124153000_learning_class_work.sql', import.meta.url), 'utf8'));
+await db.exec(`insert into private.learning_cbts(id,assessment_id,workspace_id,class_id,title,questions,assigned_by,cbt_enabled)
+  values ('${id(214)}','${id(208)}','${id(4)}','${id(5)}','Legacy common activity', '[]','${id(1)}',true);`);
+await db.exec(readFileSync(new URL('../supabase/migrations/20261231093000_learning_delivery_enrolment.sql', import.meta.url), 'utf8'));
+await db.exec(`set role authenticated; set app.uid = '${id(1)}'`);
+const deliveryStatus=() => scalar('select get_learning_cbt_staff_status($1) as value',[id(206)]);
+assert.deepEqual((await deliveryStatus()).delivery,{confirmed:true,classCount:3,eligibleCount:1,unconfirmedCount:1});
+const subjectCbt = await scalar('select assign_learning_cbt($1) as value',[id(206)]);
+const commonCbt = await scalar('select assign_learning_cbt($1) as value',[id(208)]);
+assert.equal(commonCbt,id(214));
+await assert.rejects(scalar('select assign_learning_cbt($1) as value',[id(209)]), /academic session/);
+await scalar("select manage_learning_class_work($1,'publish') as value",[id(207)]);
+assert.equal((await deliveryStatus()).enabled,true);
+for(const user of [94,202,203,3]){
+  await db.exec(`set app.uid='${id(user)}'`);
+  assert.deepEqual(await scalar('select get_learning_cbts($1) as value',[subjectCbt]),[]);
+  assert.deepEqual(await scalar('select get_my_learning_class_work($1) as value',[id(207)]),[]);
+  await assert.rejects(scalar('select submit_learning_cbt($1,$2) as value',[subjectCbt,'{}']),/CBT unavailable/);
+}
+await db.exec(`set app.uid='${id(203)}'`);
+assert.equal((await scalar('select get_learning_cbts($1) as value',[commonCbt])).length,1);
+await db.exec(`set app.uid='${id(2)}'`);
+assert.equal((await scalar('select get_learning_cbts($1) as value',[subjectCbt])).length,1);
+assert.equal((await scalar('select get_my_learning_class_work($1) as value',[id(207)])).length,1);
+assert.equal((await scalar('select get_learning_cbts($1) as value',[scheduled]))[0].feedback.earned,3,'legacy own feedback survives migration');
+const boundaryResult=await scalar('select submit_learning_cbt($1,$2) as value',[subjectCbt,JSON.stringify({[id(210)]:'b'})]);
+assert.equal(boundaryResult.earned,3);
+await db.exec(`set app.uid='${id(17)}'`);
+await saveEnrolment([id(95)], [id(80),id(81)]);
+await db.exec(`set app.uid='${id(1)}'`);
+assert.deepEqual((await deliveryStatus()).delivery,{confirmed:true,classCount:3,eligibleCount:2,unconfirmedCount:1});
+await db.exec(`set app.uid='${id(94)}'`);
+assert.equal(await deliveryStatus(),null);
+assert.equal((await scalar('select get_learning_cbts($1) as value',[subjectCbt])).length,1);
+assert.equal((await scalar('select get_my_learning_class_work($1) as value',[id(207)])).length,1);
+await db.exec(`reset role; update assessments set subject_id='${id(81)}' where id in ('${id(206)}','${id(207)}');
+  update private.learning_subject_enrolments set subject_ids=array['${id(81)}'::uuid] where student_id='${id(6)}';
+  set role authenticated; set app.uid='${id(2)}'`);
+assert.equal((await scalar('select get_learning_cbts($1) as value',[subjectCbt]))[0].feedback.earned,3);
+assert.deepEqual(await scalar('select submit_learning_cbt($1,$2) as value',[subjectCbt,'{}']),boundaryResult);
+await db.exec(`set app.uid='${id(1)}'`);
+await assert.rejects(db.query('select restart_learning_cbt($1,$2)',[id(206),id(6)]),/unavailable/);
+await db.exec(`set app.uid='${id(2)}'`);
+assert.deepEqual(await scalar('select get_my_learning_class_work($1) as value',[id(207)]),[]);
+await db.exec(`reset role; update workspace_members set status='inactive' where user_id='${id(94)}'; set role authenticated; set app.uid='${id(94)}'`);
+await assert.rejects(scalar('select get_learning_cbts($1) as value',[subjectCbt]),/active learner account/);
+assert.deepEqual(await scalar('select get_my_learning_class_work($1) as value',[id(207)]),[]);
+await assert.rejects(scalar('select submit_learning_cbt($1,$2) as value',[subjectCbt,'{}']),/active learner account/);
+console.log('Exact subject/class/session delivery, explicit enrolment, legacy common work and historical own feedback passed.');
 await db.close();
 console.log('Learner portal identity check passed: active learner, staff denied, revoked membership, suspended school, disabled account, anonymous denied.');
 console.log('CBT migration passed PostgreSQL checks for assignment, school isolation, answer visibility, grading and submission retries.');

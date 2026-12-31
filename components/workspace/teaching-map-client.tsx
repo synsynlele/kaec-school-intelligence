@@ -220,6 +220,20 @@ export function TeachingMapClient({ initialStaffId, initialClassId }: { initialS
       {error ? <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div> : null}
       {notice ? <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div> : null}
 
+      {canManage && !initialStaffId && (
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4 text-sm">
+          <h2 className="font-semibold">Class setup checks</h2>
+          <p className="mt-2">Review classes without active teaching assignments and confirm each learner’s actual subjects. A class with one assignment may still need other subjects.</p>
+          {context.classes.filter(item => !context.map.assignments.some(link => link.active && link.class_id === item.id)).length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {context.classes.filter(item => !context.map.assignments.some(link => link.active && link.class_id === item.id)).map(item => (
+                <button key={item.id} type="button" className="rounded-lg border px-3 py-2 font-semibold text-emerald-900" onClick={() => { setClassId(item.id); setSubjectIds([]); setNotice(null); }}>{item.name} · no active assignment</button>
+              ))}
+            </div>
+          ) : <p className="mt-2">{context.classes.length ? "All listed classes have at least one active teaching assignment." : "No active classes are configured."}</p>}
+        </section>
+      )}
+
       <div className="mt-6 flex flex-wrap items-end gap-4">
         <SelectField label="Class" value={classId} onChange={(id) => { setClassId(id); setSubjectIds([]); setNotice(null); }}
           options={context.classes.map(item => ({ value: item.id, label: item.name }))} />

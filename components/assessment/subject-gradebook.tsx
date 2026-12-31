@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { CbtGradebookTransfer } from "@/components/assessment/cbt-gradebook-transfer";
 import { ImprovementPlanEditor } from "@/components/assessment/improvement-plan-editor";
 import { LearningSubjectEnrolment } from "@/components/assessment/learning-subject-enrolment";
 import { academicTerms, isAcademicTerm, reportingScope } from "@/lib/learning/academic-term";
@@ -301,6 +302,15 @@ export function SubjectGradebook() {
           </table></div>
           {!roster.historical&&<button className={button} disabled={!dirty || busy}>Save subject marks</button>}
         </form>}
+        {subject && !roster.historical && (dirty || !(subject.sheet?.maxima.objective ?? 0)) && <p className="text-sm">Save the subject marks and set an Objective maximum above zero to import CBT marks.</p>}
+        {subject && !roster.historical && !dirty && (subject.sheet?.maxima.objective ?? 0)>0 && <CbtGradebookTransfer
+          key={`${scope.target_class}:${scope.school_session}:${scope.school_term}:${scope.report_period}:${subject.id}:${JSON.stringify(subject.sheet)}`}
+          scope={scope} subjectId={subject.id} learners={roster.learners} disabled={busy || selectionChanged} onBusyChange={setBusy}
+          onImported={async count => { await perform(async () => {
+            const updated = await open(scope);
+            select(updated.subjects.find(({ id }) => id === subject.id) ?? null);
+            setFeedback({ error: false, text: `${count} CBT objective marks imported. Official reports were not published.` });
+          }); }} />}
         {roster.can_publish && <section className="space-y-3 rounded-xl border p-4">
           <h3 className="font-semibold">Review and publish class results</h3>
           {roster.learners.some(item => !item.subjects) && <p role="status" className="text-sm text-amber-900">Confirm subject enrolment for every learner before publishing. Only selected subjects appear on each report.</p>}

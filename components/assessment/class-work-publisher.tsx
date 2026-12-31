@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FiSend } from "react-icons/fi";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -48,8 +49,9 @@ export function ClassWorkPublisher({ assessmentId, className, classId, kind, eli
     <section className="mt-6 space-y-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 sm:p-5">
       <h2 className="flex items-center gap-2 font-bold text-indigo-950"><FiSend aria-hidden="true" /> Send {kind} to learners</h2>
       <p className="text-sm text-slate-700">{eligible
-        ? `Share the learner instructions and tasks with ${className}.`
+        ? `Share the learner instructions and tasks with enrolled learners in ${className}.`
         : "Link an active class and validate this work before publishing."}</p>
+      <p className="text-sm">Subject work is available only to learners enrolled in that subject and class session. <Link href="/setup/teaching-map" className="font-semibold underline">Confirm class subject enrolment</Link> before publishing.</p>
       {publication && <p role="status" className="text-sm font-semibold text-emerald-900">
         {publication.class_id === classId ? "Published to the learner portal." : "The class has changed. Publish again to share this work with the current class."}
       </p>}
