@@ -401,7 +401,7 @@ export function LearningCbtClient() {
               <summary className="font-semibold text-slate-800">Completed assessments ({submitted})</summary>
               <p className="mt-2 text-sm text-slate-600">Your submitted work and feedback remain available here.</p>
               <div className="mt-3 space-y-2">
-                {<RecordPages items={completedCbts} render={item => (
+                {<RecordPages items={completedCbts} defaultSize={10} render={item => (
                   <button key={item.id} type="button" disabled={busy} onClick={() => void open(item.id)}
                     className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-left hover:bg-indigo-50 disabled:opacity-60">
                     <span className="min-w-0 break-words font-semibold">{item.title}</span>

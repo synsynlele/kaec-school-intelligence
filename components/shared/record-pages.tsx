@@ -40,18 +40,19 @@ export function useRecordPage<T>(records: readonly T[] | null | undefined, reset
 
 /** Paginate already loaded, authorized rows. No fetches, sorting, or selection changes. */
 export function RecordPages<T>({
-  items, render, resetKey, tableColumns, listItem = false, keepMounted = false,
+  items, render, resetKey, tableColumns, listItem = false, keepMounted = false, defaultSize = 20,
 }: {
   items: readonly T[] | null | undefined;
   render: (item: T, index: number) => ReactNode;
   resetKey?: string;
   tableColumns?: number;
+  defaultSize?: RecordPageSize;
   listItem?: boolean;
   /** Preserve input drafts on screens with row-local or uncontrolled form state. */
   keepMounted?: boolean;
 }) {
   const all = items ?? [];
-  const view = useRecordPage(all, resetKey);
+  const view = useRecordPage(all, resetKey, defaultSize);
   const pager = all.length > 10 ? <RecordListPagination compact page={view.page} pageSize={view.pageSize}
     totalItems={all.length} onPageChange={view.setPage} onPageSizeChange={view.setPageSize} /> : null;
   const control = pager ? tableColumns ? <tr className="print:hidden"><td colSpan={tableColumns} className="p-2"><div className="w-full max-w-[calc(100vw-5rem)] sm:max-w-none">{pager}</div></td></tr> :

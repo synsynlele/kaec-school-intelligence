@@ -406,7 +406,8 @@ try{
  assert(await evaluate("!document.querySelector('#completed-assessments').open"),"Feedback history starts collapsed");
  await evaluate("document.querySelector('#completed-assessments summary').click()");
  assert(await evaluate("document.querySelector('#completed-assessments').open"),"Feedback history can expand");
- assert(await evaluate("document.querySelectorAll('#completed-assessments > div button').length===10"),"History uses ten-record pages");
+ assert(await evaluate("document.querySelectorAll('#completed-assessments > div > button').length===10"),"History uses ten-record pages by default");
+ assert(await evaluate("JSON.stringify(Array.from(document.querySelectorAll('#completed-assessments select option')).map(o=>o.value)) === JSON.stringify(['10','20','50'])"),"History offers all requested page sizes");
  await evaluate("Array.from(document.querySelectorAll('#completed-assessments button')).find(b=>b.textContent==='Next').click()");
  assert(await evaluate("document.querySelector('#completed-assessments').textContent.includes('Completed practice 12')"),"Older submissions remain accessible");
  await evaluate("Array.from(document.querySelectorAll('#completed-assessments button')).find(b=>b.textContent.includes('Completed practice 12')).click()");
