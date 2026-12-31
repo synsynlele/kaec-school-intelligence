@@ -109,7 +109,7 @@ export async function POST(request: Request) {
       try {
         const schedule=await rosterSchedule({school_id:input.school,campus_id:input.campus,
           workspace_id:input.workspace,source_class_id:input.sourceClass,
-          destination_class_id:input.classId,term_id:input.term},user.id,input.enabled);
+          destination_class_id:input.classId,term_id:input.term},input.enabled);
         return json({schedule});
       } catch {
         return json({error:"Could not manage the roster schedule."},503);

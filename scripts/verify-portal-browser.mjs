@@ -135,6 +135,11 @@ try{
      }
      if(rpc==="lesson_stages")return json(deny?[]:lessonFixture.stages.map(stage=>({stage_number:stage.stageNumber,content:stage})));
      if(rpc==="hqls_fidelity_checks")return json({passed:true,score:100});
+     if(mode==="term-delivery"&&rpc==="assessments")return json({id:lessonId,workspace_id:schoolId,title:"Synthetic English exam",assessment_mode:"mixed",status:"validated",source_lesson_id:null,class_id:"00000000-0000-4000-8000-000000000092",subject_id:"00000000-0000-4000-8000-000000000093",blueprint:{academicSession:"2026/2027",term:"Second Term"},source_context:[],updated_at:"2026-12-30T00:00:00Z"});
+     if(mode==="term-delivery"&&rpc==="assessment_items")return json([{id:lessonId,position:1,item_type:"objective",marks:3,content:{prompt:"Choose B",options:["a","b"]},answer_key:{correctAnswer:"b"},marking_guide:{}}]);
+     if(mode==="term-delivery"&&rpc==="get_learning_cbt_staff_status")return json({enabled:false,opensAt:null,closesAt:null,delivery:{confirmed:true,classCount:3,eligibleCount:1,unconfirmedCount:1}});
+     if(mode==="term-delivery"&&rpc==="subjects")return json({name:"English"});
+     if(mode==="term-delivery"&&rpc==="classes")return json({name:"JSS2"});
      if(rpc==="subjects")return json(mode==="manual-sync"?[]:mode?.startsWith("term-")?[{id:"00000000-0000-4000-8000-000000000093",name:"Mathematics"}]:{name:"Mathematics"});
      if(rpc==="classes")return json(mode==="manual-sync"||mode?.startsWith("term-")?[{id:"00000000-0000-4000-8000-000000000092",workspace_id:schoolId,name:"JSS 2",academic_session:"2026/2027",active:true}]:{name:"JSS 2"});
      if(rpc==="students"&&mode==="manual-sync")return json([]);
@@ -599,6 +604,11 @@ try{
  await until(()=>evaluate("document.body.textContent.includes('Second Term synthetic topic')"),"Second term resources selected");
  await delay(1800);
  assert(await evaluate("!document.body.textContent.includes('First Term synthetic topic')&&document.body.textContent.includes('Second Term synthetic topic')"),"Late first-term response cannot overwrite selected resources");
+ // Assessments clearly disclose who can participate before scheduling.
+ await size(390,667);await navigate("/assessment/result?assessment=00000000-0000-4000-8000-000000000091&fixture=term-delivery");
+ await until(()=>evaluate("document.body.textContent.includes('1 of 3')&&document.body.textContent.includes('Unconfirmed subject enrolment: 1 learner')"),"Actual class enrolment warning");
+ assert(await evaluate("Array.from(document.querySelectorAll('a')).some(a=>a.textContent==='Class subjects and enrolment'&&a.getAttribute('href')==='/setup/teaching-map')"),"Management link for enrolment");
+ assert(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),"Delivery readiness warning fits mobile width");
  // Exercise the actual Academic Setup owner UI against receipt-aware synthetic routes.
  await size(390,667);await navigate("/setup?fixture=manual-sync");
  await until(()=>evaluate("Array.from(document.querySelectorAll('section h2')).some(h=>h.textContent==='Import learners from KHP-OS')"),"Manual roster owner setup");

@@ -1,5 +1,7 @@
 "use client";
 
+import { enrolmentReadiness } from "@/lib/learning/setup-readiness";
+
 import { useState, type FormEvent } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -108,7 +110,7 @@ export function LearningSubjectEnrolment({ schoolId, classes, defaultOpen = fals
       {notice && <p className="mt-3 text-sm" role="status">{notice}</p>}
       {roster && (
         <form onSubmit={save} className="mt-4 space-y-3 border-t pt-4">
-          <p className="text-sm">{roster.learners.filter((learner) => learner.subjects?.every((id) => roster.subjects.some((subject) => subject.id === id))).length} of {roster.learners.length} learners have current subject selections.</p>
+          <p className="text-sm">{roster.learners.filter(learner => enrolmentReadiness(learner.subjects, new Set(roster.subjects.map(subject => subject.id))) === "Current").length} of {roster.learners.length} learners have current subject selections.</p>
           {!roster.learners.length && <p className="text-sm">There are no active learners in this class.</p>}
           {!roster.subjects.length && <p className="text-sm">Add teaching assignments for this class to make subjects available.</p>}
           {roster.learners.length > 0 && roster.subjects.length > 0 && (
@@ -123,7 +125,7 @@ export function LearningSubjectEnrolment({ schoolId, classes, defaultOpen = fals
                   {roster.learners.map((learner) => (
                     <label key={learner.id} className="flex min-h-10 items-center gap-2 text-sm">
                       <input type="checkbox" checked={learners.includes(learner.id)} onChange={() => toggleLearner(learner)} />
-                      <span>{learner.name} · {learner.subjects ? `${learner.subjects.length} subjects recorded` : "Enrolment missing"}</span>
+                      <span>{learner.name} · {enrolmentReadiness(learner.subjects, new Set(roster.subjects.map(subject => subject.id))) === "Current" ? `${learner.subjects?.length} subjects recorded` : enrolmentReadiness(learner.subjects, new Set(roster.subjects.map(subject => subject.id))) === "Missing" ? "Enrolment missing" : "Review changed subjects"}</span>
                     </label>
                   ))}
                 </fieldset>

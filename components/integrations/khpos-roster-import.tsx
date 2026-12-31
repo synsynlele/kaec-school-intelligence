@@ -59,6 +59,18 @@ export function KhposRosterImport({workspace,classes,refresh}: {
     finally{setBusy(false);}
   }
 
+  async function disableLegacySchedule() {
+    const scope=selection();
+    if(busy||!scope||!window.confirm("Disable the old automatic import schedule for this school and KSI class?"))return;
+    setBusy(true);setError("");setNotice("");
+    try{
+      const result=await request({action:"scheduleKhpos",...scope,enabled:false});
+      if(result.schedule?.enabled)throw new Error("The schedule flag is still enabled. Try again.");
+      setNotice("Legacy automatic roster sync is disabled. Import history is unchanged.");
+    }catch(cause){setError(cause instanceof Error?cause.message:"Could not disable the old schedule.");}
+    finally{setBusy(false);}
+  }
+
   async function importClass(event:FormEvent) {
     event.preventDefault();
     const scope=selection();
@@ -99,7 +111,7 @@ export function KhposRosterImport({workspace,classes,refresh}: {
 
   return <section className="mt-6 space-y-3 rounded-2xl border border-emerald-200 bg-white p-4">
     <h2 className="text-lg font-bold">Import learners from KHP-OS</h2>
-    <p className="text-sm text-zinc-700">Enable campus sharing under Learners in KHP-OS, then copy the school ID shown there. Import one class and term at a time.</p>
+    <p className="text-sm text-zinc-700">Enable campus sharing under Learners in KHP-OS, then copy the school ID shown there. Import one class and term at a time. Imports run only when you request them.</p>
     <label className="block space-y-1 text-sm font-semibold">KHP-OS school ID
       <input className={control} value={school} disabled={busy} onChange={event=>{
         setSchool(event.target.value);setSource("");setDestination("");setChoices(undefined);setReceipt(null);setReview([]);setError("");setNotice("");
@@ -130,6 +142,11 @@ export function KhposRosterImport({workspace,classes,refresh}: {
         <button className={button} disabled={busy||!source||!destination}>{busy?"Working…":receipt?.complete?"Import again":receipt?"Resume import":"Import or resume"}</button>
         <button type="button" className={button} disabled={busy||!source||!destination} onClick={()=>void checkReceipt()}>Check last import</button>
       </div>
+      <details className="text-sm">
+        <summary className="cursor-pointer">Legacy schedule</summary>
+        <p>Automatic roster sync no longer runs. Disable any saved legacy schedule flag for this class without deleting history.</p>
+        <button type="button" className={button} disabled={busy||!source||!destination} onClick={()=>void disableLegacySchedule()}>Disable legacy schedule</button>
+      </details>
     </form>}
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
     {notice&&<p role="status" className="text-sm text-emerald-900">{notice}</p>}

@@ -33,6 +33,7 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
   try {
    const data=await api(action,input);
    if(action==="settings")setEnabled(data.enabled);
+   else if(action==="schedule")setNotice("Legacy automatic family sync is disabled. Previous sync history is unchanged.");
    else {setRows(data.rows);setAfter(data.after);setChecked([]);setTargets({});setResults({});setReceipts(data.receipts??[]);setNotice(data.rows.length?"Review the source families before importing.":"No shared parent records found.");}
   } catch(cause){setError(cause instanceof Error?cause.message:"Family synchronisation failed.");}
   finally{setBusy(false);}
@@ -57,7 +58,7 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
  }
  return <details className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-white p-3">
   <summary className="cursor-pointer font-bold">Synchronise with KHP-OS</summary>
-  <p className="text-sm text-zinc-600">Pair the same school, sync learners first, and approve family sharing on the source platform. Existing contact details and relationships are not overwritten. Imported family links do not grant portal access.</p>
+  <p className="text-sm text-zinc-600">Pair the same school, sync learners first, and approve family sharing on the source platform. Existing contact details and relationships are not overwritten. Imported family links do not grant portal access. Synchronisation runs only when you select records and request it.</p>
   <SchoolConnectionIds key={workspace} workspace={workspace} onSelect={id=>{if(busy)return;setScope(id);setEnabled(null);setRows([]);setChecked([]);setAfter(null);setResults({});setReceipts([]);}} />
   <label className="block text-sm font-semibold">Paired KHP-OS school ID
    <input className={field} value={scope} disabled={busy} onChange={e=>{setScope(e.target.value.trim());setEnabled(null);setRows([]);setChecked([]);setAfter(null);setResults({});setReceipts([]);}} placeholder="School ID from KHP-OS" />
@@ -66,6 +67,11 @@ export function FamilySync({workspace,parents,onChanged}:{workspace:string;paren
   <button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("settings",{enabled:true})}>Enable sharing</button>
   <button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("settings",{enabled:false})}>Disable sharing</button>
   <button type="button" className={button} disabled={busy||!scope} onClick={()=>void run("preview")}>Preview parents</button></div>
+  <details className="text-sm">
+    <summary className="cursor-pointer">Legacy schedule</summary>
+    <p>Automatic family sync no longer runs. If this school had a legacy schedule, disable its saved flag without deleting history.</p>
+    <button type="button" className={button} disabled={busy||!scope} onClick={()=>{if(window.confirm("Disable the old automatic family schedule for the paired school?"))void run("schedule",{enabled:false});}}>Disable legacy schedule</button>
+  </details>
   {enabled!==null&&<p className="text-sm">Sharing: {enabled?"Enabled":"Disabled"}</p>}
   {error&&<p role="alert" className="break-words text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="text-sm">{notice}</p>}
