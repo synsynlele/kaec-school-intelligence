@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { enrolmentReadiness } from "@/lib/learning/setup-readiness";
 
 import { useState, type FormEvent } from "react";
@@ -122,22 +124,22 @@ export function LearningSubjectEnrolment({ schoolId, classes, defaultOpen = fals
                     setLearners(learners.length === roster.learners.length ? [] : roster.learners.map(item => item.id));
                     setSubjects([]);
                   }}>{learners.length === roster.learners.length ? "Clear learner selection" : "Select all learners"}</button>
-                  {roster.learners.map((learner) => (
+                  {<RecordPages items={roster.learners}  render={(learner) => (
                     <label key={learner.id} className="flex min-h-10 items-center gap-2 text-sm">
                       <input type="checkbox" checked={learners.includes(learner.id)} onChange={() => toggleLearner(learner)} />
                       <span>{learner.name} · {enrolmentReadiness(learner.subjects, new Set(roster.subjects.map(subject => subject.id))) === "Current" ? `${learner.subjects?.length} subjects recorded` : enrolmentReadiness(learner.subjects, new Set(roster.subjects.map(subject => subject.id))) === "Missing" ? "Enrolment missing" : "Review changed subjects"}</span>
                     </label>
-                  ))}
+                  )} />}
                 </fieldset>
                 <fieldset disabled={busy} className="space-y-2">
                   <legend className="mb-2 text-sm font-semibold">Subjects</legend>
-                  {roster.subjects.map(({ id, name }) => (
+                  {<RecordPages items={roster.subjects}  render={({ id, name }) => (
                     <label key={id} className="flex min-h-10 items-center gap-2 text-sm">
                       <input type="checkbox" checked={subjects.includes(id)}
                         onChange={() => setSubjects(subjects.includes(id) ? subjects.filter((subject) => subject !== id) : [...subjects, id])} />
                       {name}
                     </label>
-                  ))}
+                  )} />}
                 </fieldset>
               </div>
               <p className="text-sm">Saving replaces the subject list for each selected learner. Select a group to apply the same subjects, or one learner to edit their electives.</p>

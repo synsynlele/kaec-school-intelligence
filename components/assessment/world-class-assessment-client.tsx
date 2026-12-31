@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { isAcademicTerm } from "@/lib/learning/academic-term";
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
@@ -1493,7 +1495,7 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
                   </p>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     {state.resources.length ? (
-                      state.resources.map((resource) => (
+                      <RecordPages items={state.resources}  render={(resource) => (
                         <label
                           key={resource.id}
                           className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-sm"
@@ -1513,7 +1515,7 @@ export function WorldClassAssessmentClient({ editorOnly = false }: { editorOnly?
                             </span>
                           </span>
                         </label>
-                      ))
+                      )} />
                     ) : (
                       <p className="text-sm text-zinc-500">
                         No authorised resources are available in this workspace.

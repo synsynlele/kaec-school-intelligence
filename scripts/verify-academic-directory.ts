@@ -49,7 +49,7 @@ for (const requirement of [
   "RecordListPagination",
   "changeTab",
   "expandedRoster",
-  "visibleRoster.map((student)",
+  "items={visibleRoster}",
   "toggleClass",
   "aria-controls={isClassExpanded",
   "Search students in this class",

@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
@@ -290,7 +292,7 @@ export function SchoolAccessClient() {
             <p className="font-semibold text-zinc-900">No school workspaces found.</p>
           </div>
         ) : (
-          schools.map((school) => (
+          <RecordPages items={schools} keepMounted render={(school) => (
             <article key={school.id} className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
               <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                 <div className="max-w-2xl">
@@ -339,7 +341,7 @@ export function SchoolAccessClient() {
                 </form>
               </div>
             </article>
-          ))
+          )} />
         )}
       </section>
     </main>

@@ -1,4 +1,6 @@
 "use client";
+
+import { RecordPages } from "@/components/shared/record-pages";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -77,19 +79,19 @@ export function AnnualPromotion({schoolId,onChanged}:{schoolId:string;onChanged:
   {notice&&<p role="status" className="rounded-lg bg-slate-50 p-3 text-sm">{notice}</p>}
   {preview&&<section className="space-y-3 rounded-xl border p-3">
    <h3 className="font-bold">{preview.sourceClass}: {preview.sourceSession} → {preview.targetSession}</h3>
-   {preview.completed?<><p className="text-sm font-semibold text-emerald-800">Completed promotion history (read-only)</p>{preview.learners.map(l=><div key={l.id} className="border-t py-2 text-sm"><strong>{l.name}</strong> · {l.outcome}{l.destination? " · "+l.destination:""}</div>)}<Link href="/assessment/class-results" className="text-sm font-bold text-emerald-900 underline">View previous class results or download published reports</Link></>:<>
+   {preview.completed?<><p className="text-sm font-semibold text-emerald-800">Completed promotion history (read-only)</p>{<RecordPages items={preview.learners}  render={l=><div key={l.id} className="border-t py-2 text-sm"><strong>{l.name}</strong> · {l.outcome}{l.destination? " · "+l.destination:""}</div>} />}<Link href="/assessment/class-results" className="text-sm font-bold text-emerald-900 underline">View previous class results or download published reports</Link></>:<>
     <p className="text-sm">{preview.learners.length} active learners · {remaining} awaiting published Third Term terminal report(s).</p>
     {!ready&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">You can review and plan now. Final promotion is blocked until the ending year, and every learner’s Third Term terminal report is published.</p>}
     {preview.learners.length>0&&<>
      <label className="block text-sm font-semibold">Set a destination for the class<select className={field} disabled={busy} value={groupDestination} onChange={e=>setGroupDestination(e.target.value)}><option value="">Choose next class</option>{preview.destinations?.map(d=><option key={d.name} value={d.name}>{d.name} · {d.exists?"existing":"create in next session"}</option>)}</select></label>
      <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={!groupDestination||busy} onClick={()=>{setConfirmed(false);setDecisions(Object.fromEntries(preview.learners.map(l=>[l.id,{decision:"continue",destination:groupDestination}])));}}>Set destination for all</button>
       <button type="button" className="rounded-lg border px-3 py-2 text-sm font-bold" disabled={busy} onClick={()=>{if(window.confirm("Mark every learner for graduation review? Nothing is archived yet.")){setConfirmed(false);setDecisions(Object.fromEntries(preview.learners.map(l=>[l.id,{decision:"graduate",destination:""}])));}}}>Mark all for graduation review</button></div>
-     <div className="divide-y">{preview.learners.map(l=><div className="space-y-1 py-3 text-sm" key={l.id}>
+     <div className="divide-y">{<RecordPages items={preview.learners}  render={l=><div className="space-y-1 py-3 text-sm" key={l.id}>
        <strong>{l.name}</strong>{l.reference&&<p className="text-xs text-zinc-600">{l.reference}</p>}<p className={l.finalReport?"text-emerald-800":"text-amber-800"}>{l.finalReport?"Final report published":"Final report pending"}</p>
        <label className="block">Next-session decision for {l.name}<select className={field} disabled={busy}
         value={decisions[l.id]?.decision==="graduate"?"graduate":decisions[l.id]?.destination?"class:"+decisions[l.id].destination:""} onChange={e=>setDecision(l.id,e.target.value==="graduate"?{decision:"graduate",destination:""}:e.target.value.startsWith("class:")?{decision:"continue",destination:e.target.value.slice(6)}:undefined)}>
         <option value="">Choose decision</option>{preview.destinations?.map(d=><option key={d.name} value={"class:"+d.name}>{d.name===preview.sourceClass?"Retain in ":"Move to "}{d.name}</option>)}<option value="graduate">Graduate / alumni</option></select></label>
-      </div>)}</div>
+      </div>} />}</div>
      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={!ready||!reviewed||busy} onChange={e=>setConfirmed(e.target.checked)}/><span>I have reviewed all learner decisions, the academic year has ended, and I understand the old class becomes historical. Graduation archives access; previous school records remain.</span></label>
      <button type="button" className={button} disabled={!ready||!reviewed||!confirmed||busy} onClick={()=>void apply()}>Complete annual promotion</button>
     </>}

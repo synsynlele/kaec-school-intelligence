@@ -1,5 +1,8 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+import { RecordListPagination, type RecordPageSize } from "@/components/shared/record-list-pagination";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -99,7 +102,7 @@ type EditDraft = {
   sourceReference: string;
 };
 
-const PAGE_SIZE = 50;
+const DEFAULT_PAGE_SIZE: RecordPageSize = 20;
 const INITIAL_FILTERS: Filters = {
   documentId: "",
   status: "pending",
@@ -202,6 +205,7 @@ export function SchemeReviewClient() {
   const [pageData, setPageData] = useState<ReviewPagePayload | null>(null);
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [offset, setOffset] = useState(0);
+  const [pageSize, setPageSize] = useState<RecordPageSize>(DEFAULT_PAGE_SIZE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [rowNotes, setRowNotes] = useState<Record<string, string>>({});
   const [bulkNote, setBulkNote] = useState("");
@@ -248,6 +252,7 @@ export function SchemeReviewClient() {
     activeWorkspaceId: string,
     activeFilters: Filters,
     activeOffset: number,
+    activeLimit: RecordPageSize,
   ) {
     const supabase = getBrowserSupabaseClient();
     const { data, error: rpcError } = await supabase.rpc(
@@ -258,7 +263,7 @@ export function SchemeReviewClient() {
         target_status: activeFilters.status,
         target_class_level: activeFilters.classLevel || null,
         target_term: activeFilters.term || null,
-        target_limit: PAGE_SIZE,
+        target_limit: activeLimit,
         target_offset: activeOffset,
       },
     );
@@ -270,6 +275,7 @@ export function SchemeReviewClient() {
     activeWorkspaceId: string,
     activeFilters: Filters,
     activeOffset: number,
+    activeLimit: RecordPageSize = pageSize,
   ) {
     setPageLoading(true);
     setError(null);
@@ -278,9 +284,25 @@ export function SchemeReviewClient() {
         activeWorkspaceId,
         activeFilters,
         activeOffset,
+        activeLimit,
       );
-      setPageData(nextPage);
+      if (activeOffset > 0 && activeOffset >= nextPage.total) {
+        const lastOffset = Math.max(0, (Math.ceil(nextPage.total / activeLimit)-1)*activeLimit);
+        const lastPage = await fetchPage(activeWorkspaceId, activeFilters, lastOffset, activeLimit);
+        setOffset(lastOffset);
+        setSelected(new Set());
+        setPageData(lastPage);
+      } else {
+        setOffset(nextPage.offset);
+        setPageData(nextPage);
+      }
+      setPageSize(activeLimit);
     } catch (caught) {
+      // Preserve the visible page/scope when the requested page could not load.
+      setFilters(filters);
+      setOffset(pageData?.offset ?? 0);
+      setPageSize(pageSize);
+      setSelected(new Set());
       setError(messageFrom(caught, "The review queue could not be refreshed."));
     } finally {
       setPageLoading(false);
@@ -294,10 +316,17 @@ export function SchemeReviewClient() {
     try {
       const [nextConsole, nextPage] = await Promise.all([
         fetchConsole(workspaceId),
-        fetchPage(workspaceId, filters, offset),
+        fetchPage(workspaceId, filters, offset, pageSize),
       ]);
       setConsoleData(nextConsole);
-      setPageData(nextPage);
+      if (offset > 0 && offset >= nextPage.total) {
+        const lastOffset = Math.max(0, (Math.ceil(nextPage.total / pageSize)-1)*pageSize);
+        setOffset(lastOffset);
+        setSelected(new Set());
+        setPageData(await fetchPage(workspaceId, filters, lastOffset, pageSize));
+      } else {
+        setPageData(nextPage);
+      }
     } catch (caught) {
       setError(messageFrom(caught, "The curriculum review console could not be refreshed."));
     } finally {
@@ -347,7 +376,7 @@ export function SchemeReviewClient() {
           : INITIAL_FILTERS;
         const [nextConsole, nextPage] = await Promise.all([
           fetchConsole(activeWorkspaceId),
-          fetchPage(activeWorkspaceId, initialFilters, 0),
+          fetchPage(activeWorkspaceId, initialFilters, 0, DEFAULT_PAGE_SIZE),
         ]);
         if (cancelled) return;
         setWorkspaceId(activeWorkspaceId);
@@ -401,13 +430,9 @@ export function SchemeReviewClient() {
   );
   const quarantinedDocuments =
     consoleData?.documents.filter((document) => blockerFrom(document.metadata)) ?? [];
-  const canGoNext = Boolean(
-    pageData && pageData.offset + pageData.limit < pageData.total,
-  );
-  const canGoPrevious = offset > 0;
 
   function changeFilters(patch: Partial<Filters>) {
-    if (!workspaceId) return;
+    if (!workspaceId || pageLoading || action) return;
     const nextFilters = { ...filters, ...patch };
     setFilters(nextFilters);
     setOffset(0);
@@ -417,7 +442,7 @@ export function SchemeReviewClient() {
   }
 
   function movePage(nextOffset: number) {
-    if (!workspaceId) return;
+    if (!workspaceId || pageLoading || action) return;
     const safeOffset = Math.max(0, nextOffset);
     setOffset(safeOffset);
     setSelected(new Set());
@@ -425,7 +450,16 @@ export function SchemeReviewClient() {
     void refreshPage(workspaceId, filters, safeOffset);
   }
 
+  function changePageSize(size: RecordPageSize) {
+    if (!workspaceId || pageLoading || action) return;
+    setOffset(0);
+    setSelected(new Set());
+    setNotice(null);
+    void refreshPage(workspaceId, filters, 0, size);
+  }
+
   function toggleEntry(entryId: string) {
+    if (pageLoading) return;
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(entryId)) next.delete(entryId);
@@ -435,6 +469,7 @@ export function SchemeReviewClient() {
   }
 
   function togglePageSelection() {
+    if (pageLoading) return;
     setSelected((current) => {
       const next = new Set(current);
       if (allSelectableSelected) {
@@ -705,14 +740,14 @@ export function SchemeReviewClient() {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-800">
               Provenance quarantine
             </p>
-            {quarantinedDocuments.map((document) => (
+            {<RecordPages items={quarantinedDocuments}  render={(document) => (
               <div key={document.id} className="mt-3">
                 <p className="font-semibold text-zinc-950">{document.filename}</p>
                 <p className="mt-1 text-sm leading-6 text-zinc-700">
                   {blockerFrom(document.metadata)}
                 </p>
               </div>
-            ))}
+            )} />}
           </section>
         ) : null}
 
@@ -863,6 +898,7 @@ export function SchemeReviewClient() {
               {selectableEntries.length > 0 ? (
                 <button
                   type="button"
+                  disabled={pageLoading || Boolean(action)}
                   onClick={togglePageSelection}
                   className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
                 >
@@ -900,7 +936,7 @@ export function SchemeReviewClient() {
                           type="checkbox"
                           aria-label={`Select ${entry.subject} ${entry.week_label}`}
                           checked={selected.has(entry.id)}
-                          disabled={promoted || inactiveDocuments.has(entry.document_id) || Boolean(action)}
+                          disabled={pageLoading || promoted || inactiveDocuments.has(entry.document_id) || Boolean(action)}
                           onChange={() => toggleEntry(entry.id)}
                           className="h-4 w-4 rounded border-zinc-300 accent-emerald-800 disabled:opacity-30"
                         />
@@ -1015,27 +1051,14 @@ export function SchemeReviewClient() {
             </div>
           )}
 
-          <div className="flex items-center justify-between border-t border-zinc-200 px-5 py-4">
-            <button
-              type="button"
-              disabled={!canGoPrevious || pageLoading}
-              onClick={() => movePage(offset - PAGE_SIZE)}
-              className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Previous
-            </button>
-            <p className="text-xs font-medium text-zinc-500">
-              Page {pageData.total === 0 ? 0 : Math.floor(offset / PAGE_SIZE) + 1} of {Math.ceil(pageData.total / PAGE_SIZE)}
-            </p>
-            <button
-              type="button"
-              disabled={!canGoNext || pageLoading}
-              onClick={() => movePage(offset + PAGE_SIZE)}
-              className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Next
-            </button>
+          <div className="space-y-2 border-t border-zinc-200 px-5 py-4">
+            <p className="text-xs text-zinc-600">Selections apply to the current server page. Changing page or page size clears the selection before loading new records.</p>
+            <fieldset disabled={pageLoading || Boolean(action)}>
+              <RecordListPagination page={Math.floor(offset / pageSize)+1} pageSize={pageSize} totalItems={pageData.total}
+                onPageChange={page => movePage((page-1)*pageSize)} onPageSizeChange={changePageSize} />
+            </fieldset>
           </div>
+
         </section>
       </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-export type RecordPageSize = 20 | 50 | 100;
+export type RecordPageSize = 10 | 20 | 50;
 
 type RecordListPaginationProps = {
   page: number;
@@ -25,11 +25,11 @@ export function RecordListPagination({
   const lastItem = Math.min(safePage * pageSize, totalItems);
 
   return (
-    <div
-      className={`flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white ${compact ? "px-3 py-2.5" : "px-4 py-3"} sm:flex-row sm:items-center sm:justify-between`}
+    <div role="navigation" aria-label="Record pages"
+      className={`print:hidden flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white ${compact ? "px-3 py-2.5" : "px-4 py-3"} sm:flex-row sm:items-center sm:justify-between`}
     >
       <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
-        <span>
+        <span aria-live="polite">
           Showing <span className="font-semibold text-zinc-800">{firstItem}–{lastItem}</span> of{" "}
           <span className="font-semibold text-zinc-800">{totalItems}</span>
         </span>
@@ -37,15 +37,16 @@ export function RecordListPagination({
           <span className="font-medium text-zinc-600">Per page</span>
           <select
             value={pageSize}
-            onChange={(event) =>
-              onPageSizeChange(Number(event.target.value) as RecordPageSize)
-            }
-            className="min-h-9 rounded-lg border border-zinc-300 bg-white px-2 text-xs font-semibold text-zinc-800 outline-none focus:border-emerald-700"
+            onChange={(event) => {
+              event.stopPropagation();
+              onPageSizeChange(Number(event.target.value) as RecordPageSize);
+            }}
+            className="min-h-11 rounded-lg border border-zinc-300 bg-white px-2 text-xs font-semibold text-zinc-800 outline-none focus:border-emerald-700"
             aria-label="Records per page"
           >
+            <option value={10}>10</option>
             <option value={20}>20</option>
             <option value={50}>50</option>
-            <option value={100}>100</option>
           </select>
         </label>
       </div>
@@ -55,7 +56,7 @@ export function RecordListPagination({
           type="button"
           disabled={safePage <= 1 || totalItems === 0}
           onClick={() => onPageChange(safePage - 1)}
-          className="min-h-9 rounded-lg border border-zinc-300 px-3 text-xs font-semibold text-zinc-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="min-h-11 rounded-lg border border-zinc-300 px-3 text-xs font-semibold text-zinc-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Previous
         </button>
@@ -66,7 +67,7 @@ export function RecordListPagination({
           type="button"
           disabled={safePage >= totalPages || totalItems === 0}
           onClick={() => onPageChange(safePage + 1)}
-          className="min-h-9 rounded-lg border border-zinc-300 px-3 text-xs font-semibold text-zinc-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="min-h-11 rounded-lg border border-zinc-300 px-3 text-xs font-semibold text-zinc-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Next
         </button>

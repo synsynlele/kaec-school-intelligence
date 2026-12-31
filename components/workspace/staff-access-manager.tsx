@@ -1,4 +1,6 @@
 "use client";
+
+import { RecordPages } from "@/components/shared/record-pages";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { StaffSync } from "./staff-sync";
 
@@ -321,7 +323,7 @@ export function StaffAccessManager() {
           </label>
           {visibleStaff.length === 0 && <p className="text-sm text-zinc-600">No matching staff records.</p>}
           <ul className="divide-y divide-zinc-100">
-            {visibleStaff.map((member) => {
+            {<RecordPages items={visibleStaff} resetKey={JSON.stringify([staffSearch,showFormer])}  listItem render={(member) => {
               const canAssign = member.status === "active" && ["owner", "admin", "leader", "teacher"].includes(member.role);
               const canManage = member.user_id !== context.viewerId && member.role !== "owner"
                 && (member.role !== "admin" || context.viewerRole === "owner");
@@ -358,7 +360,7 @@ export function StaffAccessManager() {
                     </details>}
                 </li>
               );
-            })}
+            }} />}
           </ul>
         </> : <p className="mt-3 text-sm text-zinc-600">The staff directory is unavailable until the school database is updated.</p>}
         </div>
@@ -381,12 +383,12 @@ export function StaffAccessManager() {
           <p className="px-6 py-5 text-sm text-zinc-500">{redeemedInvites.length ? "No redeemed invitations match your search." : "No staff invitations have been redeemed."}</p>
         ) : (
           <div className="divide-y divide-zinc-100">
-            {visibleInvites.map(invite => (
+            {<RecordPages items={visibleInvites} resetKey={inviteSearch}  render={invite => (
               <div key={invite.invite_id} className="px-6 py-4">
                 <p className="break-all font-semibold text-zinc-950">{invite.invited_email}</p>
                 <p className="mt-1 text-sm text-zinc-500">{invite.invited_role} · Redeemed {new Date(invite.redeemed_at!).toLocaleString()}</p>
               </div>
-            ))}
+            )} />}
           </div>
         )}
         <details className="border-t border-zinc-200 px-6 py-4">

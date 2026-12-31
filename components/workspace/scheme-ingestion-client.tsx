@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -333,7 +335,7 @@ export function SchemeIngestionClient() {
         </div>
 
         <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {context.scheme.documents.map((document) => (
+          {<RecordPages items={context.scheme.documents}  render={(document) => (
             <article
               key={document.id}
               className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5"
@@ -354,7 +356,7 @@ export function SchemeIngestionClient() {
                 {document.approved} approved
               </p>
             </article>
-          ))}
+          )} />}
         </div>
       </section>
 
@@ -378,7 +380,7 @@ export function SchemeIngestionClient() {
             </div>
           ) : null}
 
-          {context.queue.entries.map((entry) => {
+          {<RecordPages items={context.queue.entries}  render={(entry) => {
             const note = reviewNotes[entry.id] ?? "";
             const noteReady = note.trim().length > 0;
             const busy = busyId === entry.id;
@@ -504,7 +506,7 @@ export function SchemeIngestionClient() {
                 ) : null}
               </article>
             );
-          })}
+          }} />}
         </div>
       </section>
 

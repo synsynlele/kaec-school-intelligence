@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useState } from "react";
 import { FiArrowLeft, FiArrowRight, FiCalendar, FiClipboard, FiLayers } from "react-icons/fi";
@@ -118,7 +120,7 @@ export function LearningClassWork({ items, error: loadError, remove }:
           {!items && !loadError && <p role="status" className="text-sm text-slate-600">Loading class work…</p>}
           {items?.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Your teachers have yet to publish class work.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
-            {items?.map(item => {
+            {<RecordPages items={items}  render={item => {
               const Icon = item.kind === "project" ? FiLayers : FiClipboard;
               return (
                 <button key={item.id} disabled={opening} type="button" onClick={() => void open(item.id)}
@@ -132,7 +134,7 @@ export function LearningClassWork({ items, error: loadError, remove }:
                   <FiArrowRight aria-hidden="true" className="mt-1 shrink-0 text-indigo-800" />
                 </button>
               );
-            })}
+            }} />}
           </div>
         </>
       )}

@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -178,7 +180,7 @@ export function CurriculumIntelligenceClient() {
             </div>
             {documentId && library.classes.length && !library.entries.length ? <p className="mt-4 text-sm text-zinc-600">No topics match these filters.</p> : null}
             <div className="mt-4 divide-y divide-zinc-200">
-              {library.entries.map((entry) => (
+              {<RecordPages items={library.entries}  render={(entry) => (
                 <details key={entry.id} className="py-3">
                   <summary className="cursor-pointer font-semibold">
                     {entry.topic}
@@ -191,7 +193,7 @@ export function CurriculumIntelligenceClient() {
                   ) : null}
                   {entry.source_reference ? <p className="mt-2 text-xs text-zinc-600">{entry.source_reference}</p> : null}
                 </details>
-              ))}
+              )} />}
             </div>
           </>
         ) : null}
@@ -203,7 +205,7 @@ export function CurriculumIntelligenceClient() {
           <p className="mt-2 text-sm text-zinc-600">Verified links {overview.alignment.verified_links} · Proposed links {overview.alignment.proposed_links} · Unmapped objectives {overview.alignment.unmapped_objectives}</p>
           {actionError ? <p role="alert" className="mt-2 text-sm text-red-800">{actionError}</p> : null}
           <ul className="mt-3 divide-y divide-zinc-200">
-            {frameworks.map((framework) => (
+            {<RecordPages items={frameworks}  listItem render={(framework) => (
               <li key={framework.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <div>
                   <p className="font-semibold">{framework.name}</p>
@@ -211,7 +213,7 @@ export function CurriculumIntelligenceClient() {
                 </div>
                 {canManage ? <button type="button" disabled={archiving} onClick={() => void changeFrameworkArchive(framework)} className="rounded-lg border border-zinc-300 px-3 py-1.5 font-semibold disabled:opacity-50">{framework.status === "retired" ? "Restore framework" : "Archive framework"}</button> : null}
               </li>
-            ))}
+            )} />}
           </ul>
         </details>
       ) : null}

@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useCallback, useEffect, useState } from "react";
 import { FiActivity, FiClipboard, FiFileText } from "react-icons/fi";
@@ -287,7 +289,7 @@ export function LearningPublishedResults({ viewer = "learner" }: { viewer?: "lea
           {viewer === "parent" && category === "diagnoses" && (
             <section aria-label="Approved learner diagnoses" className="space-y-3">
               {diagnoses?.length === 0 && <p>No approved diagnoses are available yet.</p>}
-              {diagnoses?.map((diagnosis) => (
+              {<RecordPages items={diagnoses}  render={(diagnosis) => (
                 <div key={diagnosis.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 p-3">
                   <div>
                     <p className="font-semibold">{diagnosis.learner_name} · {diagnosis.title}</p>
@@ -304,13 +306,13 @@ export function LearningPublishedResults({ viewer = "learner" }: { viewer?: "lea
                     </button>
                   </div>
                 </div>
-              ))}
+              )} />}
             </section>
           )}
           {category === "reports" && (
             <section aria-label="Term reports" className="space-y-3">
               {termReports?.length === 0 && <p>No term reports have been published yet.</p>}
-              {termReports?.map((item) => (
+              {<RecordPages items={termReports}  render={(item) => (
                 <div key={item.id} className="space-y-2 rounded-lg border border-stone-200 p-3">
                   <p className="font-semibold">{item.learner_name} · {termReportTitle(item.kind)}</p>
                   <p className="text-sm text-zinc-600">{item.academic_session} · {item.term}</p>
@@ -323,11 +325,11 @@ export function LearningPublishedResults({ viewer = "learner" }: { viewer?: "lea
                       onClick={() => void downloadReport(new URLSearchParams({ report: item.id, combined: "1" }), false, true)}>Download combined term PDF</button>}
                   </div>
                 </div>
-              ))}
+              )} />}
             </section>
           )}
           {category === "results" && results?.length === 0 && <p>No official results have been published for you yet.</p>}
-          {category === "results" && results?.map((result) => {
+          {category === "results" && <RecordPages items={results}  render={(result) => {
             const { summary } = resultScores(result);
             return (
               <button key={`${result.id}:${result.learner_id ?? ""}`} type="button" disabled={busy} onClick={() => void openReport(result.id)}
@@ -336,7 +338,7 @@ export function LearningPublishedResults({ viewer = "learner" }: { viewer?: "lea
                 <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-950">{summary}</span>
               </button>
             );
-          })}
+          }} />}
         </>
       )}
     </section>

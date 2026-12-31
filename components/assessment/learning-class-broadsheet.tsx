@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useState, type FormEvent } from "react";
 import { academicTerms, isAcademicTerm, reportingScope } from "@/lib/learning/academic-term";
@@ -221,12 +223,12 @@ export function LearningClassBroadsheet({ schoolId, classes }: { schoolId: strin
                   </tr>
                 </thead>
                 <tbody>
-                  {sheet.learners.map((learner) => (
+                  {<RecordPages items={sheet.learners} tableColumns={sheet.subjects.length + 1} render={(learner) => (
                     <tr key={learner.id} className="border-b">
                       <th scope="row" className="p-3 font-semibold">{learner.name}</th>
                       {sheet.subjects.map(({ id }) => <td key={id} className="p-3">{subjectCell(learner, id, selected[id], candidates.has(id))}</td>)}
                     </tr>
-                  ))}
+                  )} />}
                 </tbody>
               </table>
             </div>

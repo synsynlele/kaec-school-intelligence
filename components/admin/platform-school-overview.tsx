@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -110,7 +112,7 @@ export function PlatformSchoolOverview() {
             </div>
             {view.rows.length ? (
               <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {view.rows.map((school) => {
+                {<RecordPages items={view.rows}  render={(school) => {
                   const days = daysSince(school.last_learning_update_at, loadedAt);
                   return <article key={school.id} className="rounded-2xl border border-zinc-200 p-3 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -126,7 +128,7 @@ export function PlatformSchoolOverview() {
                     </dl>
                     {school.limited_metrics ? <p className="mt-3 text-xs text-zinc-500">Learner-related counts withheld for privacy.</p> : null}
                   </article>;
-                })}
+                }} />}
               </div>
             ) : <p className="mt-6 text-sm text-zinc-500">No schools match this view.</p>}
             <p className="mt-4 text-xs leading-5 text-zinc-500">“To check” means no visible saved activity, no visible update for 14 days, or a latest final diagnosis without a linked confirmed intervention. It is a prompt to investigate, not a judgement of a school.</p>

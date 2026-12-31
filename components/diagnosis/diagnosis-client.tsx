@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -350,10 +352,10 @@ export function DiagnosisClient() {
           <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="text-lg font-semibold text-zinc-950">Saved diagnoses</h2>
             <div className="mt-4 grid gap-2">
-              {data?.diagnoses.length ? data.diagnoses.map((entry) => {
+              {data?.diagnoses.length ? <RecordPages items={data.diagnoses}  render={(entry) => {
                 const student = data.students.find((candidate) => candidate.id === entry.row.student_id);
                 return <button key={entry.row.id} type="button" onClick={() => setActive(entry)} className="rounded-xl border border-zinc-200 p-3 text-left hover:bg-stone-50"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-zinc-900">{student?.name || "Student"}</span><span className="rounded-full bg-stone-100 px-2 py-1 text-[11px] font-semibold uppercase text-zinc-600">{entry.row.status}</span></div><p className="mt-1 text-xs text-zinc-500">{titleCase(entry.row.diagnosis_mode)} · {new Date(entry.row.updated_at).toLocaleDateString()}</p></button>;
-              }) : <p className="text-sm text-zinc-500">No saved diagnoses yet.</p>}
+              }} /> : <p className="text-sm text-zinc-500">No saved diagnoses yet.</p>}
             </div>
           </div>
         </section>

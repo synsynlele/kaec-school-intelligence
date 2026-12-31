@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -251,7 +253,7 @@ export function LeadershipHomeClient() {
                 </tr>
               </thead>
               <tbody>
-                {state.class_health.map((item) => (
+                {<RecordPages items={state.class_health} tableColumns={5} render={(item) => (
                   <tr key={item.class_id} className="border-b border-zinc-100 last:border-0">
                     <td className="py-4 pr-4 font-semibold text-zinc-900">
                       {item.class_name}
@@ -275,7 +277,7 @@ export function LeadershipHomeClient() {
                       </span>
                     </td>
                   </tr>
-                ))}
+                )} />}
               </tbody>
             </table>
           </div>
@@ -334,7 +336,7 @@ export function LeadershipHomeClient() {
           </h2>
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {state.subject_health.map((subject) => (
+          {<RecordPages items={state.subject_health}  render={(subject) => (
             <article
               key={subject.subject_id}
               className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5"
@@ -363,7 +365,7 @@ export function LeadershipHomeClient() {
                 </div>
               </dl>
             </article>
-          ))}
+          )} />}
         </div>
       </section>
     </main>

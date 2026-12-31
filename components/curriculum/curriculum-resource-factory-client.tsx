@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -328,7 +330,7 @@ export function CurriculumResourceFactoryClient() {
       {error ? <p className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
 
       <section className="mt-6 space-y-4">
-        {payload.items.map((item) => (
+        {<RecordPages items={payload.items}  render={(item) => (
           <article key={item.curriculum_objective_node_id} className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div className="max-w-4xl">
@@ -367,7 +369,7 @@ export function CurriculumResourceFactoryClient() {
               </div>
             </div>
           </article>
-        ))}
+        )} />}
       </section>
 
       {detail ? (

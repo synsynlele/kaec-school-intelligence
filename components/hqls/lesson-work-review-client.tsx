@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -183,9 +185,9 @@ export function LessonWorkReviewClient() {
             No lesson delivery matches this review view yet.
           </div>
         ) : (
-          visibleDeliveries.map((delivery) => (
+          <RecordPages items={visibleDeliveries} resetKey={filter} keepMounted render={(delivery) => (
             <DeliveryCard key={delivery.delivery_id} delivery={delivery} onReviewed={refresh} />
-          ))
+          )} />
         )}
       </section>
     </main>
@@ -209,9 +211,9 @@ function DeliveryCard({ delivery, onReviewed }: { delivery: DeliveryReview; onRe
       </div>
 
       <div className="divide-y divide-zinc-100">
-        {delivery.students.map((student) => (
+        {<RecordPages items={delivery.students} keepMounted render={(student) => (
           <StudentReview key={student.work_id} student={student} delivery={delivery} onReviewed={onReviewed} />
-        ))}
+        )} />}
       </div>
     </article>
   );

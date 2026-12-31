@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { SchoolPolicies } from "@/components/student/school-policies";
 
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
@@ -83,7 +85,6 @@ export function LearningCbtClient() {
 
   const [list, setList] = useState<Cbt[]>([]);
   const [clock, setClock] = useState(0);
-  const [historyPage, setHistoryPage] = useState(0);
   const [current, setCurrent] = useState<Cbt | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -315,9 +316,6 @@ export function LearningCbtClient() {
   ].sort((a, b) => a.timestamp - b.timestamp);
   const available = activeCbts.filter(item => item.availability === "open").length;
   const submitted = completedCbts.length;
-  const historyPageSize = 10;
-  const lastHistoryPage = Math.max(0, Math.ceil(submitted / historyPageSize) - 1);
-  const visibleHistoryPage = Math.min(historyPage, lastHistoryPage);
   if (busy && !identity && !needsCode && !identityError) return <PortalLoading viewer="learner" />;
   return (
     <main className="ksi-portal">
@@ -388,7 +386,7 @@ export function LearningCbtClient() {
               <button type="button" onClick={() => retryCbt.current?.()} className="mt-2 font-semibold underline">Retry assessments</button>
             </div>}
             {cbtReady && activeCbts.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No open or upcoming assessments.</p>}
-            {activeCbts.map((item) => (
+            {<RecordPages items={activeCbts}  render={(item) => (
               <button key={item.id} disabled={busy} onClick={() => void open(item.id)}
                 className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-4 text-left hover:bg-indigo-50 disabled:opacity-60">
                 <span className="min-w-0 break-words font-semibold">{item.title}{item.closesAt && <span className="mt-1 block text-xs font-normal text-slate-600">Closes {formatCbtTime(item.closesAt)} WAT</span>}</span>
@@ -396,28 +394,22 @@ export function LearningCbtClient() {
                   {item.availability === "scheduled" ? "Scheduled" : "Open assessment"}
                 </span>
               </button>
-            ))}
+            )} />}
           </section>
           {submitted > 0 && (
             <details id="completed-assessments" className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
               <summary className="font-semibold text-slate-800">Completed assessments ({submitted})</summary>
               <p className="mt-2 text-sm text-slate-600">Your submitted work and feedback remain available here.</p>
               <div className="mt-3 space-y-2">
-                {completedCbts.slice(visibleHistoryPage * historyPageSize, (visibleHistoryPage + 1) * historyPageSize).map(item => (
+                {<RecordPages items={completedCbts} defaultSize={10} render={item => (
                   <button key={item.id} type="button" disabled={busy} onClick={() => void open(item.id)}
                     className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-left hover:bg-indigo-50 disabled:opacity-60">
                     <span className="min-w-0 break-words font-semibold">{item.title}</span>
                     <span className="text-sm font-semibold text-indigo-900">View feedback</span>
                   </button>
-                ))}
+                )} />}
               </div>
-              {lastHistoryPage > 0 && (
-                <nav aria-label="Completed assessment pages" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <button type="button" disabled={visibleHistoryPage === 0} onClick={() => setHistoryPage(visibleHistoryPage - 1)} className="rounded-lg border px-3 py-2 disabled:opacity-50">Previous</button>
-                  <span>Page {visibleHistoryPage + 1} of {lastHistoryPage + 1}</span>
-                  <button type="button" disabled={visibleHistoryPage === lastHistoryPage} onClick={() => setHistoryPage(visibleHistoryPage + 1)} className="rounded-lg border px-3 py-2 disabled:opacity-50">Next</button>
-                </nav>
-              )}
+
             </details>
           )}
           <LearningClassWork {...classWork} />

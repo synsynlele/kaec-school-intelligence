@@ -1,4 +1,6 @@
 "use client";
+
+import { RecordPages } from "@/components/shared/record-pages";
 import { FamilySync } from "./family-sync";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -114,12 +116,12 @@ export function FamilyDirectory({ schoolId, learners, revision, accounts, onDire
           <div className="mt-2 grid gap-2 sm:grid-cols-2"><label className="text-sm">Class<select className={field} value={classFilter} onChange={e => setClassFilter(e.target.value)}><option value="">All classes</option>{classes.map(c => <option key={c}>{c}</option>)}</select></label><label className="text-sm">Search learner<input className={field} type="search" value={learnerSearch} onChange={e => setLearnerSearch(e.target.value)} /></label></div>
           {classes.filter(c => !classFilter || c === classFilter).map(c => <details key={c} className="mt-2 rounded-lg border border-zinc-200 p-2">
             <summary className="cursor-pointer text-sm font-semibold">{c}</summary>
-            {visibleLearners.filter(l => (l.class_name || "No class assigned") === c).map(l => { const link=form.links.find(item=>item.learnerId===l.id); return <div key={l.id} className="border-t border-zinc-100 py-2">
+            {<RecordPages items={visibleLearners.filter(l => (l.class_name || "No class assigned") === c)} resetKey={JSON.stringify([learnerSearch,classFilter])}  render={l => { const link=form.links.find(item=>item.learnerId===l.id); return <div key={l.id} className="border-t border-zinc-100 py-2">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(link)} onChange={() => toggle(l.id)} />{l.name}</label>
               {link && <div className="ml-5 mt-2 grid gap-2 sm:grid-cols-3"><label className="text-sm">Relationship<select className={field} value={link.relationship} onChange={e => patch(l.id,{relationship:e.target.value})}>{["mother","father","guardian","other"].map(r=><option key={r}>{r}</option>)}</select></label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={link.primaryContact} onChange={e=>patch(l.id,{primaryContact:e.target.checked})}/>Primary contact</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={link.emergencyContact} onChange={e=>patch(l.id,{emergencyContact:e.target.checked})}/>Emergency contact</label></div>}
-            </div>; })}
+            </div>; }} />}
           </details>)}
         </details>
         {!form.id && <section className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
@@ -135,7 +137,7 @@ export function FamilyDirectory({ schoolId, learners, revision, accounts, onDire
       </form>}
       <label className="text-sm font-semibold">Search parents<input className={field} type="search" placeholder="Name, contact, username or learner" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <button type="button" className="min-h-11 text-sm font-semibold text-emerald-900 underline" onClick={()=>setArchived(old=>!old)}>{archived?"Show active records":"Show archived records"}</button>
-      {matches.map(p => {
+      {<RecordPages items={matches} resetKey={JSON.stringify([search,archived])}  render={p => {
         const account=p.accountId ? accountMap.get(p.accountId) : undefined;
         const portalStatus=account?.status ?? (p.accountId?"Status unavailable":"No login");
         return <details key={p.id} open={expanded.includes(p.id)} onToggle={e=>{
@@ -155,7 +157,7 @@ export function FamilyDirectory({ schoolId, learners, revision, accounts, onDire
             {renderPortalAccess(p,account)}
           </section>
         </div>
-      </details>})}
+      </details>}} />}
       {!matches.length && <p className="text-sm text-zinc-600">No matching parent records.</p>}
     </div>}
   </section>;

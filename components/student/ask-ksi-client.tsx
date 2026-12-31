@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -215,7 +217,7 @@ export function AskKsiClient() {
             No Ask KSI conversation yet. Start with something you want to understand better, practise or connect to real life.
           </div>
         ) : (
-          turns.map((turn) => <TutorTurnCard key={turn.id} turn={turn} />)
+          <RecordPages items={turns}  render={(turn) => <TutorTurnCard key={turn.id} turn={turn} />} />
         )}
       </section>
     </main>

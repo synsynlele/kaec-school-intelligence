@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import Link from "next/link";
@@ -1010,7 +1012,7 @@ const refreshLessons = useCallback(async () => {
                 </p>
                 {state.resources.length ? (
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {state.resources.map((resource) => (
+                    {<RecordPages items={state.resources}  render={(resource) => (
                       <label
                         key={resource.id}
                         className="flex cursor-pointer gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-sm"
@@ -1030,7 +1032,7 @@ const refreshLessons = useCallback(async () => {
                           </span>
                         </span>
                       </label>
-                    ))}
+                    )} />}
                   </div>
                 ) : (
                   <p className="mt-3 text-sm text-zinc-500">

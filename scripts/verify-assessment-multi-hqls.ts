@@ -127,7 +127,7 @@ for (const required of [
   'Use direct context',
   'role="alert"',
   'Clear selection',
-  'Show more lessons',
+  'items={matchingLessons}',
 ]) assert.ok(picker.includes(required), "Missing mobile lesson-picker behavior: " + required);
 assert.ok(!ui.includes('label="Source HQLS lesson (optional)"'),"Legacy single-source picker remains");
 assert.ok(!ui.includes('max-h-60 space-y-2 overflow-y-auto'),"Legacy nested-scroll lesson list remains");

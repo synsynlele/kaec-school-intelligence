@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -244,7 +246,7 @@ export function LessonDeliveryClient() {
             No validated HQLS lessons are available yet.
           </div>
         ) : (
-          context.lessons.map((lesson) => {
+          <RecordPages items={context.lessons}  render={(lesson) => {
             const result = results[lesson.id];
             const academicallyLinked = Boolean(lesson.class_id && lesson.subject_id);
             const className = lesson.class_id ? classNames.get(lesson.class_id) ?? "Unknown class" : "No class";
@@ -319,7 +321,7 @@ export function LessonDeliveryClient() {
                 ) : null}
               </article>
             );
-          })
+          }} />
         )}
       </section>
     </main>

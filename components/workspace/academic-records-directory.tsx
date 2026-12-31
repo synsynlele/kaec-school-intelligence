@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { useMemo, useState } from "react";
 
 import {
@@ -342,7 +344,7 @@ export function AcademicRecordsDirectory({
                       </label>
                       <p className="mt-2 text-xs text-zinc-500">Showing {visibleRoster.length} of {expandedRoster.length} students</p>
                       <ul className="mt-2 max-h-80 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200 bg-white">
-                        {visibleRoster.map((student) => (
+                        {<RecordPages items={visibleRoster}  listItem render={(student) => (
                           <li key={student.id}>
                             <button
                               type="button"
@@ -353,7 +355,7 @@ export function AcademicRecordsDirectory({
                               <span className="shrink-0 text-xs text-zinc-500">{student.active ? "" : "Inactive"} ›</span>
                             </button>
                           </li>
-                        ))}
+                        )} />}
                         {!visibleRoster.length ? <li className="px-3 py-4 text-sm text-zinc-500">No students match that search.</li> : null}
                       </ul>
                     </>

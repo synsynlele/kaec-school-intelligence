@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { GenerationStatusCard } from "@/components/shared/generation-status-card";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -873,7 +875,7 @@ export function KaecDiagnosisClient() {
             </p>
             <div className="mt-4 grid gap-2">
               {data?.diagnoses.length ? (
-                data.diagnoses.map((entry) => {
+                <RecordPages items={data.diagnoses}  render={(entry) => {
                   const student = data.students.find(
                     (candidate) => candidate.id === entry.row.student_id,
                   );
@@ -899,7 +901,7 @@ export function KaecDiagnosisClient() {
                       </p>
                     </button>
                   );
-                })
+                }} />
               ) : (
                 <p className="text-sm text-zinc-500">No saved diagnoses yet.</p>
               )}

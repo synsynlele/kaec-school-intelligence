@@ -1,4 +1,6 @@
 "use client";
+
+import { RecordPages } from "@/components/shared/record-pages";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import {useEffect,useState} from "react";
 import {getBrowserSupabaseClient} from "@/lib/supabase/client";
@@ -22,7 +24,6 @@ export function ParentAttendanceNotices(){
  const [day,setDay]=useState("");
  const [childId,setChildId]=useState("");
  const [revision,setRevision]=useState(0);
- const [expanded,setExpanded]=useState(false);
  const query=JSON.stringify({period,day,revision});
  const [loaded,setLoaded]=useState<{query:string;data?:Report;error?:string}>();
  const current=loaded?.query===query?loaded:undefined;
@@ -61,13 +62,13 @@ export function ParentAttendanceNotices(){
    <button type="button" onClick={()=>setRevision(v=>v+1)} className="min-h-11 rounded-lg border px-3 text-sm font-semibold">Refresh</button>
   </div>
   <div className="flex flex-wrap gap-2" aria-label="Attendance period">
-   {(["day","week","month","term"] as Period[]).map(p=><button type="button" key={p} aria-pressed={period===p} onClick={()=>{setPeriod(p);setExpanded(false);}} className={"min-h-11 rounded-lg border px-3 text-sm font-semibold "+(period===p?"border-emerald-900 bg-emerald-900 text-white":"bg-white text-slate-700")}>{periodNames[p]}</button>)}
+   {(["day","week","month","term"] as Period[]).map(p=><button type="button" key={p} aria-pressed={period===p} onClick={()=>{setPeriod(p);}} className={"min-h-11 rounded-lg border px-3 text-sm font-semibold "+(period===p?"border-emerald-900 bg-emerald-900 text-white":"bg-white text-slate-700")}>{periodNames[p]}</button>)}
   </div>
-  <label className="block text-sm font-medium">{period==="term"?"Choose a date in the term":"Choose a date"}<input type="date" value={day||report?.anchor||""} max={report?.today} onChange={e=>{setDay(e.target.value);setExpanded(false);}} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border p-2 text-base sm:max-w-xs"/></label>
+  <label className="block text-sm font-medium">{period==="term"?"Choose a date in the term":"Choose a date"}<input type="date" value={day||report?.anchor||""} max={report?.today} onChange={e=>{setDay(e.target.value);}} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border p-2 text-base sm:max-w-xs"/></label>
   {!current&&<p role="status" className="text-sm text-slate-600">Loading attendance…</p>}
   {current?.error&&<p role="alert" className="text-sm text-slate-700">{current.error}</p>}
   {report&&report.learners.length===0&&<p className="text-sm text-slate-600">No active learners are linked to this parent account. Contact your school.</p>}
-  {report&&report.learners.length>1&&<label className="block text-sm font-medium">Select child<select value={learner?.id??""} onChange={e=>{setChildId(e.target.value);setExpanded(false);}} className="mt-1 block min-h-11 w-full rounded-lg border p-2">{report.learners.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+  {report&&report.learners.length>1&&<label className="block text-sm font-medium">Select child<select value={learner?.id??""} onChange={e=>{setChildId(e.target.value);}} className="mt-1 block min-h-11 w-full rounded-lg border p-2">{report.learners.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
   {learner&&<p className="break-words font-semibold text-slate-900">{learner.name}</p>}
   {learner&&!history&&<p className="text-sm text-slate-600">Attendance is not connected for this learner. Ask your school to enable family sharing and link the learner on KHP-OS.</p>}
   {history&&<>
@@ -87,8 +88,8 @@ export function ParentAttendanceNotices(){
    <p className="text-xs leading-5 text-slate-600">Rate = attended days ÷ confirmed recorded days. Excused absences count as absence, late marks count as attendance, and unrecorded or pending days do not affect the rate. No arrival or departure times are shown.</p>
    <div className="space-y-2"><h3 className="font-semibold">Attendance history</h3>
     {days.length===0&&<p className="text-sm text-slate-600">No school days in this selection.</p>}
-    <div className="divide-y rounded-xl border">{(expanded?days:days.slice(0,10)).map(d=><div key={d.day} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm"><span>{dateLabel(d.day)}</span><span className={"font-semibold "+colors[d.status]}>{labels[d.status]}</span></div>)}</div>
-    {days.length>10&&<button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={()=>setExpanded(v=>!v)}>{expanded?"Show recent 10 days":"Show all "+days.length+" days"}</button>}
+    <div className="divide-y rounded-xl border">{<RecordPages items={days} resetKey={period+":"+day+":"+childId} render={d=><div key={d.day} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm"><span>{dateLabel(d.day)}</span><span className={"font-semibold "+colors[d.status]}>{labels[d.status]}</span></div>} />}</div>
+
    </div>
   </>}
  </section>;

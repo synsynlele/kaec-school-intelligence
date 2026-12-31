@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordPages } from "@/components/shared/record-pages";
+
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import { useEffect, useState } from "react";
 
@@ -127,7 +129,7 @@ function LearnerScores({ row, maxima, writable, assessmentId, onDirty, onSaved }
                 }
                 const inputs = Array.from(event.currentTarget.closest("table")?.querySelectorAll<HTMLInputElement>(
                   "input[data-score-input]:enabled",
-                ) ?? []);
+                ) ?? []).filter(input => input.offsetParent !== null);
                 const current = inputs.indexOf(event.currentTarget);
                 inputs[current + (event.shiftKey ? -1 : 1)]?.focus();
               }}
@@ -316,11 +318,11 @@ export function LearningScoreSheet({ assessmentId, cbtManagement = false }: { as
       <p className="text-sm">Restart an individual submission while the CBT window is open and the assessment is available for correction.</p>
       {reviewError && <p role="alert" className="text-red-800">{reviewError}</p>}
       <ul className="divide-y rounded-xl border">
-        {sheet.roster.map(learner => <li key={learner.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+        {<RecordPages items={sheet.roster}  listItem render={learner => <li key={learner.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
           <span>{learner.name} · {learner.objective === null ? "No submitted score" : `${learner.objective} / ${sheet.maxima.objective}`}</span>
           {sheet.cbt_enabled && sheet.writable && learner.editable && learner.objective !== null &&
             <button type="button" disabled={reviewBusy} onClick={() => void restart(learner)} className="rounded-lg border px-3 py-2 disabled:opacity-50">Restart attempt</button>}
-        </li>)}
+        </li>} />}
       </ul>
     </section>
   );
@@ -376,12 +378,12 @@ export function LearningScoreSheet({ assessmentId, cbtManagement = false }: { as
           {insightsError ? <p className="mt-2 text-sm">Question analysis is temporarily unavailable.</p> :
             insights.length === 0 ? <p className="mt-2 text-sm">Question analysis appears after learners submit.</p> :
             <ul className="mt-3 divide-y">
-              {insights.map((item) => (
+              {<RecordPages items={insights}  listItem render={(item) => (
                 <li key={item.position} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
                   <span>{item.position}. {item.prompt}</span>
                   <span className="font-medium">{item.correct} / {item.submitted} correct · {item.blank} blank</span>
                 </li>
-              ))}
+              )} />}
             </ul>}
         </details>
       </section>
@@ -417,7 +419,7 @@ export function LearningScoreSheet({ assessmentId, cbtManagement = false }: { as
           <summary className="cursor-pointer font-semibold">Administrative comments</summary>
           <p className="text-sm">Optional. Review each comment before publishing it with the learner’s result.</p>
           <p role="status" className="text-sm">{draftStatus}</p>
-          {sheet.roster.map((row) => (
+          {<RecordPages items={sheet.roster}  render={(row) => (
             <div key={row.id} className="space-y-2">
               <label className="block text-sm font-semibold" htmlFor={`comment-${row.id}`}>{row.name}</label>
               <textarea id={`comment-${row.id}`} maxLength={500} rows={2}
@@ -432,7 +434,7 @@ export function LearningScoreSheet({ assessmentId, cbtManagement = false }: { as
                 {drafting === row.id ? "Drafting…" : "Suggest a comment"}
               </button>
             </div>
-          ))}
+          )} />}
         </details>
       )}
       {sheet.roster.length === 0 ? <p>No learners are listed for this class.</p> : (
@@ -453,7 +455,7 @@ export function LearningScoreSheet({ assessmentId, cbtManagement = false }: { as
               </tr>
             </thead>
             <tbody className="block sm:table-row-group" role="rowgroup">
-              {sheet.roster.map((row) => (
+              {<RecordPages items={sheet.roster} tableColumns={sheet.writable ? 7 : 6} keepMounted render={(row) => (
                 <tr key={row.id} role="row" className="grid grid-cols-2 border-b border-zinc-200 pb-2 align-top last:border-b-0 sm:table-row sm:border-b-0 sm:border-t sm:pb-0">
                   <LearnerScores row={row} maxima={maxima} writable={sheet.writable && !reviewBusy} assessmentId={assessmentId} onDirty={trackDirty}
                     onSaved={(id, scores, revision, excused) => setSheet((previous) => previous && ({
@@ -461,7 +463,7 @@ export function LearningScoreSheet({ assessmentId, cbtManagement = false }: { as
                       roster: previous.roster.map((learner) => learner.id === id ? { ...learner, ...scores, revision, excused } : learner),
                     }))} />
                 </tr>
-              ))}
+              )} />}
             </tbody>
           </table>
         </div>

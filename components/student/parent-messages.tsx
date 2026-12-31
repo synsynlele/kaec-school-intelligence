@@ -1,4 +1,6 @@
 "use client";
+
+import { RecordPages } from "@/components/shared/record-pages";
 import { KsiFeatureIcon } from "@/components/shared/ksi-feature-icon";
 import {useEffect,useState} from "react";
 import {getBrowserSupabaseClient} from "@/lib/supabase/client";
@@ -24,11 +26,11 @@ export function ParentMessages(){
   {status==="loading"&&<p role="status" className="text-sm text-slate-600">Loading school updates…</p>}
   {status==="error"&&<p role="status" className="text-sm text-slate-600">Communications temporarily unavailable.</p>}
   {status==="ready"&&!messages.length&&<p className="text-sm text-slate-600">No announcements or meetings are available yet.</p>}
-  {messages.map(m=><article key={m.id} className="space-y-2 rounded-xl border border-slate-200 p-4">
+  {<RecordPages items={messages}  render={m=><article key={m.id} className="space-y-2 rounded-xl border border-slate-200 p-4">
    <h3 className="font-semibold break-words">{m.title}</h3>
    <p className="text-xs text-slate-600">{m.kind==="meeting"?"Parent meeting":"Announcement"} · {new Date(m.createdAt).toLocaleDateString("en-NG",{timeZone:"Africa/Lagos"})}</p>
    {m.meetingAt&&<p className="text-sm font-semibold">Meeting: {new Date(m.meetingAt).toLocaleString("en-NG",{timeZone:"Africa/Lagos"})}</p>}
    <p className="whitespace-pre-wrap break-words text-sm leading-6">{m.body}</p>
-  </article>)}
+  </article>} />}
  </section>;
 }
